@@ -12,7 +12,7 @@ from ..core.export_smf import (ExportMode, ExportOptions, ExportResult, build_ex
 from ..core.import_smf import ImportError_
 from ..interchange.readers import read_payload
 from ..core.mirror import carry_over
-from ..core.names import quoted
+from ..core.names import quoted, range_label
 from ..core.placement import Placement, place_imports
 from ..core.ranges import Range
 from ..core.timing import SnapSetting, ZERO
@@ -691,6 +691,20 @@ class Controller(QObject):
     def build_exports(self, track_ids: list[str] | None = None,
                       range_ids: list[str] | None = None) -> list[ExportResult]:
         return build_exports(self.ws, self.export_options(track_ids, range_ids))
+
+    def range_export_tracks(self, range_id: str) -> list[Track]:
+        """The tracks one range's own drag-out would contain (none for an empty or unknown range)."""
+        r = self.ws.range(range_id)
+        return [] if r is None else export_tracks(self.ws, None, [r])
+
+    def build_range_export(self, range_id: str) -> tuple[list[ExportResult], str]:
+        """One range on its own, always from bar 1 whatever the export mode, and its file name (the
+        range's label, numbered by its place among all ranges). Only for a range that has tracks to
+        export (``range_export_tracks``)."""
+        r = self.ws.range(range_id)
+        opts = ExportOptions(mode=ExportMode.REBASE, ranges=[r], trim=self.trim,
+                             simplify_controllers=self.simplify_controllers)
+        return build_exports(self.ws, opts), range_label(r.name, self.ws.ranges.index(r))
 
     def export_tracks(self, track_ids: list[str] | None = None) -> list[Track]:
         """The tracks an export would contain: track toggles for a whole

@@ -193,6 +193,8 @@ class MainWindow(QMainWindow):
         self.timeline.clipContextMenuRequested.connect(self.clip_menu)
         self.timeline.rangeEditRequested.connect(lambda _rid: self.export_panel.focus_range_name())
         self.timeline.externalDragMoved.connect(self._external_drag_moved)
+        self.timeline.rangeDragRequested.connect(
+            lambda rid: self.export_panel.drag_range(self.timeline.viewport(), rid))
         self.track_panel.trackContextMenuRequested.connect(self.track_menu)
         self.track_panel.sourcesRequested.connect(self.show_sources)
         self._update_undo_actions()

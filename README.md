@@ -165,6 +165,7 @@ A **range** is a stretch of the timeline you want to hand on. Ranges are the hea
 - **Resize or move** a range (1): drag an edge (in any row), or drag its body in the range strip.
 - **Select** a range (2) by clicking it. It turns brighter and its details appear in the bottom panel (3).
 - **Name it and set exact positions** in the panel: type a name, and `bar.beat.tick` (480 ticks per quarter) into Start and End. You can also pick it in the Range list, double-click it, or right-click ▸ Edit Range…. Unnamed ranges are called "Range 1", "Range 2" and so on, in order.
+- **Drag one range out** with the arrow at the right-hand end of its header (see [Step 5](#step-5-hand-it-on)).
 - **Delete** with Backspace or Delete, the panel's Delete button, or Edit ▸ Delete Range. **Tab** cycles through the ranges, **Escape** deselects, and **Clear All Ranges** (toolbar and Edit menu) removes them all.
 
 Notes that straddle a range's edge are cut cleanly, with nothing left hanging, and the instrument and controller settings in force are carried into the start of each range.
@@ -209,6 +210,14 @@ Then either:
 
 - **Save MIDI…** (⌘S) to write files. For separate files, the name you choose gets each range's name added.
 - Drag the **Drag MIDI out** tile straight into another app or a folder. The tile and the line beside the Trim box say how many tracks and files will go.
+
+**Just one range.** Each range has an **arrow** at the right-hand end of its header: drag it to hand on that range alone, as one MIDI file, without deleting or changing the others.
+
+- The range starts at bar 1 of the file, whatever the **Export** list says.
+- It sends the tracks that range includes, and the file is named after it (`Chorus.mid`, or `Range 3.mid` for an unnamed third range). The Trim and Simplify boxes apply.
+- On a long range that runs off screen, the arrow stays at the right of the part you can see. A range too narrow for both the padlock and the arrow shows only the padlock: zoom in.
+- The arrow is greyed when the range includes no tracks. Clicking it without dragging just selects the range.
+- It is for dragging only: **Save MIDI…** and the **Drag MIDI out** tile work from the Export list as before.
 
 **File names:** a named range uses its name and an unnamed one uses "Range 1", "Range 2"… A one-range export is named after it (`Verse.mid`); a combined export joins the labels (`Verse + Chorus.mid`); and separate files dragged out are named by their range alone (`Verse.mid`; a repeat gets " (2)"). Separate files from **Save MIDI…** suggest `Export.mid`, giving `Export - Verse.mid` and `Export - Chorus.mid`. Whole exports are named after the track when there is one track, otherwise "MIDI Interchange Export".
 
@@ -280,6 +289,7 @@ You can still make, move, rename, lock and delete ranges, choose which tracks a 
 | Name a range, exact positions | Range list or double-click ▸ type a name and `bar.beat.tick` Start/End in the bottom panel; or right-click ▸ Edit Range… |
 | Delete / cycle / deselect ranges | Backspace or Delete (or the panel's Delete, Edit ▸ Delete Range) / Tab / Escape. Clear All Ranges is on the toolbar and the Edit menu |
 | Choose tracks per range | Padlock in the range header, then tick or untick its checkboxes; right-click ▸ Include All / Exclude All / Unlock |
+| Drag out one range | Drag the arrow at the right-hand end of its header: that range only, from bar 1, as one file |
 | Snap | Snap list on the toolbar, or Timing ▸ Snap. Hold Shift while dragging to bypass it |
 | Zoom | ⌘ + wheel, trackpad pinch, ⌘= / ⌘- / ⌘0 or **Z** (fit everything, however long), or the toolbar |
 | Lane height | ⌥ + wheel, or ⌘⇧= / ⌘⇧- (View ▸ Taller / Shorter Lanes) |

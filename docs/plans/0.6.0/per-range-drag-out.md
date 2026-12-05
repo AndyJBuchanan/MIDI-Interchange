@@ -1,6 +1,6 @@
 # Feature: per-range drag-out
 
-Status: **agreed, not built** (2026-12-05). For 0.6.0. Branch: `feature/per-range-drag-out` from `release/0.6.0`.
+Status: **built and tested by the user** (2026-12-05). For 0.6.0. Branch: `feature/per-range-drag-out` from `release/0.6.0`.
 
 ## Why
 
@@ -73,3 +73,7 @@ Run the full suite four times.
 - Drag to Finder: the file is named after the range.
 - Try a narrow range, a long range scrolled partly off screen, and overlapping ranges.
 - Press Esc during the drag, or drop back on the app: nothing changes.
+
+## Result (2026-12-05)
+
+Built as planned; `core/export_smf.py` needed no change. The full suite gave 982 passed, 3 skipped. The user ticked every check in TEST_CHECKLIST section 8v and reported that all looks good, with no changes needed. That includes dragging one range of several into Cubase and into Reason, where only that range arrived at the drop point with the right name and tracks, and a locked range carried its own tracks.
