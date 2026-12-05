@@ -376,6 +376,25 @@ Plan: [cubase-linear-tracks](../plans/0.5.0/cubase-linear-tracks.md). Fixtures: 
 - [x] Drag `d8.cpr` in: still fails saying the track is disabled, not linear.
 - [x] Mirror a copy of `d8 baseline.cpr`: both tracks arrive; if you change the project tempo in Cubase and save, the linear track's clips move and the musical track's do not.
 
+## 8v. Per-range drag-out (`feature/per-range-drag-out`)
+
+Plan: [per-range-drag-out](../plans/0.6.0/per-range-drag-out.md). Use a project with several tracks, and make at least three ranges; name some and leave at least the third unnamed.
+
+- [x] Every range has an arrow at the right-hand end of its header, including when there is only one range. The range label stops short of it. The pointer over it is an open hand, with the tooltip "Drag this range out as MIDI".
+- [x] Drag one range of several into **Cubase**: only that range arrives, at the drop point, with the right name and tracks.
+- [x] The same into **Reason**.
+- [x] With the Export list on each of the four modes (including Whole workspace and keep positions), drag a range that doesn't start at bar 1: the file still starts at bar 1 and holds that range only.
+- [x] Lock a range and leave a track out, then drag its arrow into Cubase and into Reason: it carries the range's own tracks. An unlocked range follows mute and solo.
+- [x] Drag a named range and the unnamed third range to Finder: the files are named after the range (`Range 3.mid` for the third). The drag image is a small tile with the range's label, and the status bar names the file dragged.
+- [x] Tick **Trim leading/trailing silence**, then **Simplify controller data**: each applies to a range dragged by its arrow.
+- [x] A click on the arrow without dragging selects the range, and the status bar says to drag the arrow. The range doesn't move or resize, and Undo has no new step. A double-click doesn't open Edit Range; a right-click gives the usual range menu.
+- [x] A narrow range shows the padlock and no arrow; zoom in and the arrow appears. A long range scrolled so its right end is off screen has the arrow at the right of the visible part. The right edge can still be dragged to resize.
+- [x] Overlapping ranges: the arrows you can reach drag the range they belong to.
+- [x] Lock a range and exclude all tracks: the arrow is greyed, its tooltip says why, and dragging it reports "Nothing to export".
+- [x] Press Esc during the drag, or drop back on the app: nothing changes. Afterwards the timeline behaves normally (no range stuck to the pointer).
+- [x] While mirroring, drag a range out by its arrow. If a save arrives mid-drag, it is applied afterwards.
+- [x] The **Drag MIDI out** tile and **Save MIDI…** behave as before.
+
 ## 9. New document
 
 - [x] **⌘N**, the toolbar button and File ▸ New all clear the workspace.

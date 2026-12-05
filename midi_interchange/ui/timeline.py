@@ -29,6 +29,8 @@ Interaction
   M (pointer over a clip)                  mute / unmute that clip (also in its right-click menu)
   Delete / Backspace                       delete selected range
   double-click a range in the strip        edit its name/position
+  drag a range's arrow (right of its       drag that range alone out as a MIDI file, from
+  header)                                  bar 1; a plain click only selects the range
   click a range's track toggle             include/exclude that track in that range
                                            (the toggle sits at the range's inner left
                                            edge in each lane; right-click a range for
@@ -64,6 +66,7 @@ LANE_PX_PER_NOTCH = 3    # Alt+wheel lane height change per wheel notch (was 6 p
 EDGE_PX = 5
 TOGGLE_PX = 13        # range track toggle: size, and gap from the range's left edge
 TOGGLE_GAP = 6
+DRAG_ARROW_CLEAR = 4  # least gap between a range's padlock and its drag-out arrow
 MIN_PPB, MAX_PPB = 0.1, 1600.0   # 0.1: about 10,000 beats fit 1,000 px (long songs, end-to-end drops)
 
 
@@ -215,6 +218,7 @@ class Timeline(QAbstractScrollArea):
     trackContextMenuRequested = Signal(str, QPoint)
     clipContextMenuRequested = Signal(str, str, QPoint)   # track id, clip id
     rangeEditRequested = Signal(str)
+    rangeDragRequested = Signal(str)           # the arrow in a range's header was dragged (range id)
     externalDragMoved = Signal(QPointF, bool)  # viewport position, bypass snap
     headerHeightChanged = Signal(int)          # the marker row appeared or went
     headerMenuRequested = Signal(QPoint)       # right-click on the ruler or the tempo/marker rows
@@ -238,6 +242,7 @@ class Timeline(QAbstractScrollArea):
         self._scissors_cursor = clip_cursor()
         self._copy_cursor = clip_cursor(copy=True)
         self._press_pos: QPointF | None = None
+        self._arrow_press: str | None = None     # range id: a drag-out arrow is held, not yet dragged
         self._drop_ind: tuple[int | None, Fraction, str] | None = None   # lane (None = new track), time, label
         self._show_markers = True      # Show Markers (the setting; the row also needs markers to show)
         self._marker_row = False       # whether the marker row is in the header right now
@@ -1025,8 +1030,13 @@ class Timeline(QAbstractScrollArea):
                 if not r.track_locked:
                     shackle.translate(3, 0)
                 p.drawArc(shackle, 0, 180 * 16)
+            arrow = self.drag_rect(r)
+            if arrow is not None:
+                col = (theme.DISABLED if not self.ctl.range_export_tracks(r.id)
+                       else theme.TEXT if selected else theme.TEXT_DIM)
+                self._paint_drag_arrow(p, arrow, col)
             vis_left = max(rect.left(), 0) + 24
-            avail = int(rect.right() - vis_left - 5)
+            avail = int((rect.right() - 5 if arrow is None else arrow.left() - 3) - vis_left)
             if avail > 12:
                 p.drawText(QPointF(vis_left, self.range_top() + 2 + (RANGE_H - 4 + fs.ascent() - fs.descent()) / 2),
                            fs.elidedText(label, Qt.ElideRight, avail))
@@ -1039,6 +1049,30 @@ class Timeline(QAbstractScrollArea):
         if self._hover_x is not None and self._drag is None:
             p.setPen(QPen(theme.HOVER_LINE, 1))
             p.drawLine(QPointF(self._hover_x + 0.5, 0), QPointF(self._hover_x + 0.5, self.header_h()))
+
+    @staticmethod
+    def _paint_drag_arrow(p: QPainter, rect: QRectF, color: QColor) -> None:
+        """The drag-out arrow, the shape on the Drag MIDI out tile: an arrow into a top-left corner.
+        Drawn as lines, so it does not depend on the platform's glyphs."""
+        p.save()
+        p.setRenderHint(QPainter.Antialiasing)
+        p.setPen(QPen(color, 1.5, Qt.SolidLine, Qt.RoundCap, Qt.RoundJoin))
+        p.setBrush(Qt.NoBrush)
+        x, y = rect.left(), rect.top()
+        for x1, y1, x2, y2 in ((2, 2, 11, 2), (2, 2, 2, 11),                   # the corner
+                               (11, 11, 5, 5), (5, 5, 10, 5), (5, 5, 5, 10)):  # the arrow
+            p.drawLine(QPointF(x + x1, y + y1), QPointF(x + x2, y + y2))
+        p.restore()
+
+    def drag_rect(self, r) -> QRectF | None:
+        """Where a range's drag-out arrow sits: at the right of the visible part of its header, inside
+        the edge handle and clear of the edge's grab zone. None when the visible part is too narrow to
+        hold both the padlock and the arrow."""
+        x0, x1 = self.x_of(float(r.start)), self.x_of(float(r.end))
+        left, right = max(x0, 0.0), min(x1, float(self.viewport().width()))
+        if right - left < 2 * (TOGGLE_GAP + TOGGLE_PX) + DRAG_ARROW_CLEAR:
+            return None
+        return QRectF(round(right) - TOGGLE_GAP - TOGGLE_PX, self.range_top() + 3, TOGGLE_PX, TOGGLE_PX)
 
     def lock_rect(self, r) -> QRectF | None:
         x0, x1 = self.x_of(float(r.start)), self.x_of(float(r.end))
@@ -1100,6 +1134,9 @@ class Timeline(QAbstractScrollArea):
             lock = self.lock_rect(r)
             if lock is not None and lock.contains(pos):
                 return ("lock", r.id)
+            arrow = self.drag_rect(r)
+            if arrow is not None and arrow.contains(pos):
+                return ("dragout", r.id)
         if y >= self.header_h():
             i = self.lane_at(y)
             if i >= 0:
@@ -1145,6 +1182,7 @@ class Timeline(QAbstractScrollArea):
         self._pointer = pos
         self._pointer_mods = e.modifiers()
         self._set_split_preview(None)
+        self._arrow_press = None
         if hit[0] == "clip" and self._clip_action(e.modifiers()) == "split":
             self.ctl.split_clip(hit[2], quantize(self.t_of(pos.x())), bypass)
             return
@@ -1154,6 +1192,10 @@ class Timeline(QAbstractScrollArea):
             self.ctl.set_range_locked(r.id, not r.track_locked)
         elif hit[0] == "toggle":
             self._flip_toggle(hit)
+        elif hit[0] == "dragout":                # no gesture: nothing moves, and there is no undo step
+            self.ctl.select_range(hit[1])
+            self._arrow_press = hit[1]
+            return
         elif hit[0] == "edge":
             self.ctl.checkpoint()
             self.ctl.select_range(hit[1])
@@ -1188,6 +1230,12 @@ class Timeline(QAbstractScrollArea):
         t_hover = self.time_at(pos.x(), True)
         tm = self.ctl.ws.tempo_map
         self.hoverTextChanged.emit(f"{tm.format_bbt(t_hover)}   ({tm.seconds_at(t_hover):.2f} s)")
+        if self._arrow_press is not None:
+            if e.buttons() & Qt.LeftButton:
+                if (pos - self._press_pos).manhattanLength() >= QApplication.startDragDistance():
+                    self._drag_range_out()
+                return
+            self._arrow_press = None             # the release never arrived
         d = self._drag
         if d is None:
             self._update_cursor(pos, e.modifiers())
@@ -1195,6 +1243,15 @@ class Timeline(QAbstractScrollArea):
             return
         self._check_autoscroll(pos.x(), bypass)
         self._drag_to(pos.x(), bypass, pos.y())
+
+    def _drag_range_out(self) -> None:
+        """Hand the held arrow's range to the native drag. The press state is cleared first: the drag
+        takes over the mouse, and the release may never reach the timeline."""
+        rid = self._arrow_press
+        self._arrow_press = self._press_pos = None
+        self._pointer = self._hover_x = None
+        self.viewport().update()
+        self.rangeDragRequested.emit(rid)
 
     def _drag_to(self, x: float, bypass: bool, y: float | None = None) -> None:
         d = self._drag
@@ -1287,6 +1344,12 @@ class Timeline(QAbstractScrollArea):
             self.ctl.move_clip_live(d["cid"], new_off, dest_id)
 
     def mouseReleaseEvent(self, e: QMouseEvent) -> None:
+        rid, self._arrow_press = self._arrow_press, None
+        if rid is not None:                      # a click on the arrow, never dragged
+            r = self.ctl.ws.range(rid)
+            if r is not None:
+                label = range_label(r.name, self.ctl.ws.ranges.index(r))
+                self.ctl.message.emit(f"Drag the arrow to drag {label} out as MIDI")
         d = self._drag
         self._drag = None
         self.end_drag()
@@ -1323,6 +1386,8 @@ class Timeline(QAbstractScrollArea):
             self.ctl.set_range_locked(r.id, not r.track_locked)
         elif hit[0] == "toggle":          # a quick second click is another click, not "edit range"
             self._flip_toggle(hit)
+        elif hit[0] == "dragout":         # likewise: a second press, which may go on to drag
+            self.mousePressEvent(e)
         elif hit[0] in ("body", "edge"):
             self.ctl.select_range(hit[1])
             self.rangeEditRequested.emit(hit[1])
@@ -1402,6 +1467,10 @@ class Timeline(QAbstractScrollArea):
             vp.setCursor(Qt.PointingHandCursor)
             r = self.ctl.ws.range(hit[1])
             tip = "Unlock: follow global mute/solo" if r.track_locked else "Lock: edit range tracks independently"
+        elif hit[0] == "dragout":
+            vp.setCursor(Qt.OpenHandCursor)
+            tip = ("Drag this range out as MIDI" if self.ctl.range_export_tracks(hit[1])
+                   else "Nothing to drag out: this range includes no tracks")
         elif hit[0] == "toggle":
             r, t = self.ctl.ws.range(hit[1]), self.ctl.ws.track(hit[2])
             vp.setCursor(Qt.PointingHandCursor if r and r.track_locked else Qt.ArrowCursor)
@@ -1477,7 +1546,7 @@ class Timeline(QAbstractScrollArea):
         gp = e.globalPosition().toPoint()
         if e.position().y() < self.range_top():
             self.headerMenuRequested.emit(gp)
-        elif hit[0] in ("body", "edge", "toggle", "lock"):
+        elif hit[0] in ("body", "edge", "toggle", "lock", "dragout"):
             self.ctl.select_range(hit[1])
             self.range_menu(hit[1]).exec(gp)
         elif hit[0] == "clip":

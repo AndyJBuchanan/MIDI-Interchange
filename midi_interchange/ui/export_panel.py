@@ -1,18 +1,21 @@
 """Bottom export panel: range editor, export mode, drag-out tile, save button."""
 from __future__ import annotations
 
+import os
 import sys
 
-from PySide6.QtCore import QMimeData, QPoint, Qt, QUrl, Signal
-from PySide6.QtGui import QColor, QDrag, QMouseEvent, QPainter, QPixmap
+from PySide6.QtCore import QMimeData, QPoint, QRect, Qt, QUrl, Signal
+from PySide6.QtGui import QColor, QDrag, QFontMetrics, QMouseEvent, QPainter, QPixmap
 from PySide6.QtWidgets import (QApplication, QCheckBox, QComboBox, QFrame, QHBoxLayout, QLabel,
                                QLineEdit, QPushButton, QToolButton, QVBoxLayout, QWidget)
 
-from ..core.export_smf import ExportMode
+from ..core.export_smf import ExportMode, ExportResult
 from ..core.names import range_label
 from ..interchange.drag_export import write_temp
 from . import theme
 from .controller import Controller
+
+NOTHING_TO_EXPORT = "Nothing to export (check the track and range toggles)"
 
 MODE_LABELS = [
     (ExportMode.WHOLE, "Whole workspace"),
@@ -83,17 +86,58 @@ def start_file_drag(widget: QWidget, ctl: Controller, track_ids: list[str] | Non
         on_error(f"Export failed: {exc}")
         return
     if not results or not ctl.export_tracks(track_ids):
-        on_error("Nothing to export (check the track and range toggles)")
+        on_error(NOTHING_TO_EXPORT)
         return
-    paths = write_temp(results, ctl.default_export_name(track_ids))
+    pm = QPixmap(widget.size())
+    pm.fill(Qt.transparent)
+    widget.render(pm)
+    _exec_file_drag(widget, ctl, results, ctl.default_export_name(track_ids),
+                    pm.scaledToWidth(min(pm.width(), 160), Qt.SmoothTransformation), on_done)
+
+
+def start_range_drag(widget: QWidget, ctl: Controller, range_id: str, on_error, on_done) -> None:
+    """Drag one range out as a MIDI file (the arrow in its header)."""
+    if not ctl.range_export_tracks(range_id):
+        on_error(NOTHING_TO_EXPORT)
+        return
+    try:
+        results, name = ctl.build_range_export(range_id)
+    except Exception as exc:  # noqa: BLE001 - surface to the user, never crash the drag
+        on_error(f"Export failed: {exc}")
+        return
+    _exec_file_drag(widget, ctl, results, name, _label_pixmap(widget, name), on_done)
+
+
+def _label_pixmap(widget: QWidget, label: str) -> QPixmap:
+    """The drag image for one range: a small tile showing its label."""
+    fm = QFontMetrics(widget.font())
+    text = fm.elidedText(label, Qt.ElideRight, 140)
+    w, h = fm.horizontalAdvance(text) + 20, fm.height() + 10
+    dpr = widget.devicePixelRatioF()
+    pm = QPixmap(round(w * dpr), round(h * dpr))
+    pm.setDevicePixelRatio(dpr)
+    pm.fill(Qt.transparent)
+    p = QPainter(pm)
+    p.setRenderHint(QPainter.Antialiasing)
+    p.setFont(widget.font())
+    p.setPen(theme.ACCENT)
+    p.setBrush(theme.RULER_BG)
+    p.drawRoundedRect(QRect(0, 0, w, h).adjusted(1, 1, -1, -1), 6, 6)
+    p.setPen(theme.TEXT)
+    p.drawText(QRect(0, 0, w, h), Qt.AlignCenter, text)
+    p.end()
+    return pm
+
+
+def _exec_file_drag(widget: QWidget, ctl: Controller, results: list[ExportResult], base_name: str,
+                    pixmap: QPixmap, on_done) -> None:
+    """Write the temp file(s) and run the native drag."""
+    paths = write_temp(results, base_name)
     mime = QMimeData()
     mime.setUrls([QUrl.fromLocalFile(p) for p in paths])
     drag = QDrag(widget)
     drag.setMimeData(mime)
-    pm = QPixmap(widget.size())
-    pm.fill(Qt.transparent)
-    widget.render(pm)
-    drag.setPixmap(pm.scaledToWidth(min(pm.width(), 160), Qt.SmoothTransformation))
+    drag.setPixmap(pixmap)
     drag.setHotSpot(QPoint(12, 12))
     ctl.file_drag_active = True
     try:
@@ -289,6 +333,11 @@ class ExportPanel(QFrame):
             self.ctl.update_range(sel.id, start=start, end=end)
         else:
             self.refresh()
+
+    def drag_range(self, source: QWidget, range_id: str) -> None:
+        """Run a single range's drag-out from ``source``; errors and the file's name go to the status bar."""
+        start_range_drag(source, self.ctl, range_id, self.message.emit,
+                         lambda paths: self.message.emit(f"Dragged {os.path.basename(paths[0])}"))
 
     def focus_range_name(self) -> None:
         self.name_edit.setFocus()
