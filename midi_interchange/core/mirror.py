@@ -53,12 +53,18 @@ def carry_over(ws: Workspace, result: ImportResult,
         file_muted, file_soloed = (t.muted, t.soloed) if keep_file_state else (False, False)
         t.id = o.id
         t.color, t.export_channel, t.controller = o.color, o.export_channel, o.controller
+        # Chord track: the owner's tag, export mode and remembered place carry across; a track the
+        # reader itself tags stays tagged.
+        t.chord_export = o.chord_export
+        if t.role is None:
+            t.role, t.chord_origin = o.role, o.chord_origin
         new_state[t.id] = (file_muted, file_soloed)
         if (o.muted, o.soloed) != previous.get(o.id, (False, False)):
             t.muted, t.soloed = o.muted, o.soloed          # the owner's setting
         else:
             t.muted, t.soloed = file_muted, file_soloed
         nw.tracks.append(t)
+    nw.normalise_order()
     live = {t.id for t in nw.tracks}
     for r in nw.ranges:
         r.excluded &= live

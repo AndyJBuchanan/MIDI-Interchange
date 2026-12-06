@@ -184,6 +184,8 @@ def test_schema_2_upgrades_defaults_and_preserves_exports():
             if obj.get('kind') == 'Track':
                 del obj['data']['source_transpose']   # schema 5
                 del obj['data']['controller']         # schema 6
+                for name in ('role', 'chord_export', 'chord_origin'):
+                    del obj['data'][name]             # schema 7
             for value in obj.values():
                 remove_new_fields(value)
         elif isinstance(obj, list):

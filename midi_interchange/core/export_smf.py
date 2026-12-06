@@ -39,6 +39,11 @@ is silent in a range that excludes it (the range still takes its time in the
 output) and is left out of the file when no exported range includes it.
 ``track_ids`` narrows the candidates in both cases.
 
+Chord tracks (core/chords.py) sort to the top of every export. One set to export as block
+chords writes each chord as notes, held to the next chord name (the last to the end of its clip
+or range; X and gaps are silence), through the same edge rules as notes; the text events
+themselves are not written. A track set to export text is exported as any other track.
+
 Trim: content is defined as notes and lyrics. "Trim" removes leading and
 trailing time without content from the assembled output as a whole: all tracks
 shift by the same amount, so relative alignment is never changed.
@@ -53,7 +58,9 @@ from typing import Iterable
 
 import mido
 
-from .document import Clip, Track, Workspace
+from . import chords
+from .chords import is_block_track
+from .document import Clip, Track, Workspace, chords_first
 from .events import MODE_CCS, Event, Msg, display_text, is_note_off, is_note_on, pair_notes
 from .names import range_label, safe_filename
 from .ranges import Range, merge_ranges
@@ -163,9 +170,9 @@ def export_tracks(ws: Workspace, track_ids: list[str] | None = None,
     else:
         pool = [t for t in ws.tracks if any(r.includes(t.id) for r in ranges if not r.is_empty)]
     if track_ids is None:
-        return list(pool)
+        return chords_first(list(pool))
     wanted = set(track_ids)
-    return [t for t in pool if t.id in wanted]
+    return chords_first([t for t in pool if t.id in wanted])
 
 
 def export_name(tracks: list[Track], ranges: list[Range] | None) -> str:
@@ -242,6 +249,11 @@ def content_bounds(tracks: Iterable[Track], s: Fraction, e: Fraction | None) -> 
                 b = ne if w1 is None else min(ne, w1)
                 lo = a if lo is None else min(lo, a)
                 hi = b if hi is None else max(hi, b)
+            if is_block_track(track):
+                for a, b, *_rest in chords.sounding_chords(clip, w0, w1):
+                    lo = a if lo is None else min(lo, a)
+                    hi = b if hi is None else max(hi, b)
+                continue
             for ev in clip.events:
                 if ev.msg.type == "lyrics":
                     t = ev.time + clip.offset
@@ -318,6 +330,9 @@ def _whole(ws: Workspace, tracks: list[Track], partial_notes: bool = True) -> mi
     out_tracks = []
     whole = _Segment(ZERO, None, ZERO)
     for track in tracks:
+        if is_block_track(track):
+            out_tracks.append((track, _chord_items(track.clips, whole, 0, partial_notes), track.end))
+            continue
         items = []
         for ci, clip in enumerate(track.clips):
             if clip.is_trimmed or clip.muted:
@@ -361,7 +376,28 @@ def _state_key(msg: Msg) -> tuple | None:
 
 
 def _extract(track: Track, seg: _Segment, si: int, partial_notes: bool) -> list[_Item]:
+    if is_block_track(track):
+        return _chord_items(track.clips, seg, si, partial_notes)
     return _extract_clips(track.clips, seg, si, partial_notes)
+
+
+def _chord_items(clips: list[Clip], seg: _Segment, si: int, partial_notes: bool) -> list[_Item]:
+    """Block chords for a chord track, cut to the segment as notes are. They go out on channel 1
+    (a track's export channel is applied when the track is written)."""
+    items: list[_Item] = []
+    for clip in clips:
+        if clip.muted:
+            continue
+        lo, hi = max(seg.start, clip.start), (clip.end if seg.end is None else min(seg.end, clip.end))
+        for a, b, chord, ev, uncut in chords.sounding_chords(clip, lo, hi):
+            if uncut < lo and not partial_notes:
+                continue
+            for pitch in chords.voicing(chord):
+                items.append(_Item(seg.dst + (a - seg.start), (si, 1, ev.seq),
+                                   mido.Message("note_on", channel=0, note=pitch, velocity=chords.VELOCITY)))
+                items.append(_Item(seg.dst + (b - seg.start), (si, -1, ev.seq),
+                                   mido.Message("note_off", channel=0, note=pitch, velocity=0)))
+    return items
 
 
 def _extract_clips(clips: list[Clip], seg: _Segment, si: int, partial_notes: bool) -> list[_Item]:

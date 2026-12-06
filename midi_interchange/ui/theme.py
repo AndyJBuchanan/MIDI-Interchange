@@ -45,6 +45,16 @@ CONTROLLER_EDGE = QColor(12, 12, 15, 210)       # thin dark edge under an overla
 CONTROLLER_CENTRE = QColor(255, 255, 255, 38)   # pitch bend's centre line
 
 
+# Chord tracks (docs/plans/0.6.0/chord-track.md): a fixed violet, clear of the mirror cyan, the amber
+# ACCENT and the red SOLO. At least 4.5:1 on the lane, info and panel backgrounds (checked in tests).
+CHORD = QColor("#9b7bff")
+
+
+def track_color(track) -> str:
+    """The colour a track is drawn in: its own, or the fixed chord violet."""
+    return CHORD.name() if track.is_chords else track.color
+
+
 def mix(a: QColor, b: QColor, amount: float) -> QColor:
     """`a` moved `amount` (0..1) of the way toward `b`."""
     return QColor(round(a.red() + (b.red() - a.red()) * amount),

@@ -6,6 +6,7 @@ from fractions import Fraction
 from PySide6.QtCore import QObject, Signal
 
 from ..core import controllers as ctlr
+from ..core import chords
 from ..core.document import Track, Workspace
 from ..core.export_smf import (ExportMode, ExportOptions, ExportResult, build_exports, export_name,
                                export_tracks)
@@ -540,13 +541,49 @@ class Controller(QObject):
             t.color = color
             self.tracksChanged.emit()
 
+    # -- chord tracks ------------------------------------------------------------
+    def set_chord_track(self, track_id: str, on: bool) -> bool:
+        """Tag or untag a chord track. Allowed while mirroring (a display and export choice that
+        carry_over keeps). A refusal is said in the status bar; returns whether the track is now
+        in the state asked for."""
+        t = self.ws.track(track_id)
+        if t is None:
+            return False
+        if t.is_chords == on:
+            return True
+        if on:
+            problem = chords.tag_problem(t)
+            if problem:
+                self.message.emit(problem)
+                return False
+        self.checkpoint()
+        self.ws.set_chord_role(track_id, on)
+        self.tracksChanged.emit()
+        return True
+
+    def set_chord_export(self, track_id: str, mode: str) -> None:
+        """How a chord track exports: "text" (its events as they came) or "blocks" (block chords)."""
+        if mode not in (chords.EXPORT_TEXT, chords.EXPORT_BLOCKS):
+            raise ValueError("Chord export must be 'text' or 'blocks'")
+        t = self.ws.track(track_id)
+        if t is not None and t.is_chords and t.chord_export != mode:
+            self.checkpoint()
+            t.chord_export = mode
+            self.tracksChanged.emit()
+
+    def _chord_note(self, tracks: list[Track]) -> None:
+        skipped = chords.unparsed_count(tracks)
+        if skipped:
+            self.message.emit(f"{skipped} event(s) in chord tracks are not chord names and were left out of the block chords")
+
     def move_track(self, track_id: str, new_index: int) -> None:
         if self._blocked():
             return
         t = self.ws.track(track_id)
         if t is None:
             return
-        if self.ws.tracks.index(t) == min(max(new_index, 0), len(self.ws.tracks) - 1):
+        # The index is read as in Workspace.move_track: a place in the list without the track.
+        if self.ws.tracks.index(t) == self.ws.clamp_index(t, new_index):
             return
         self.checkpoint()
         self.ws.move_track(track_id, new_index)
@@ -690,6 +727,8 @@ class Controller(QObject):
 
     def build_exports(self, track_ids: list[str] | None = None,
                       range_ids: list[str] | None = None) -> list[ExportResult]:
+        self._chord_note(self.export_tracks(track_ids) if range_ids is None else
+                         export_tracks(self.ws, track_ids, [r for r in self.ws.ranges if r.id in set(range_ids)]))
         return build_exports(self.ws, self.export_options(track_ids, range_ids))
 
     def range_export_tracks(self, range_id: str) -> list[Track]:
@@ -704,6 +743,7 @@ class Controller(QObject):
         r = self.ws.range(range_id)
         opts = ExportOptions(mode=ExportMode.REBASE, ranges=[r], trim=self.trim,
                              simplify_controllers=self.simplify_controllers)
+        self._chord_note(export_tracks(self.ws, None, [r]))
         return build_exports(self.ws, opts), range_label(r.name, self.ws.ranges.index(r))
 
     def export_tracks(self, track_ids: list[str] | None = None) -> list[Track]:

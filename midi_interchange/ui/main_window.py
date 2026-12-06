@@ -1016,20 +1016,25 @@ class MainWindow(QMainWindow):
             follow = m.addAction("Follow File's Mute/Solo", lambda: self.ctl.sync_mutes(track_id))
             follow.setEnabled(self.ctl.ms_differs(track_id))
             m.addSeparator()
+            self._add_chord_actions(m, t)
+            m.addSeparator()
             m.addAction("Save This Track…", lambda: self.save_midi([track_id]))
             m.addAction("Source Info…", lambda: self._source_info(track_id))
             return True
         m.addAction("Rename", lambda: self.track_panel.header(track_id) and self.track_panel.header(track_id).focus_name())
         m.addSeparator()
+        n_chords = ws.chord_count()           # chord tracks stay on top: nothing moves above them
         a = m.addAction("Move Up", lambda: self.ctl.move_track(track_id, idx - 1))
-        a.setEnabled(idx > 0)
+        a.setEnabled(idx > (0 if t.is_chords else n_chords))
         a = m.addAction("Move Down", lambda: self.ctl.move_track(track_id, idx + 1))
-        a.setEnabled(idx < len(ws.tracks) - 1)
+        a.setEnabled(idx < (n_chords if t.is_chords else len(ws.tracks)) - 1)
         mg = m.addMenu("Merge Into")
         for o in ws.tracks:
             if o.id != track_id:
                 mg.addAction(o.name, lambda oid=o.id: self.ctl.merge_tracks(track_id, oid))
         mg.setEnabled(len(ws.tracks) > 1)
+        m.addSeparator()
+        self._add_chord_actions(m, t)
         m.addSeparator()
         ws_src = self._track_tempo_source(t)
         if ws_src is not None:
@@ -1041,6 +1046,18 @@ class MainWindow(QMainWindow):
         m.addSeparator()
         m.addAction("Remove Track", lambda: self.ctl.remove_track(track_id))
         return True
+
+    def _add_chord_actions(self, m: QMenu, t) -> None:
+        """Chord track tag and export mode. Kept in one place so the tag can later move to the colour pop-up."""
+        tag = m.addAction("Chord Track", lambda checked=False: self.ctl.set_chord_track(t.id, not t.is_chords))
+        tag.setCheckable(True)
+        tag.setChecked(t.is_chords)
+        sub = m.addMenu("Export Chords As")
+        sub.setEnabled(t.is_chords)
+        for text, mode in (("Text events (as imported)", "text"), ("Block chords (notes)", "blocks")):
+            a = sub.addAction(text, lambda checked=False, v=mode: self.ctl.set_chord_export(t.id, v))
+            a.setCheckable(True)
+            a.setChecked(t.chord_export == mode)
 
     def _track_tempo_source(self, track) -> str | None:
         """The source id whose tempo map this track's file offers, or None when no file of the

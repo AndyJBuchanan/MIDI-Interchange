@@ -911,7 +911,8 @@ def test_the_track_menu_offers_only_what_stays_allowed(mirrored):
     bass = mirrored.ctl.ws.tracks[0]
     m = QMenu()
     assert w._add_track_actions(m, bass.id)
-    assert action_texts(m) == ['Mute', "Follow File's Mute/Solo", 'Save This Track…', 'Source Info…']
+    assert action_texts(m) == ['Mute', "Follow File's Mute/Solo", 'Chord Track', 'Export Chords As',
+                                 'Save This Track…', 'Source Info…']
     for banned in ('Rename', 'Move Up', 'Move Down', 'Merge Into', "Use This Track's Tempo Map", 'Remove Track'):
         assert banned not in action_texts(m)
 
@@ -930,7 +931,8 @@ def test_the_clip_menu_offers_only_the_allowed_track_items(mirrored, monkeypatch
     top = action_texts(menu)
     assert len(top) == 2 and top[0].startswith('Clip:') and top[1] == 'Track: Bass'
     sub = next(a.menu() for a in menu.actions() if a.text() == 'Track: Bass')
-    assert action_texts(sub) == ['Mute', "Follow File's Mute/Solo", 'Save This Track…', 'Source Info…']
+    assert action_texts(sub) == ['Mute', "Follow File's Mute/Solo", 'Chord Track', 'Export Chords As',
+                                 'Save This Track…', 'Source Info…']
 
 
 def test_the_tempo_map_menus_are_unavailable(mirrored):

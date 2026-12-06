@@ -106,6 +106,12 @@ class TrackHeader(QFrame):
         self.info_row = QHBoxLayout()
         self.info_row.setContentsMargins(0, 0, 0, 0)
         self.info_row.setSpacing(CONTROL_GAP)
+        self.role_tag = QLabel("CHORDS", self)           # chord tracks: a cue that doesn't rely on colour
+        self.role_tag.setStyleSheet(f"QLabel {{ color: #1b1c1f; background: {theme.CHORD.name()}; border-radius: 3px;"
+                                    f" padding: 0 3px; font-size: 9px; font-weight: 700; }}")
+        self.role_tag.setToolTip("Chord track: exports as its text events or as block chords (right-click the track)")
+        self.role_tag.hide()
+        self.info_row.addWidget(self.role_tag, 0, Qt.AlignLeft | Qt.AlignTop)
         self.info_row.addWidget(self.info, 1)
         self.info_row.addWidget(self.ctl_box, 0, Qt.AlignRight | Qt.AlignTop)
 
@@ -147,9 +153,13 @@ class TrackHeader(QFrame):
         self.color_btn.setText("" if track.export_channel is None else str(track.export_channel))
         channel_label = "Original channels" if track.export_channel is None else f"Export MIDI channel {track.export_channel}"
         self.color_btn.setToolTip(f"Track colour / export MIDI channel\n{channel_label}")
-        foreground = channel_text_color(QColor(track.color))
-        self.color_btn.setStyleSheet(f"QToolButton {{ color: {foreground}; background: {track.color}; border: 1px solid #111;"
+        color = theme.track_color(track)            # a chord track is always the chord violet
+        foreground = channel_text_color(QColor(color))
+        self.color_btn.setStyleSheet(f"QToolButton {{ color: {foreground}; background: {color}; border: 1px solid #111;"
                                      f" border-radius: 3px; }}")
+        self.role_tag.setVisible(track.is_chords)
+        if track.is_chords:
+            self.color_btn.setToolTip(f"Chord track: the colour is fixed\nExport MIDI channel (block chords): {channel_label}")
         chans = ",".join(str(c + 1) for c in track.channels)
         kind = "meta" if track.auxiliary else (f"ch {chans}" if chans else "")
         text = " · ".join(x for x in (source_label, kind) if x)
@@ -247,22 +257,23 @@ class TrackHeader(QFrame):
         track = self.ctl.ws.track(self.track_id)
         if track is None:
             return menu
-        palette = QWidget(menu)
-        grid = QGridLayout(palette)
-        grid.setContentsMargins(6, 6, 6, 6)
-        grid.setSpacing(CONTROL_GAP)
-        for i, color in enumerate([*TRACK_COLORS, "#ffffff", "#000000"]):
-            button = QToolButton(palette)
-            button.setFixedSize(CONTROL_SIZE, CONTROL_SIZE)
-            button.setToolTip(color)
-            button.setStyleSheet(f"background: {color}; border: 1px solid {theme.TEXT_DIM.name()};")
-            button.clicked.connect(lambda _checked=False, value=color: self._choose_color(menu, value))
-            grid.addWidget(button, i // 6, i % 6)
-        action = QWidgetAction(menu)
-        action.setDefaultWidget(palette)
-        menu.addAction(action)
-        menu.addAction("More colours…", self._pick_color)
-        menu.addSeparator()
+        if not track.is_chords:                      # a chord track's colour is fixed; its channel is not
+            palette = QWidget(menu)
+            grid = QGridLayout(palette)
+            grid.setContentsMargins(6, 6, 6, 6)
+            grid.setSpacing(CONTROL_GAP)
+            for i, color in enumerate([*TRACK_COLORS, "#ffffff", "#000000"]):
+                button = QToolButton(palette)
+                button.setFixedSize(CONTROL_SIZE, CONTROL_SIZE)
+                button.setToolTip(color)
+                button.setStyleSheet(f"background: {color}; border: 1px solid {theme.TEXT_DIM.name()};")
+                button.clicked.connect(lambda _checked=False, value=color: self._choose_color(menu, value))
+                grid.addWidget(button, i // 6, i % 6)
+            action = QWidgetAction(menu)
+            action.setDefaultWidget(palette)
+            menu.addAction(action)
+            menu.addAction("More colours…", self._pick_color)
+            menu.addSeparator()
         channels = menu.addMenu("Export MIDI channel")
         for channel in [None, *range(1, 17)]:
             action = channels.addAction("Original channels" if channel is None else str(channel))

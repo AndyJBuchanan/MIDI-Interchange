@@ -23,7 +23,7 @@ Chords are useful MIDI material that most DAWs keep outside their MIDI parts: Cu
 
 - **Text events** (default): each event is written back as it arrived, marker as marker and text as text. A round trip is unchanged.
 - **Block chords:** each chord is written as notes held from its start until the next chord. The last chord lasts to the end of its clip or range. "X" and gaps are silence.
-- **Voicing:** one fixed rule, no options. Close position from the root around C3, the slash bass note an octave below, tensions added above.
+- **Voicing:** one fixed rule, no options. Close position from the root around C3 (C3 is MIDI 60, middle C), tensions added above, and always one bass note an octave below the root: the root itself, or the slash bass note for a slash chord (owner, 2026-12-06), so plain and slash chords move alike.
 - **Channel and velocity** (assumed): the track's export channel, a fixed velocity of 80.
 - Applies to whole-workspace export, range export and per-range drag-out.
 

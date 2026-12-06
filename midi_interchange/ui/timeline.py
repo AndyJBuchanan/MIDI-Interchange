@@ -51,6 +51,7 @@ from PySide6.QtWidgets import QApplication, QAbstractScrollArea, QMenu
 
 from ..core import controllers as ctlr
 from ..core.document import Clip, Track
+from ..core import chords
 from ..core.events import TEXT_META, display_text, pair_notes
 from ..core.export_smf import clip_window
 from ..core.names import range_label
@@ -282,6 +283,8 @@ class Timeline(QAbstractScrollArea):
         (`Workspace.global_tracks`), each in its track's colour, readable on the row."""
         out = []
         for track in self.ctl.ws.global_tracks():
+            if track.is_chords:             # chord events show only on the chord track's own lane
+                continue
             color = theme.readable_on_info(QColor(track.color))
             for clip in track.clips:
                 for t, kind, text in self.render_for(clip).texts:
@@ -688,7 +691,7 @@ class Timeline(QAbstractScrollArea):
 
     def _paint_track(self, p: QPainter, track: Track, top: int, rh: int, t0: float, t1: float, w: int,
                      enabled: bool) -> None:
-        base = QColor(track.color)
+        base = QColor(theme.track_color(track))
         if not enabled:
             base = QColor(theme.DISABLED)
         lane_h = self.lane_h
@@ -721,6 +724,14 @@ class Timeline(QAbstractScrollArea):
 
             render = self.render_for(clip)
             off = float(clip.offset)
+            if track.is_chords:
+                p.save()
+                p.setClipRect(cr.adjusted(1, 1, -1, -1), Qt.IntersectClip)
+                self._paint_chords(p, track, clip, render, lay, base, enabled, t0, t1)
+                p.restore()
+                if clip.muted:
+                    self._paint_mute_cross(p, cr, enabled)
+                continue
             p.save()
             p.setClipRect(cr.adjusted(1, 1, -1, -1), Qt.IntersectClip)          # notes never paint outside their clip
             if lay.strip:
@@ -763,6 +774,62 @@ class Timeline(QAbstractScrollArea):
                     continue
                 p.fillRect(QRectF(x0, top + 2, max(x1 - x0, 2), rh - 5), theme.OVERLAP_FILL)
                 p.fillRect(QRectF(x0, top + 2, max(x1 - x0, 2), 2), theme.OVERLAP_EDGE)
+
+    def _paint_chords(self, p: QPainter, track: Track, clip: Clip, render: ClipRender, lay: TrackLayout,
+                      base: QColor, enabled: bool, t0: float, t1: float) -> None:
+        """A chord track's clip. Text mode: one box per marker/text event, up to the next one, with its name
+        (an event that isn't a chord name is drawn dashed and dim: block chords skip it). Block-chord mode:
+        the notes the export would write, with each chord's name above it. The caller clips to the clip."""
+        off = float(clip.offset)
+        fm = QFontMetrics(self.font_small)
+        p.setFont(self.font_small)
+        label_h = fm.height() + 1
+        top, height = lay.note_top, lay.note_h
+        end = float(clip.end)
+        if track.chord_export == chords.EXPORT_BLOCKS:
+            spans = [(float(a), float(b), c, display_text(e.msg)) for a, b, c, e in chords.clip_chords(clip)]
+            pitches = [n for _a, _b, c, _t in spans for n in chords.voicing(c)]
+            show_labels = height >= label_h + 6
+            lab = label_h if show_labels else 0
+            y_base, row, draw_h = note_rows(top + lab, height - lab, min(pitches, default=60) - 1,
+                                            max(pitches, default=60) + 1)
+            pmax = max(pitches, default=60) + 1
+            note_col = base.lighter(135) if enabled else base
+            for a, b, chord, text in spans:
+                if b < t0 or a > t1:
+                    continue
+                x0, x1 = self.x_of(a), self.x_of(b)
+                for pitch in chords.voicing(chord):
+                    c = QColor(note_col)
+                    c.setAlpha(int(140 + chords.VELOCITY * 115 / 127) if enabled else 110)
+                    p.fillRect(QRectF(x0, y_base + (pmax - pitch) * row, max(x1 - x0 - 1, 1.5), draw_h), c)
+                if show_labels:
+                    p.setPen(theme.TEXT if enabled else theme.TEXT_DIM)
+                    label = fm.elidedText(text.strip(), Qt.ElideRight, max(int(x1 - x0 - 6), 0))
+                    p.drawText(QPointF(x0 + 3, top + fm.ascent()), label)
+            return
+        events = [(off + t, text) for t, kind, text in render.texts if kind in chords.TAGGABLE_KINDS]
+        for k, (ta, text) in enumerate(events):
+            tb = events[k + 1][0] if k + 1 < len(events) else end
+            if tb < t0 or ta > t1:
+                continue
+            x0, x1 = self.x_of(ta), self.x_of(tb)
+            chord = chords.parse_chord(text)
+            box = QRectF(x0 + 0.5, top, max(x1 - x0 - 1, 2), max(height, 6))
+            line = QColor(base)
+            fill = QColor(base)
+            line.setAlpha(((200 if chord is not None else 90) if enabled else 90))
+            fill.setAlpha((80 if chord is not None else 24) if enabled else 40)
+            pen = QPen(line, 1)
+            if chord is None:
+                pen.setStyle(Qt.DashLine)
+            p.setPen(pen)
+            p.setBrush(fill)
+            p.drawRoundedRect(box, 3, 3)
+            if box.width() > 14 and box.height() >= label_h:
+                p.setPen((theme.TEXT if chord is not None else theme.TEXT_DIM) if enabled else theme.TEXT_DIM)
+                label = fm.elidedText(text.strip(), Qt.ElideRight, int(box.width() - 8))
+                p.drawText(QPointF(box.left() + 4, box.top() + (box.height() + fm.ascent() - fm.descent()) / 2), label)
 
     def _paint_controller(self, p: QPainter, track: Track, clip: Clip, lay: TrackLayout, cr: QRectF,
                           base: QColor, enabled: bool, t0: float, t1: float) -> None:

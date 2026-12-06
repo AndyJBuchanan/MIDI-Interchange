@@ -28,14 +28,14 @@ from .timing import TempoChange, TempoMap, TimeSigChange
 
 # BUMP for incompatible model/field-meaning/invariant changes, not every release.
 # Update the explicit records, validators and round-trip tests together. See
-# docs/development/DEVELOPMENT.md. Versions 1-5 have explicit upgrades below;
+# docs/development/DEVELOPMENT.md. Versions 1-6 have explicit upgrades below;
 # all other unsupported versions are preserved and skipped.
-SCHEMA_VERSION = 6
+SCHEMA_VERSION = 7
 
 # Explicit persisted fields: adding a model field requires a compatibility review.
 RECORDS = {
     Source: 'id name ppq smf_format imported_at raw tempo_map path app track_names warnings song byte_size input_format format_version display_bar_offset',
-    Track: 'id name source_id clips original_name muted soloed color auxiliary channels auto_trim export_channel source_transpose controller',
+    Track: 'id name source_id clips original_name muted soloed color auxiliary channels auto_trim export_channel source_transpose controller role chord_export chord_origin',
     Clip: 'id events length offset source_track_index name source_id trim_start trim_end muted',
     Range: 'start end name id excluded track_locked',
     TempoMap: 'tempos timesigs',
@@ -134,7 +134,7 @@ def encode(session: Session) -> dict:
 def decode(data: dict) -> Session:
     require(type(data) is dict, 'Invalid session document')
     version = data.get('schema_version')
-    require(type(version) is int and version in (1, 2, 3, 4, 5, SCHEMA_VERSION),
+    require(type(version) is int and version in (1, 2, 3, 4, 5, 6, SCHEMA_VERSION),
             'This session uses an unsupported schema version')
     string(data['app_version'], True)  # provenance only; schema decides compatibility
     classes = {cls.__name__: cls for cls in RECORDS}
@@ -184,8 +184,10 @@ def decode(data: dict) -> Session:
                 fields.remove('byte_size')
         if cls is Clip and version < 3:
             fields.remove('muted')
-        if cls is Track and version < 6:
-            fields.remove('controller')
+        if cls is Track and version < 7:
+            fields -= {'role', 'chord_export', 'chord_origin'}
+            if version < 6:
+                fields.remove('controller')
             if version < 5:
                 fields.remove('source_transpose')
         require(type(value) is dict and set(value) == fields, 'Invalid record fields')
@@ -215,6 +217,8 @@ def decode(data: dict) -> Session:
             for key in ('track_names', 'warnings'):
                 args[key] = tuple(sequence(args[key]))
         if cls is Track:
+            if version < 7:
+                args.update(role=None, chord_export='text', chord_origin=None)
             if version < 6:
                 args['controller'] = None
             if version < 5:
@@ -317,6 +321,10 @@ def validate_workspace(ws):
             integer(track.export_channel, 1, 16)
         require(track.controller is None or track.controller == 'none' or is_valid_key(track.controller),
                 'Invalid track controller')
+        require(track.role is None or track.role == 'chords', 'Invalid track role')
+        require(track.chord_export in ('text', 'blocks'), 'Invalid chord export mode')
+        require(track.chord_origin is None or (track.role == 'chords' and integer(track.chord_origin, 0, 100000) is not None),
+                'Invalid chord track position')
         for clip in sequence(track.clips):
             identify(clip, Clip)
             boolean(clip.muted)

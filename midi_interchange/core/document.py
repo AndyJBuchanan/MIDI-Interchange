@@ -154,6 +154,16 @@ class Track:
     # Controller this track displays (display only; docs/plans/0.5.0/controller-display.md):
     # None follows the view's choice, "none" shows nothing, otherwise a key ("cc7", "pb", "at").
     controller: str | None = None
+    # Chord track (docs/plans/0.6.0/chord-track.md): role "chords" or None; how it exports
+    # ("text": the events as they came, "blocks": block chords); and the place it held in the
+    # track list before it was tagged, so untagging can put it back.
+    role: str | None = None
+    chord_export: str = "text"
+    chord_origin: int | None = None
+
+    @property
+    def is_chords(self) -> bool:
+        return self.role == "chords"
 
     @property
     def start(self) -> Fraction:
@@ -204,6 +214,11 @@ class Track:
         return spans
 
 
+def chords_first(tracks: list[Track]) -> list[Track]:
+    """Chord tracks first, each group in its own order (the display and export order)."""
+    return [t for t in tracks if t.is_chords] + [t for t in tracks if not t.is_chords]
+
+
 @dataclass
 class Workspace:
     sources: list[Source] = field(default_factory=list)
@@ -248,6 +263,7 @@ class Workspace:
         track.soloed = self.has_solos()
         track.color = TRACK_COLORS[next(self._color_cycle) % len(TRACK_COLORS)]
         self.tracks.insert(len(self.tracks) if index is None else index, track)
+        self.normalise_order()
         for r in self.ranges:
             r.set_included(track.id, True)
         self.sync_ranges()
@@ -480,12 +496,47 @@ class Workspace:
         self.ranges = []
         self._color_cycle = itertools.count()
 
+    def chord_count(self) -> int:
+        return sum(1 for t in self.tracks if t.is_chords)
+
+    def normalise_order(self) -> None:
+        """Chord tracks always sit at the top; nothing else changes order."""
+        self.tracks = chords_first(self.tracks)
+
+    def clamp_index(self, track: Track, index: int) -> int:
+        """A track's new place (in the list without it, as move_track reads it), kept on its side
+        of the chord tracks: nothing can be placed above them, and they can't go below the rest."""
+        others = [t for t in self.tracks if t is not track]
+        n = sum(1 for t in others if t.is_chords)
+        low, high = (0, n) if track.is_chords else (n, len(others))
+        return max(low, min(index, high))
+
     def move_track(self, track_id: str, new_index: int) -> None:
         t = self.track(track_id)
         if t is None:
             return
+        index = self.clamp_index(t, new_index)
         self.tracks.remove(t)
-        self.tracks.insert(max(0, min(new_index, len(self.tracks))), t)
+        self.tracks.insert(index, t)
+
+    def set_chord_role(self, track_id: str, on: bool) -> None:
+        """Tag or untag a chord track (the caller has checked it may be tagged). A tagged track goes
+        to the end of the chord tracks at the top, remembering where it was; untagging puts it back
+        there (kept below the remaining chord tracks)."""
+        t = self.track(track_id)
+        if t is None or t.is_chords == on:
+            return
+        if on:
+            t.chord_origin = self.tracks.index(t)
+            t.role = "chords"
+            self.tracks.remove(t)
+            self.tracks.insert(self.chord_count(), t)
+        else:
+            origin = t.chord_origin
+            t.role, t.chord_origin = None, None
+            self.tracks.remove(t)
+            index = len(self.tracks) if origin is None else origin
+            self.tracks.insert(max(self.chord_count(), min(index, len(self.tracks))), t)
 
     # -- undo snapshots ----------------------------------------------------------
     def snapshot(self) -> dict:
@@ -503,6 +554,7 @@ class Workspace:
         self.tempo_map = snap["tempo_map"]
         self.tempo_source_id = snap["tempo_source_id"]
         self.ranges = [r.copy() for r in snap["ranges"]]
+        self.normalise_order()
 
 
 def track_channels(events: list[Event]) -> tuple[int, ...]:
