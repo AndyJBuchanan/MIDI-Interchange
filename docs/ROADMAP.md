@@ -6,6 +6,8 @@ Updated 2026-12-05.
 
 ## Agreed, not started
 
+- **Chord track** (agreed 2026-12-06, for 0.6.0): tag a marker/text track of chord names as a chord track (or read Cubase's own), and export or drag it out as block chords. See [the plan](plans/0.6.0/chord-track.md); earlier notes in the [Cubase chord plan](plans/0.4.0/cubase-chord-track.md).
+
 - **More direct DAW project readers** (2026-11-16): the investigation and first readers are done: DAWproject, Cubase 15/16 and Reason 13/14 are implemented and checked against each DAW's own MIDI export (see the [DAWproject](plans/0.4.0/dawproject-import.md), [Cubase](plans/0.4.0/cubase-import.md) and [Reason](plans/0.4.0/reason-import.md) plans, TEST_CHECKLIST sections 8n and 8o, and the README). What's left, in the user's order of priority:
   - **Cubase before 15** (agreed, later): fixtures are in `samples/` (a Cubase 13 file, `argontest003`); older versions are rejected cleanly for now.
   - **Logic** (secondary) and **Reaper, Bitwig, Ableton, FL Studio** (low priority; the user uses only Reason and Cubase). Feasibility and order are in the [desk research](investigation/daw-desk-research.md). **Studio One is deferred**; there is no access to it for testing.
@@ -13,6 +15,8 @@ Updated 2026-12-05.
 
 
 ## Suggested, not agreed
+
+- **GitHub Actions build for the Windows app** (2026-12-06): build the Windows release on GitHub instead of by hand on the Windows PC. The owner has this working in the `MazieSaver2` project (`../MazieSaver2`), which is the reference. Open points for the plan: how it fits the release skill's "both platforms build one named commit" rule, signing and secrets (kept out of the repository), and whether the workflow also runs the test suite.
 
 - **Export/drag filename decoration** (speculative, 2026-11-16: not sure it's needed):
   - Names are mostly fixed today: a range name, a join of range names such as "Verse + Chorus", or `Range N`.
@@ -37,7 +41,9 @@ Updated 2026-12-05.
 
 ## Later, after more real-world use
 
-- **Cubase chord track as chord names** (agreed 2026-11-15, after the Cubase reader): show a Cubase project's chord-track chords as names on a new proxy marker track, rather than rendering chords as notes. Needs investigation of how chord events are stored (`MChordTrackEvent`, `MChordEvent`, `ChordData`) and a design for a marker-style track. See [the Cubase plan](plans/0.4.0/cubase-import.md#decisions-2026-11-15).
+- **Editable chord tracks** (noted 2026-12-06, needs more thought): make a chord track's chords editable as clips, for example a one-way "Convert to MIDI track" that turns block chords into ordinary note clips, or a full chord-clip edit mode. Probably needs better clip editing first, such as joining clips. Not part of the [chord track](plans/0.6.0/chord-track.md) feature.
+- **Chord track enhancements** (noted 2026-12-06): voicing options, at least open and closed, as a per-track choice; and parsing clip names into chord tracks, probably together with chord track editing. See [the chord track plan](plans/0.6.0/chord-track.md).
+- **Track menu on the colour pop-up** (noted 2026-12-06, wanted, not yet scheduled): drop the track right-click menu and put its actions on the colour pop-up, with a tiny hamburger or three dots on or beside the colour box to show where the menu is. Right-click opens the same pop-up for compatibility. The chord track's tag action should be built so it can move there.
 
 - **Cubase expression-map articulations as text** (noted 2026-11-16, maybe): Cubase's own MIDI export writes each articulation of an expression map as a text event on its track (BBCSO: "Legato", "Spiccato", "StacSs"...). The native reader could import them the same way, so articulations survive to other DAWs. Needs finding where they're stored in the project. See [the Cubase plan](plans/0.4.0/cubase-import.md).
 - **Reason pattern devices as notes** (agreed 2026-11-15, maybe): render unconverted pattern clips (Redrum, Matrix and similar) from the pattern data stored in the rack device, as Cubase decision 8 does for Pattern Editor parts. Reason's own MIDI export leaves them out, so the first reader reports them as skipped. See [the Reason plan](plans/0.4.0/reason-import.md).
