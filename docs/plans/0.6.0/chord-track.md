@@ -95,6 +95,23 @@ Part B (needs fixtures):
 8. Cubase reader builds the tagged track; remove the "not imported" warning.
 9. Docs, README, checklist section.
 
+Part C (agreed 2026-12-07, after Part B; owner's request): move the track right-click menu onto the colour pop-up.
+
+10. Put the track actions on the colour pop-up (see the decisions below), with a tiny hamburger or three dots on or beside the colour box to show it is a menu.
+11. Right-click on a track header opens the same pop-up, so nothing is lost for people used to it. The chord track tag and export mode actions come across with it (they were kept in one place, `_add_chord_actions`, for this).
+12. Tests for the pop-up and the right-click route, docs and README, checklist section.
+
+### Part C: decisions (owner, 2026-12-07)
+
+The right-click menu today (`_add_track_actions`) holds: Mute/Unmute, Follow File's Mute/Solo (mirroring only), Rename, Move Up, Move Down, Merge Into (submenu of tracks), Chord Track (tag), Export Chords As (submenu), Use This Track's Tempo Map, Save This Track…, Source Info… and Remove Track.
+
+- **What moves:** everything except **Mute, Move Up and Move Down**. Those three are **removed from the menu altogether, not moved**: the header already has them, and they are too immediate to sit in a menu as well. The rest (Follow File's Mute/Solo, Rename, Merge Into, Chord Track, Export Chords As, Use This Track's Tempo Map, Save This Track…, Source Info…, Remove Track) go on the colour pop-up. Merge Into and Export Chords As stay as submenus.
+- **Clip menu:** its "Track: <name>" submenu is **dropped**. The clip menu has clip actions only.
+- **Right-click:** on a **track header only**, where it opens the same pop-up. A timeline lane no longer has a track right-click menu.
+- **Chord track pop-up:** actions only, **no colour swatches** (its colour is fixed).
+- **The three dots:** **on the colour box** itself, so no extra header width is needed.
+- **Still to confirm in the build, if it matters:** how the pop-up looks in mirror mode, where only Follow File's Mute/Solo, the chord actions, Save This Track… and Source Info… stay allowed (as the menu does now).
+
 ## Fixtures needed for Part B
 
 All saved from Cubase 16, each with a screenshot of the chord track:
