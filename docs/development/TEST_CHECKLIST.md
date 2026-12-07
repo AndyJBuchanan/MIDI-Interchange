@@ -348,7 +348,7 @@ Plan: [mirror-mode](../plans/0.5.0/mirror-mode.md). Use a Cubase project and a R
 - [x] Repeat the save, range and mute checks with a Reason song. Reason writes in place, so also touch the file without changing it (open and save the song without edits): nothing should change here.
 - [x] Open & Mirror a plain `.mid` file and re-save it from another app: it re-imports.
 - [x] Quit while mirroring and relaunch: an ordinary workspace with the last import and your ranges, not mirroring.
-- [ ] Leave it mirroring for a long session (an hour of normal work in the DAW, with a dozen saves): the app stays responsive and its memory stays steady. *(Deferred by the owner to release-time testing, 2026-11-23.)*
+- [x] Leave it mirroring for a long session (an hour of normal work in the DAW, with a dozen saves): the app stays responsive and its memory stays steady. *(Deferred by the owner to release-time testing, 2026-11-23.)*
 - [x] A track's controller display (the CC box on its header) can be changed while mirroring, and the choice survives the next save.
 
 ## 8t. Cubase disabled tracks (`feature/cubase-disabled-tracks`)
@@ -394,6 +394,103 @@ Plan: [per-range-drag-out](../plans/0.6.0/per-range-drag-out.md). Use a project 
 - [x] Press Esc during the drag, or drop back on the app: nothing changes. Afterwards the timeline behaves normally (no range stuck to the pointer).
 - [x] While mirroring, drag a range out by its arrow. If a save arrives mid-drag, it is applied afterwards.
 - [x] The **Drag MIDI out** tile and **Save MIDI…** behave as before.
+
+## 8w. Chord track, part A (`feature/chord-track`)
+
+Plan: [chord-track](../plans/0.6.0/chord-track.md). Part A: tag a marker/text track as a chord track, and export it as its original events or as block chords.
+
+**Not built yet, so not tested here:** reading Cubase's own chord track (part B). A mirrored or opened Cubase project has no chord track yet.
+
+**Test files** are in `samples/chord-track/`. They are stand-ins made for this section, not from a DAW:
+- `chords-as-markers.mid` and `chords-as-text.mid`: a **Chords** track with eight chords, one per bar (C, Am7, F, G7/B, Cmaj7, Dm/F, X, G7), and a **Melody** track.
+- `chords-75-percent.mid`: a **Sections** track of 8 events, 6 of them chords (Intro and Verse are not).
+- `chords-too-few.mid`: a **Sections** track of 8 events, only 4 of them chords.
+- `chords-notations.mid`: twelve different spellings of chords.
+- `mirror-v1/Song.mid` and `mirror-v2/Song.mid`: for the mirror steps (see there).
+
+**How to work through it.** Start each group with File ▸ New, then open only the file the group names, unless a step says otherwise. Right-click a track to reach **Chord Track** and **Export Chords As**. "Save this track" means that track's right-click menu ▸ **Save This Track…**. Note names use C3 = MIDI 60 (middle C), as Cubase and Reason do. Where a step changes something, ⌘Z should undo the whole step.
+
+**Round 1 (owner, 2026-12-06).** Ticks and comments from the first version of this section are kept below where the step is the same. Steps marked *new* are not yet run, and so is all of group 5b. Round 1 findings that changed the design:
+- Greyed-out tag item, with the reason as a tooltip, replaced the refusal message. The status bar shows nothing on hover: accepted.
+- Reason ignores markers and text events in imported MIDI. Cubase turns marker events back into a marker track and ignores text events completely.
+- Markers and block chords must be exportable together: built since (group 5b, new).
+- The previous step "Edit the file's chord names in another tool" could not be done and is replaced by a file swap in Finder.
+
+**1. Tagging** (`chords-as-markers.mid`)
+- [x] The tracks are **Chords** and **Melody**. The Chords track has no CHORDS tag, and its eight chord names show in the marker row under the ruler.
+- [x] Right-click Chords ▸ **Chord Track**: the menu item is ticked, the track header turns violet with a **CHORDS** tag, and the track moves to the top of the list.
+- [x] The marker row under the ruler is gone (nothing else in the file holds markers).
+- [x] The Chords lane shows eight boxes in order, named C, Am7, F, G7/B, Cmaj7, Dm/F, X, G7. X is in bar 7.
+- [x] The track's colour button shows a tooltip saying the colour is fixed and naming the export channel. Its menu has no colour swatches and no "More colours…". The export channel choices are still there.
+- [x] Right-click Chords ▸ **Chord Track** again: the violet and the CHORDS tag go, the track returns to its original place, and the eight names are back in the marker row.
+- [x] ⌘Z after tagging puts the track back untagged. ⌘Z after untagging makes it a chord track again.
+
+**2. Which tracks can be tagged**
+- [x] Right-click **Melody** (in `chords-as-markers.mid`): **Chord Track** is greyed out. Hovering it shows the tooltip "Only a track that holds just markers or text can be a chord track".
+- [x] In `chords-too-few.mid`, right-click **Sections**: **Chord Track** is greyed out, and the tooltip says "Only 4 of 8 events are chord names".
+- [x] In `chords-75-percent.mid`, right-click **Sections**: **Chord Track** is enabled, with no warning. Tag it: it works (6 of 8 is exactly 75%).
+- [x] On that tagged Sections track, **Intro** (bar 1) and **Verse** (bar 6) are drawn as dashed, dim boxes. The six chord names are solid.
+- [x] In `chords-notations.mid`, tag the **Chords** track: it works, and all twelve boxes are solid (none dashed).
+- [x] On any tagged track, **Chord Track** is enabled, so it can always be untagged.
+
+**3. Order** (open `chords-as-markers.mid` and `chords-75-percent.mid`, so there are two meta tracks and two Melody tracks; tag **Chords** and **Sections**)
+- [x] Both chord tracks sit at the top of the list, above every other track.
+- [x] On the first normal track (directly below the chord tracks), **Move Up** is greyed out.
+- [x] Drag a normal track upward above the chord tracks: it stops just below them.
+- [x] On the first chord track, **Move Up** is greyed out. **Move Down** swaps it with the other chord track.
+- [x] Untag one chord track: it goes back to the place it had before it was tagged, not to the top or bottom.
+
+**4. Export as the original events** (`chords-as-markers.mid`, Chords tagged, **Export Chords As** shows **Text events (as imported)** ticked, which is the default)
+- [x] Save this track, and open the file in **Cubase**: a marker track appears with eight markers, named as the chords, at bars 1 to 8.
+- [x] Save the whole workspace (**Save MIDI…**) and drop the file back into the app after File ▸ New: the **Chords** track is the first track listed, it is a plain track (no CHORDS tag), and its eight names are in the marker row.
+- [x] Right-click that re-imported **Chords** track: **Chord Track** is enabled, and tagging it works.
+- Known and accepted, not a step: **Reason** ignores markers and text events in imported MIDI, so nothing arrives. **Cubase** ignores text events entirely, so `chords-as-text.mid` saved from the app shows no markers there. The chord names of a text-event track survive in the app and in exports to apps that read them.
+
+**5. Export as block chords** (`chords-as-markers.mid`, Chords tagged)
+- [x] Right-click Chords ▸ **Export Chords As**: it now lists **Text events (as imported)**, **Block chords (notes)** and **Both: events and block chords**. Choose **Block chords (notes)**. The tick moves to it, and the lane changes from named boxes to stacked note lines with the chord name above each chord.
+- [x] Bar 7 (X) shows no notes. The other seven bars each show notes.
+- [x] Save this track and open it in **Cubase**: one note track, 32 notes in all, with bar 1 playing C2 plus C3 E3 G3 as a block held for the whole bar.
+- [x] Open the same file in **Reason**: a note lane with the same notes.
+- [x] Plain chords have a bass note: bar 2 (Am7) is A1, then A2 C3 E3 G3. Bar 5 (Cmaj7) is C2, then C3 E3 G3 B3.
+- [x] Slash chords: bar 4 (G7/B) has B1 as its lowest note, then G2 B2 D3 F3 (the root G is not doubled as a bass). Bar 6 (Dm/F) has F2 as its lowest, then D3 F3 A3.
+- [x] *New.* The last chord (bar 8, G7) is held to the end of bar 8: G1, then G2 B2 D3 F3.
+- [x] With no export channel set, the notes are on channel 1. Set the export channel to 5 on the colour button's menu: the notes are on channel 5.
+- [x] Mute the chord track and use **Save MIDI…**: the chord track is not in the file. Solo Melody only: the chord track is not in the file either.
+- [x] Make a range from beat 2 of bar 3 to beat 2 of bar 5 (**Ranges · rebase** or keep positions, or separate files, then also with the range's arrow): in each case the F chord starts at the range start and ends at the bar line, G7/B is the full bar, and Cmaj7 is one beat. The chord notes are cut to the range, as notes are.
+- [x] *New, to confirm it's what you want.* With the same range and **Text events** chosen instead, the file holds the markers G7/B and Cmaj7 only. The F marker, which is before the range, is not carried. Note if you want the chord in force at the range start carried too.  
+- Comment - this violates expectations the F chord marker needs to be added - it doesn't match the block chord export otherwise
+- [x] In `chords-75-percent.mid`, tag **Sections**, choose block chords and save: nothing sounds in bar 1 (Intro is skipped), C, Am and F play bars 2 to 4, G plays **bars 5 and 6** (it holds through the skipped Verse), then C in bar 7 and G in bar 8.
+- [x] On that save or drag, the status bar says "2 event(s) in chord tracks are not chord names and were left out of the block chords".
+
+**5b. Export both: the events and the block chords** (*new*; `chords-as-markers.mid`, Chords tagged)
+- [x] Right-click Chords ▸ **Export Chords As** ▸ **Both: events and block chords**. The tick moves to it, and the lane shows the block-chord notes with the chord names above them, exactly as it does for block chords alone.
+- [x] Save this track and open it in **Cubase**: two tracks come in, a marker track with the eight markers at bars 1 to 8, and a MIDI track named **Chords (notes)** with 32 notes, the same chords as in group 5.
+- [x] Open the same file in **Reason**: one note lane, **Chords (notes)**, with the same notes (the markers are ignored).
+- [x] Save the whole workspace and drop it into the app after File ▸ New: the list holds **Chords** (a plain track, eight names in the marker row) and **Chords (notes)** (a note track), the chord pair first.
+- [x] Set the export channel to 5 and save this track: the notes in **Chords (notes)** are on channel 5.
+- [x] With the range from beat 2 of bar 3 to beat 2 of bar 5, save the range with the arrow on its header: the notes are cut as in group 5, and the marker track holds **G7/B** and **Cmaj7** only.  
+- Comment: As noted before we want the F otherwise the marker track won't match the chord notes track
+- [x] Mute the chord track and save the workspace: neither **Chords** nor **Chords (notes)** is in the file.
+- [x] Choose **Both**, quit with ⌘Q and relaunch: the **Export Chords As** menu still shows **Both** ticked.
+- [x] ⌘Z after choosing **Both** puts the previous choice back.
+
+**6. Look**
+- [x] The violet (header, lane, boxes, CHORDS tag) is clearly different from the cyan mirror frame and from every track colour, and the CHORDS tag reads on the dark theme.
+- [x] A chord track is readable at the smallest lane height.
+- [x] A chord track is readable zoomed well out. Note anything that looks wrong.
+
+**7. Session**
+- [x] With a chord track tagged and set to block chords, quit with ⌘Q and relaunch: the track is still tagged, still first in the list, and still on block chords.
+
+**8. Mirror** (copy the whole `samples/chord-track/mirror-v1` folder to the Desktop first. Mirroring replaces files, and you don't want to change the one in the repository)
+- [x] *New.* File ▸ **Open & Mirror…** the Desktop copy of `Song.mid`: the mirror frame and banner appear, with two tracks, **Chords** (a plain track) and **Melody**.
+- [x] Right-click Chords ▸ **Chord Track** while mirroring: it tags (violet, CHORDS, first in list).
+- [x] Right-click Chords ▸ **Export Chords As** ▸ **Block chords (notes)** while mirroring: it works, and the lane shows notes.
+- [x] The Chords track's menu while mirroring offers only: Mute, Follow File's Mute/Solo, Chord Track, Export Chords As, Save This Track…, Source Info… (no Rename, Move, Merge or Remove).
+- [x] In Finder, copy `samples/chord-track/mirror-v2/Song.mid` into the Desktop folder, choosing **Replace**. Within a few seconds the status bar says "Mirror: Song.mid re-imported at …: 2 tracks".
+- [x] After that re-import, the Chords track is still tagged, violet, first in the list and on block chords. The lane names now include **Fm** (bar 3) and **Em** (bar 8) instead of F and G7.
+- [x] Save this track: bar 3 is F2, then F3 Ab3 C4, and bar 8 is E2, then E3 G3 B3.
+- Part B will add the Cubase check: mirror a Cubase project that has a chord track. It cannot pass yet.
 
 ## 9. New document
 

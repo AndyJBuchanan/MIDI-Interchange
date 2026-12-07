@@ -363,6 +363,82 @@ def test_clip_trims_and_muted_clips_limit_block_chords():
     assert not [m for m in build_exports(ws, ExportOptions())[0].midi.tracks[1] if m.type == 'note_on']
 
 
+# ---------------------------------------------------------------- export both
+
+def test_both_writes_the_events_and_the_block_chords_on_a_second_track():
+    items = ((0, 'C'), (4, 'Am7'), (8, 'Verse'), (9, 'X'), (10, 'G'))
+    ws, t = workspace(*items, end=12)
+    tag(ws, t, 'both')
+    mf = build_exports(ws, ExportOptions())[0].midi
+    assert track_names(mf) == ['Chords', 'Chords (notes)']                    # the events first, the notes right after
+    events = [(m.type, m.text) for m in track_by_name(mf, 'Chords') if m.type == 'marker']
+    assert events == [('marker', text) for _b, text in items]                  # as they came, Verse and X included
+    assert not [m for m in track_by_name(mf, 'Chords') if m.type == 'note_on']
+    assert not [m for m in track_by_name(mf, 'Chords (notes)') if m.type == 'marker']
+    got = pitches_of(mf, 'Chords (notes)')
+    blocks = build_exports(_blocks_copy(items), ExportOptions())[0].midi
+    assert got == pitches_of(blocks)                                           # the same notes as block chords alone
+    assert {p for s, e, p in got if s == 0} == {48, 60, 64, 67}
+    assert (4, 10) not in {(s, e) for s, e, p in got}                          # Am7 holds through the skipped Verse
+    assert {(s, e) for s, e, p in got if p == 57} == {(4, 9)}                  # ... to the X
+    assert {(s, e) for s, e, p in got if s == 10} == {(10, 12)}                # the last runs to the clip's end
+
+
+def _blocks_copy(items, end=12):
+    ws, t = workspace(*items, end=end)
+    tag(ws, t, 'blocks')
+    return ws
+
+
+def test_both_keeps_the_text_type_and_puts_the_export_channel_on_the_notes_only():
+    ws, t = workspace((0, 'C'), (4, 'G'), kind='text', end=8)
+    tag(ws, t, 'both')
+    t.export_channel = 5
+    mf = build_exports(ws, ExportOptions())[0].midi
+    assert [(m.type, m.text) for m in track_by_name(mf, 'Chords') if m.type in ('text', 'marker')] == [
+        ('text', 'C'), ('text', 'G')]
+    assert {m.channel for m in track_by_name(mf, 'Chords (notes)') if m.type == 'note_on'} == {4}
+
+
+def test_both_in_range_exports_cuts_the_notes_and_the_events_as_each_is_cut_alone():
+    ws, t = workspace((0, 'C'), (4, 'Am'), (8, 'G'), end=12)
+    tag(ws, t, 'both')
+    for mode in (ExportMode.PRESERVE, ExportMode.REBASE):
+        [res] = ranged(ws, (2, 6), mode=mode)
+        assert track_names(res.midi) == ['Chords', 'Chords (notes)']
+        got = pitches_of(res.midi, 'Chords (notes)')
+        lo = 2 if mode is ExportMode.PRESERVE else 0
+        assert {(s, e) for s, e, p in got if p == 48} == {(lo, lo + 2)}         # C (its bass) cut to the range start
+        assert {(s, e) for s, e, p in got if p == 45} == {(lo + 2, lo + 4)}     # Am (its bass) cut at the range end
+        assert [m.text for m in track_by_name(res.midi, 'Chords') if m.type == 'marker'] == ['Am']
+    two = ranged(ws, (0, 4), (8, 12), mode=ExportMode.SEPARATE)
+    assert len(two) == 2 and all(track_names(r.midi) == ['Chords', 'Chords (notes)'] for r in two)
+
+
+def test_both_honours_mute_and_a_range_that_excludes_the_track():
+    ws, t = workspace((0, 'C'), (2, 'G'), end=4)
+    ws.add_import(*import_smf_bytes(chord_song((0, 'F'), name='Other'), 'o.mid'))
+    tag(ws, t, 'both')
+    t.muted = True
+    assert track_names(build_exports(ws, ExportOptions())[0].midi) == ['Other']
+    t.muted = False
+    ws.ranges = [Range(F(0), F(2))]
+    ws.ranges[0].excluded = {t.id}
+    ws.ranges[0].track_locked = True
+    [res] = build_exports(ws, ExportOptions(mode=ExportMode.REBASE))
+    assert 'Chords (notes)' not in track_names(res.midi)
+
+
+def test_both_counts_skipped_names_and_takes_part_in_trim():
+    ws, t = workspace((4, 'C'), (8, 'Verse'), (9, 'G'), (10, 'Am'), (11, 'F'), end=12)
+    tag(ws, t, 'both')
+    assert chords.unparsed_count([t]) == 1
+    ws.ranges = [Range(F(0), F(12))]
+    [res] = build_exports(ws, ExportOptions(mode=ExportMode.REBASE, trim=True))
+    got = pitches_of(res.midi, 'Chords (notes)')
+    assert min(s for s, e, p in got) == 0                                      # the lead-in before the first chord is trimmed
+
+
 def test_untagged_marker_track_exports_as_before():
     ws, t = workspace((0, 'C'), (4, 'G'), end=8)
     t.chord_export = 'blocks'                                    # only means something while tagged
@@ -380,6 +456,9 @@ def test_schema_7_roundtrips_role_mode_and_position():
     assert SCHEMA_VERSION == 7
     assert [(t.name, t.role, t.chord_export, t.chord_origin) for t in saved['tracks']] == [
         ('C', 'chords', 'blocks', 2), ('A', None, 'text', None), ('B', None, 'text', None)]
+    c.chord_export = 'both'
+    again = decode(json.loads(json.dumps(encode(Session(ws.snapshot(), {}))))).workspace
+    assert again['tracks'][0].chord_export == 'both'
 
 
 @pytest.mark.parametrize('edit', [

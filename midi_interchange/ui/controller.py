@@ -562,9 +562,10 @@ class Controller(QObject):
         return True
 
     def set_chord_export(self, track_id: str, mode: str) -> None:
-        """How a chord track exports: "text" (its events as they came) or "blocks" (block chords)."""
-        if mode not in (chords.EXPORT_TEXT, chords.EXPORT_BLOCKS):
-            raise ValueError("Chord export must be 'text' or 'blocks'")
+        """How a chord track exports: "text" (its events as they came), "blocks" (block chords) or
+        "both" (the events, and the block chords on a note track beside them)."""
+        if mode not in chords.EXPORT_MODES:
+            raise ValueError("Chord export must be 'text', 'blocks' or 'both'")
         t = self.ws.track(track_id)
         if t is not None and t.is_chords and t.chord_export != mode:
             self.checkpoint()

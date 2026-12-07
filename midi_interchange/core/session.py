@@ -322,7 +322,7 @@ def validate_workspace(ws):
         require(track.controller is None or track.controller == 'none' or is_valid_key(track.controller),
                 'Invalid track controller')
         require(track.role is None or track.role == 'chords', 'Invalid track role')
-        require(track.chord_export in ('text', 'blocks'), 'Invalid chord export mode')
+        require(track.chord_export in ('text', 'blocks', 'both'), 'Invalid chord export mode')
         require(track.chord_origin is None or (track.role == 'chords' and integer(track.chord_origin, 0, 100000) is not None),
                 'Invalid chord track position')
         for clip in sequence(track.clips):

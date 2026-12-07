@@ -42,7 +42,9 @@ output) and is left out of the file when no exported range includes it.
 Chord tracks (core/chords.py) sort to the top of every export. One set to export as block
 chords writes each chord as notes, held to the next chord name (the last to the end of its clip
 or range; X and gaps are silence), through the same edge rules as notes; the text events
-themselves are not written. A track set to export text is exported as any other track.
+themselves are not written. A track set to export both is written twice: as an ordinary
+track with its events as they came, and, right after it, a note track named "<name> (notes)"
+holding the block chords. A track set to export text is exported as any other track.
 
 Trim: content is defined as notes and lyrics. "Trim" removes leading and
 trailing time without content from the assembled output as a whole: all tracks
@@ -51,7 +53,7 @@ shift by the same amount, so relative alignment is never changed.
 from __future__ import annotations
 
 import math
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from enum import Enum
 from fractions import Fraction
 from typing import Iterable
@@ -59,7 +61,7 @@ from typing import Iterable
 import mido
 
 from . import chords
-from .chords import is_block_track
+from .chords import is_block_track, writes_blocks, writes_both
 from .document import Clip, Track, Workspace, chords_first
 from .events import MODE_CCS, Event, Msg, display_text, is_note_off, is_note_on, pair_notes
 from .names import range_label, safe_filename
@@ -249,11 +251,12 @@ def content_bounds(tracks: Iterable[Track], s: Fraction, e: Fraction | None) -> 
                 b = ne if w1 is None else min(ne, w1)
                 lo = a if lo is None else min(lo, a)
                 hi = b if hi is None else max(hi, b)
-            if is_block_track(track):
+            if writes_blocks(track):
                 for a, b, *_rest in chords.sounding_chords(clip, w0, w1):
                     lo = a if lo is None else min(lo, a)
                     hi = b if hi is None else max(hi, b)
-                continue
+                if is_block_track(track):
+                    continue
             for ev in clip.events:
                 if ev.msg.type == "lyrics":
                     t = ev.time + clip.offset
@@ -341,6 +344,8 @@ def _whole(ws: Workspace, tracks: list[Track], partial_notes: bool = True) -> mi
                 items.append(_Item(clip.offset + ev.time, (0, ci, ev.seq), ev.msg))
         items.extend(_extract_clips([c for c in track.clips if c.is_trimmed], whole, 0, partial_notes))
         out_tracks.append((track, items, track.end))
+        if writes_both(track):
+            out_tracks.append((_notes_twin(track), _chord_items(track.clips, whole, 0, partial_notes), track.end))
     conductor = _tempo_items(ws.tempo_map, [whole], preserve=True)
     end = max((t.end for t in tracks), default=ZERO)
     return _serialize(ws, tracks, conductor, out_tracks, end)
@@ -356,6 +361,11 @@ def _segmented(ws: Workspace, tracks: list[Track], segs: list[_Segment], opts: E
         for si, seg in enumerate(segs if own is None else own[track.id]):
             items.extend(_extract(track, seg, si, opts.partial_notes))
         out_tracks.append((track, items, end))
+        if writes_both(track):
+            notes: list[_Item] = []
+            for si, seg in enumerate(segs if own is None else own[track.id]):
+                notes.extend(_chord_items(track.clips, seg, si, opts.partial_notes))
+            out_tracks.append((_notes_twin(track), notes, end))
     conductor = _tempo_items(ws.tempo_map, segs, preserve=preserve, until=end if preserve else None)
     return _serialize(ws, tracks, conductor, out_tracks, end)
 
@@ -379,6 +389,12 @@ def _extract(track: Track, seg: _Segment, si: int, partial_notes: bool) -> list[
     if is_block_track(track):
         return _chord_items(track.clips, seg, si, partial_notes)
     return _extract_clips(track.clips, seg, si, partial_notes)
+
+
+def _notes_twin(track: Track) -> Track:
+    """The note track written beside a chord track that exports both: same colour and export
+    channel, named "<name> (notes)" so a re-import doesn't pair it with the chord track."""
+    return replace(track, name=f"{track.name} (notes)", original_name="")
 
 
 def _chord_items(clips: list[Clip], seg: _Segment, si: int, partial_notes: bool) -> list[_Item]:

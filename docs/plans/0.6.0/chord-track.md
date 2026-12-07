@@ -66,6 +66,12 @@ Chords are useful MIDI material that most DAWs keep outside their MIDI parts: Cu
 - **Cubase fixtures:** the owner will make c34, c34s and c34m. Part A can be built first.
 
 - **Tag rule:** only a track whose events are all markers or text can be tagged. Agreed.
+- **Export choices, per track (owner, 2026-12-06, from testing):** the original text/marker events only (default), block chords only, or **both together** in the one output. This was always wanted; the two-way menu built in Part A and its checklist wording were wrong. "As imported" stays as the events arrived (marker as marker, text as text). With both, the chord track's own events are written as they arrived and the block chords go on a note track beside them. **Built 2026-12-07** as a third choice, "Both: events and block chords". The events are written as an ordinary track; the block chords go on a note track right after it, named "<name> (notes)" so a re-import doesn't pair it with the chord track. It takes part in ranges, trim, mute and the export channel like block chords.
+- **Greyed-out tag item:** the reason is the tooltip only. No status-bar message (Qt gives a disabled item no hover signal; confirmed in testing).
+- **Unparsable name in the middle of a track:** keep the current rule: the previous chord keeps holding through it. Confirmed.
+- **Cubase chord track in mirror mode** (owner's test, 2026-12-06): not mirrored today, because the Cubase reader doesn't read chords yet. That is Part B (steps 7 and 8).
+- **An ineligible track's tag item is greyed out, with the reason as its tooltip** (owner, 2026-12-06, from testing), instead of being refused with a status-bar message. The controller still refuses and says why, as a backstop. A fuller eligibility explanation in the track info is a possible later addition.
+- **What the DAWs do with text export** (owner's testing, 2026-12-06): Reason ignores markers and text events in imported MIDI. Cubase turns a track of marker events back into a marker track and ignores text events completely. So for both, block chords are the useful route into a DAW; text mode keeps the names for the palette and for files that carry markers.
 
 ## Later (roadmap)
 

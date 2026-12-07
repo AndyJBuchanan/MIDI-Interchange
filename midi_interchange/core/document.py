@@ -155,8 +155,9 @@ class Track:
     # None follows the view's choice, "none" shows nothing, otherwise a key ("cc7", "pb", "at").
     controller: str | None = None
     # Chord track (docs/plans/0.6.0/chord-track.md): role "chords" or None; how it exports
-    # ("text": the events as they came, "blocks": block chords); and the place it held in the
-    # track list before it was tagged, so untagging can put it back.
+    # ("text": the events as they came, "blocks": block chords, "both": the events and, on a
+    # second track, the block chords); and the place it held in the track list before it was
+    # tagged, so untagging can put it back.
     role: str | None = None
     chord_export: str = "text"
     chord_origin: int | None = None

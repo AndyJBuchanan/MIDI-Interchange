@@ -12,6 +12,7 @@ from PySide6.QtWidgets import (QApplication, QComboBox, QFileDialog, QHBoxLayout
                                QMessageBox, QPushButton, QSizePolicy, QSplitter, QToolBar, QToolButton,
                                QVBoxLayout, QWidget)
 
+from ..core import chords
 from ..core import controllers as ctlr
 
 from ..core.import_smf import ImportError_
@@ -1052,9 +1053,16 @@ class MainWindow(QMainWindow):
         tag = m.addAction("Chord Track", lambda checked=False: self.ctl.set_chord_track(t.id, not t.is_chords))
         tag.setCheckable(True)
         tag.setChecked(t.is_chords)
+        problem = None if t.is_chords else chords.tag_problem(t)     # an untag is always allowed
+        if problem:                                  # greyed out, with the reason on hover
+            tag.setEnabled(False)
+            tag.setToolTip(problem)
+            tag.setStatusTip(problem)
+            m.setToolTipsVisible(True)
         sub = m.addMenu("Export Chords As")
         sub.setEnabled(t.is_chords)
-        for text, mode in (("Text events (as imported)", "text"), ("Block chords (notes)", "blocks")):
+        for text, mode in (("Text events (as imported)", "text"), ("Block chords (notes)", "blocks"),
+                           ("Both: events and block chords", "both")):
             a = sub.addAction(text, lambda checked=False, v=mode: self.ctl.set_chord_export(t.id, v))
             a.setCheckable(True)
             a.setChecked(t.chord_export == mode)

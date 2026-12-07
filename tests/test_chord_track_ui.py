@@ -65,11 +65,35 @@ def test_tag_action_in_the_track_menu_tags_sorts_to_the_top_and_untags(win):
     assert names(win) == ['Changes', 'Bass', 'Keys']
 
 
-def test_refusal_says_how_many_events_parsed_in_the_status_bar(win):
+def test_ineligible_track_has_the_tag_greyed_out_with_the_reason(win):
     t = add_chords(win, (0, 'Verse'), (4, 'Chorus'), (8, 'C'), name='Sections')
-    action(track_menu(win, t.id), 'Chord Track').trigger()
-    assert win.statusBar().currentMessage() == 'Only 1 of 3 events are chord names'
+    tag = action(track_menu(win, t.id), 'Chord Track')
+    assert not tag.isEnabled() and not tag.isChecked()
+    assert tag.toolTip() == tag.statusTip() == 'Only 1 of 3 events are chord names'
+    tag.trigger()                                             # a greyed-out item does nothing
     assert not t.is_chords and names(win)[-1] == 'Sections'
+
+
+def test_a_track_with_notes_has_the_tag_greyed_out_with_the_reason(win):
+    t = next(x for x in win.ctl.ws.tracks if x.name == 'Bass')
+    tag = action(track_menu(win, t.id), 'Chord Track')
+    assert not tag.isEnabled()
+    assert tag.toolTip() == 'Only a track that holds just markers or text can be a chord track'
+
+
+def test_an_eligible_or_tagged_track_has_the_tag_enabled_and_no_reason(win):
+    t = add_chords(win, *CHANGES)
+    tag = action(track_menu(win, t.id), 'Chord Track')
+    assert tag.isEnabled() and not tag.toolTip().startswith('Only')
+    tag.trigger()
+    assert t.is_chords and action(track_menu(win, t.id), 'Chord Track').isEnabled()
+
+
+def test_the_controller_still_refuses_and_says_how_many_events_parsed(win):
+    t = add_chords(win, (0, 'Verse'), (4, 'Chorus'), (8, 'C'), name='Sections')
+    assert win.ctl.set_chord_track(t.id, True) is False
+    assert win.statusBar().currentMessage() == 'Only 1 of 3 events are chord names'
+    assert not t.is_chords
 
 
 def test_export_mode_choice_is_in_the_menu(win):
@@ -77,8 +101,17 @@ def test_export_mode_choice_is_in_the_menu(win):
     win.ctl.set_chord_track(t.id, True)
     sub = action(track_menu(win, t.id), 'Export Chords As').menu()
     assert [(a.text(), a.isChecked()) for a in sub.actions()] == [
-        ('Text events (as imported)', True), ('Block chords (notes)', False)]
+        ('Text events (as imported)', True), ('Block chords (notes)', False),
+        ('Both: events and block chords', False)]
     sub.actions()[1].trigger()
+    assert win.ctl.ws.track(t.id).chord_export == 'blocks'
+    sub = action(track_menu(win, t.id), 'Export Chords As').menu()
+    assert [a.isChecked() for a in sub.actions()] == [False, True, False]
+    sub.actions()[2].trigger()
+    assert win.ctl.ws.track(t.id).chord_export == 'both'
+    sub = action(track_menu(win, t.id), 'Export Chords As').menu()
+    assert [a.isChecked() for a in sub.actions()] == [False, False, True]
+    win.ctl.undo()
     assert win.ctl.ws.track(t.id).chord_export == 'blocks'
     win.ctl.undo()
     assert win.ctl.ws.track(t.id).chord_export == 'text'
@@ -212,11 +245,13 @@ def test_tagging_untagging_and_export_mode_work_while_mirroring_and_survive_a_re
     assert not next(x for x in c.ws.tracks if x.name == 'Changes').is_chords
 
 
-def test_mirroring_still_refuses_moving_tracks_but_a_refused_tag_is_said(mirrored):
+def test_mirroring_still_refuses_moving_tracks_and_greys_out_an_ineligible_tag(mirrored):
     w, c = mirrored.win, mirrored.ctl
     mirrored.saved(smf([conductor(480), track(note(0, 40, 0, 4 * 480), 'Bass'),
                         track(chord_events((0, 'Verse'), (4, 'C')), 'Sections')]))
     t = next(x for x in c.ws.tracks if x.name == 'Sections')
-    action(track_menu(w, t.id), 'Chord Track').trigger()
-    assert not t.is_chords and w.statusBar().currentMessage() == 'Only 1 of 2 events are chord names'
+    tag = action(track_menu(w, t.id), 'Chord Track')
+    assert not tag.isEnabled() and tag.toolTip() == 'Only 1 of 2 events are chord names'
+    assert c.set_chord_track(t.id, True) is False and not t.is_chords
+    assert w.statusBar().currentMessage() == 'Only 1 of 2 events are chord names'
     assert 'Move Up' not in action_texts(track_menu(w, t.id))

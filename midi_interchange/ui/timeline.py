@@ -786,7 +786,7 @@ class Timeline(QAbstractScrollArea):
         label_h = fm.height() + 1
         top, height = lay.note_top, lay.note_h
         end = float(clip.end)
-        if track.chord_export == chords.EXPORT_BLOCKS:
+        if chords.writes_blocks(track):
             spans = [(float(a), float(b), c, display_text(e.msg)) for a, b, c, e in chords.clip_chords(clip)]
             pitches = [n for _a, _b, c, _t in spans for n in chords.voicing(c)]
             show_labels = height >= label_h + 6

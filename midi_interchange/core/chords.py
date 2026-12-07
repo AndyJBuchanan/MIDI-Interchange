@@ -24,6 +24,8 @@ from .events import Event, display_text
 ROLE = "chords"
 EXPORT_TEXT = "text"
 EXPORT_BLOCKS = "blocks"
+EXPORT_BOTH = "both"
+EXPORT_MODES = (EXPORT_TEXT, EXPORT_BLOCKS, EXPORT_BOTH)
 TAGGABLE_KINDS = frozenset({"marker", "cue_marker", "text"})
 MIN_SHARE = 0.75               # of a track's events that must parse as chord names, to tag it
 VELOCITY = 80
@@ -235,15 +237,26 @@ def tag_problem(track: Track) -> str | None:
 
 
 def is_block_track(track: Track) -> bool:
+    """A chord track whose events are replaced by block chords on export (its events are not written)."""
     return track.role == ROLE and track.chord_export == EXPORT_BLOCKS
 
 
+def writes_blocks(track: Track) -> bool:
+    """A chord track that exports block chords: on their own, or beside its events."""
+    return track.role == ROLE and track.chord_export in (EXPORT_BLOCKS, EXPORT_BOTH)
+
+
+def writes_both(track: Track) -> bool:
+    """A chord track that exports its events and, on a second track, the block chords."""
+    return track.role == ROLE and track.chord_export == EXPORT_BOTH
+
+
 def unparsed_count(tracks: Iterable[Track]) -> int:
-    """Events skipped because they aren't chord names, in tracks that export as block chords
+    """Events skipped because they aren't chord names, in tracks that export block chords
     (muted clips excluded)."""
     skipped = 0
     for t in tracks:
-        if is_block_track(t):
+        if writes_blocks(t):
             for c in t.clips:
                 if not c.muted:
                     skipped += sum(1 for e in c.events
