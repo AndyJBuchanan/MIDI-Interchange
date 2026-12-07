@@ -89,11 +89,11 @@ Part A (no Cubase decoding needed):
 5. Lane drawing: chord boxes and the block-chord preview, violet accent and tag.
 6. Mirror: role survives a re-import; allowed while mirroring.
 
-Part B (needs fixtures):
+Part B (plan below, 2026-12-07; decisions recorded, **plan not yet agreed as a whole**): see "Part B plan" further down for the detail.
 
-7. Decode `ChordData` from the Cubase fixtures; name every chord as Cubase shows it.
-8. Cubase reader builds the tagged track; remove the "not imported" warning.
-9. Docs, README, checklist section.
+7. Research: decode the chord events and `ChordData` from the fixtures, write the findings up, and decide whether the decoding is reliable enough to ship. **This step can fail**; see the gate.
+8. Reader: build a tagged chord track from each Cubase chord track; narrow the "not imported" warning.
+9. Tests, docs, README, checklist section.
 
 Part C (agreed 2026-12-07, after Part B; owner's request): move the track right-click menu onto the colour pop-up.
 
@@ -111,6 +111,62 @@ The right-click menu today (`_add_track_actions`) holds: Mute/Unmute, Follow Fil
 - **Chord track pop-up:** actions only, **no colour swatches** (its colour is fixed).
 - **The three dots:** **on the colour box** itself, so no extra header width is needed.
 - **Still to confirm in the build, if it matters:** how the pop-up looks in mirror mode, where only Follow File's Mute/Solo, the chord actions, Save This Track… and Source Info… stay allowed (as the menu does now).
+
+## Part B plan (2026-12-07, for the owner to agree)
+
+### What a read-only probe of c34 shows (not yet verified, so none of it is a decoding rule)
+
+Probed `c34.cpr` with the existing reader and checked it against `c34.png`. Nothing was written to the project.
+
+- **Objects:** one `MChordTrackEvent`, 13 `MChordEvent`, 13 `ChordData` (20 bytes each), 13 `CmAttribCollection`, and **2 `MScaleEvent`**. The screenshot shows those two scale events are "E Hungarian" at the start and "F Harmonic Minor" at bar 7. So c34 isn't scale-free, which the fixture list above doesn't say. They are left out of the import either way.
+- **Positions decode.** The first 8 bytes of each `MChordEvent` are an f64 tick position: 0, 1920, 3840 … 23040, one bar apart (480 ticks per quarter, 4/4). The order matches the screenshot, C, Cmin, C7, Cmaj7, Cmin7, Cmin7/b5, Cdim, Caug, Csus4, C/E, C#min, C#min, X.
+- **ChordData for the first four bytes** (in position order): C `00 48 00 ff`; Cm `00 44 01 ff`; C7 `02 48 07 ff`; Cmaj7 `04 48 06 ff`; Cm7 `02 44 08 ff`; Cm7b5 `02 24 0a ff`; Cdim `00 24 04 ff`; Caug `00 88 05 ff`; Csus4 `00 50 02 ff`; C/E `00 48 00 ff` plus a `08` five bytes later; C#m `00 44 01 ff` (the same bytes as Cm, so **the root is not in ChordData**); X `00 00 ff ff`.
+- **Reading of those bytes (a hypothesis):** the second byte is an interval bit mask, as the earlier format notes said, and the third byte is a chord-type index (0 to 10, `ff` for none). The first byte may be an extension flag.
+- **Two things that don't fit yet:**
+  - The root is probably the byte after the channel in `MChordEvent` (`3c` = C, `3d` = C#), but **the Cmaj7 event holds `00` there**, not `3c`. So that byte is not simply the root.
+  - The slash chord C/E shows only one `08` byte, so one sample can't tell whether it encodes the bass note, an interval or a flag.
+
+### The gate
+
+Decoding is a real unknown, so step 7 comes first and ends with a decision. **Part B goes ahead only if every chord in the fixtures decodes to the name Cubase shows, with no guessing.** If it doesn't, the reader keeps its "Chord track events are not imported" warning and we stop and talk. The reader is not built on a partly understood format.
+
+### More fixtures wanted (the owner makes them in Cubase; c34 can't settle these)
+
+1. **c34r, roots:** a plain major chord on each of the 12 roots (C, C#, D … B), then Cmaj7 on three different roots. This settles the Cmaj7 `00` puzzle and the root encoding.
+2. **c34b, bass notes:** slash chords with several bass notes over the same root, for example C/E, C/G, C/Bb, C/D, and the same bass over another root such as D/F#. This settles how the bass is stored.
+3. **c34t, more chord types:** C6, Cm6, C9, Cmaj9, Cm9, C13, Cadd9, Csus2, C7sus4, C7b9, C7#11, Cm(maj7), each as Cubase names them. This tests the type index beyond the c34 set. Real-world projects (below) cover the rest.
+
+Each with a screenshot of the chord track, as for c34.
+
+### The reader (step 8, only after the gate)
+
+- **A chord function in `cpr_format.py`**, next to `markers()`: for each `MChordEvent`, its tick position, root, bass, type and spelling, all from the file. No class knowledge from outside the file.
+- **In `import_cubase.py`**, one tagged chord track per `MChordTrackEvent`: `role='chords'`, one clip, **text events** holding the chord name at each position, named after the Cubase track ("Chord Track" in the fixtures). `auxiliary=True`, as the Markers track is (to be checked against Part A's tagging and sorting).
+- **Names are plain ASCII** in the short forms the parser accepts (`Cm7b5`, `C/E`, `X`), because the MIDI text encoder can't write `♭` (found in Part A). Cubase's own display spelling ("Cmin", "Cmin7/b5") is a decision below.
+- **Muted chord track:** the track's mute flag is read as for other tracks (c34m).
+- **Every chord must parse.** The reader checks each name against `core/chords.py`. A name the parser can't read is kept as text and counted in a warning, so the tag rule (75%) still behaves.
+- **Warning:** "Chord track events are not imported" goes. A new warning says scale events are not imported, when a project has them.
+- **Nothing else changes** in how the track behaves: tagging, sorting to the top, the three export modes and mirroring all come from Part A.
+
+### Tests (all with the real fixtures, not stand-ins)
+
+- Decoding: the exact list of names and tick positions for each of c34, c34s, c34m, c34f, c34r, c34b, c34t, compared with what each screenshot shows.
+- Import: role, event count, positions, name, mute (c34m), the two scale events not imported with a warning (c34s, c34), and no change to other tracks or the Markers track.
+- Real-world projects: GA, Ditty, Beat003vs, vocalfun001 and BBCSO still import, now with a chord track each (the counts from the 2026-11-16 investigation, 19, 42, 45, 10 and 1, to be rechecked), and every name parses.
+- Mirror: a Cubase project re-imported keeps its chord track tag and export mode, and chords that changed in the project update (as the SMF mirror test does).
+- Export: a Cubase chord track exports as text and as block chords like any other.
+
+### Docs and checklist
+
+README (Cubase direct import now reads the chord track), `DEVELOPMENT.md`, `docs/investigation/formats/CUBASE_FILE_FORMAT.md` (section 4.12 moves from hypothesis to findings), `samples/README.md`, and a checklist section: import each fixture and compare with its screenshot, the muted case, and the mirror case the owner reported failing.
+
+### Decisions (owner, 2026-12-07)
+
+- **Name style:** short ASCII (`Cm`, `Cm7b5`, `Cmaj7`, `C/E`, `X`).
+- **Event type: not decided.** The owner leans to **marker events** but wants to see what works best in practice. So the reader is built with the type in **one place** (a single constant), starting with markers, and the checklist asks the owner to compare. Switching is then a one-line change, plus the tests that name the type. Note the trade-off already known: Cubase turns marker events into a marker track and ignores text events; Reason ignores both.
+- **Export mode:** an imported Cubase chord track starts in **Text events**, the Part A default.
+- **Scale events:** by default the reader creates **a separate scale track holding only the scale events** (for example "Chord Track (scales)"), as text events named as Cubase shows them ("E Hungarian"), not tagged as a chord track. A setting to turn this off or change it may be exposed later; it is not part of this build. **Decoding `MScaleEvent` is a second unknown** (the earlier notes say its body is not note-shaped), so it has its own gate: if scale events can't be decoded reliably they are left out with a warning, and the chords still go ahead.
+- **Fixtures:** still to confirm that the owner will make c34r, c34b and c34t (a statement, not asked in the form). A scale-name fixture is needed as well: **c34c, scales**, one scale event each for a few scales (Major, Minor, Harmonic Minor, Dorian, E Hungarian, a pentatonic) with a screenshot, because the name must come from the file.
 
 ## Fixtures needed for Part B
 
