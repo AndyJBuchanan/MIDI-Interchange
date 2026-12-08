@@ -588,7 +588,7 @@ Evidence for this layout:
 - `PArrangeSetup`, i32 at body offset 84 (v8 and v9, both containers). 0 normally; −1 when the project shows a blank bar before bar 1 (c02-1). Ditty −3, indy −1, GA 0, Beat003vs −2, Scaler3Test −3. **VERIFIED** (`display_bar_offset`; `test_display_bar_offset`).
 - **The absolute timeline is unaffected, and Cubase's MIDI export ignores the offset.** Ditty's six-beat pickup sits at absolute beat 6, before its displayed bar 1 (beat 12), and its export has it at beat 6. **VERIFIED** (plan, phase 2).
 
-### 4.12 Chord track (not read; hypothesis)
+### 4.12 Chord track (decoded from fixtures, 2026-12-08; reader not built yet)
 
 The reader only reports "Chord track events are not imported". The rest of this subsection was found while writing this document (check, 2026-11-22).
 
@@ -603,6 +603,17 @@ The reader only reports "Chord track events are not imported". The rest of this 
 - `CHRD` values 0, 1, 2, 4 or absent: **UNKNOWN**.
 - **`MScaleEvent`** (derived from `MMidiNote`) sits at chord positions in the same node. Its body is *not* note-shaped after the properties. **UNKNOWN.**
 - Experiment in section 7, Q2.
+
+**Decoded from the c34 fixtures (check, 2026-12-08).** Fixtures: c34, c34s, c34m, c34f, c34r, c34b, c34t, c34c in `samples/project-cubase-phases/Tier 4/Cubase 16/`, with screenshots, and Cubase's own "Chords to MIDI" export of c34r, c34b and c34t in `DTracks/`. These replace the hypotheses above where they differ.
+
+- **Position:** f64 ticks at the start of `MChordEvent` (480 per quarter note). **VERIFIED** against every screenshot.
+- **Root:** the byte after the channel, **mod 12**, is the root pitch class. It is `60 + pc` in most events and just `pc` in some (Cmaj7 in c34, C/E in c34b, G/B in c34b), so only mod 12 is safe. **VERIFIED** for all 12 roots (c34r); the GA and Ditty values give the right letters mod 12.
+- **Bass (slash chords):** `ChordData` offset 5 = `(root − bass) mod 12` (0 when there is no bass). **VERIFIED**: nine slash chords in c34b, and Cubase's MIDI export puts those notes in the bass.
+- **Shape:** `ChordData` byte 1 is an interval bit mask (bit n−1 for n semitones). Byte 0 holds the sixth and seventh flags (`01` sixth, `02` flat seventh, `04` major seventh). Byte 2 is a type index. **VERIFIED** against the notes of Cubase's MIDI export for c34t's chords (C6, Cmin6, C9, Cmin9, Csus2, Csus2/7, C7/♭9, C7/♯11, Cminj7).
+- **Names versus shapes:** Cubase's "C9" and "Cmin9" are stored without a seventh (add9 shapes), and Cubase plays them that way. A Steinberg forum report says the same of the interpreter. "Csus2/7" is a C7sus2. **VERIFIED** in the export.
+- **Spelling:** the forced-flat chords in c34f carry an extra byte (`fd`, `fc` at offset 7) that forced sharps lack. **INFERRED**, not decoded.
+- **`MScaleEvent`:** f64 position, then the root pitch class in a byte at body offset 9, then a `CmString` with the scale name as text ("Major", "Aeolian (nat. minor)", "Harmonic Minor", "Dorian", "Hungarian", "Pentatonic", "No Scale"). **VERIFIED** against c34c's screenshot.
+- **Cubase's own voicing follows the previous chord** (Adaptive Voicing, set in the chord track Inspector with the Piano, Guitar or Basic voicing library), so the same chord can be voiced differently in one project. It cannot be recomputed from the file. The exports were made with the **Piano** library, Adaptive Voicings on, Automatic Scales off, all styles ticked (Triads, Triads with maj9, Triads with maj9 and min9, 4-note chords, 4-note chords (Open Jazz), 5-note chords), Add Root Note on, Duplicate Root and Fatten up off, and the range lowest root C1, lowest note E2, highest D5 (owner's screenshot, 2026-12-08). Add Root Note and the C1 limit explain the bass notes (36 to 47). The Open Jazz style explains the missing fifth in C7/♭9 and C7/♯11, so those omissions come from the voicing, not the chord. The Basic and Guitar libraries reportedly don't support slash-chord bass notes. **Not tested with other settings.**
 
 ### 4.13 Pattern Editor, Drum Track, lyrics, ARA, audio
 

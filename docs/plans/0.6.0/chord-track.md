@@ -126,17 +126,32 @@ Probed `c34.cpr` with the existing reader and checked it against `c34.png`. Noth
   - The root is probably the byte after the channel in `MChordEvent` (`3c` = C, `3d` = C#), but **the Cmaj7 event holds `00` there**, not `3c`. So that byte is not simply the root.
   - The slash chord C/E shows only one `08` byte, so one sample can't tell whether it encodes the bass note, an interval or a flag.
 
+### Findings from the new fixtures (2026-12-08; c34r, c34b, c34t, c34c, and Cubase's own MIDI exports in `samples/project-cubase-phases/DTracks/`)
+
+These settle the two puzzles above. Evidence: the saved projects, the screenshots, and Cubase's own "Chords to MIDI" block chords, exported for c34r, c34b and c34t.
+
+- **Root:** the byte after the channel in `MChordEvent`, **taken mod 12**, is the root pitch class. It is 60 + pc for most chords, but sometimes just pc (the Cmaj7 in c34, the C/E in c34b, 7 for G/B), so only mod 12 is safe. It reads every chord in c34, c34r (all 12 roots), c34b and c34f correctly. It also reads the GA and Ditty note numbers in the earlier notes.
+- **Bass note (slash chords):** one byte in `ChordData` (offset 5) holds **(root − bass) mod 12**: C/E 8, C/G 5, C/A# 2, C/D 10, C/F# 6, D/F# 8, D/A 5, G/B 8, no bass 0. Confirmed by Cubase's MIDI export, which has that bass note in the bass.
+- **Chord shape:** `ChordData` byte 1 is an interval bit mask (bit n−1 set for n semitones above the root), and byte 0 holds the seventh and sixth flags (`02` flat seventh, `04` major seventh, `01` sixth). Byte 2 is a type index. The shape, not the type index, is what decides the notes.
+- **Cubase's names don't always match their shape.** "C9" is stored as major third, fifth and ninth with no seventh, and Cubase's block chord plays C E G D. "Cmin9" is stored and played the same way, minor third, fifth and ninth, no seventh. So both are really **add9** chords. This agrees with a Steinberg forum report that the chord track's interpreter shows an add9 shape as a 9th. Cubase's "Csus2/7" plays C D G Bb (a C7sus2). C7/♭9 and C7/♯11 are played without the fifth.
+- **Names are therefore written from the stored shape**, so the block chords have the notes Cubase plays: Cubase's "C9" becomes `Cadd9`, "Cmin9" becomes `Cmadd9`, "Csus2/7" becomes `C7sus2`. Our parser reads all of these. The exact mapping is fixed by tests against the fixtures.
+- **Cubase's voicing is not reproduced and can't be.** It follows the previous chord (Adaptive Voicing): a plain C is E3 G3 C4 in c34r and C4 E4 G4 in c34b, and the two Cmaj7s in c34r are voiced differently. Only the pitch classes are the same. Every note in the c34r and c34b exports is also doubled. The exports used the Piano library with Adaptive Voicings on, Add Root Note on and the range C1 to D5 (owner's screenshot); the bass note comes from Add Root Note, and the missing fifth in C7b9 and C7#11 from the Open Jazz style, so neither says anything about the chord itself.
+- **Spelling:** the two chords forced to flats in c34f carry an extra byte (`fd`, `fc`) that the forced sharps lack, so spelling does look stored per chord. Not yet decoded.
+- **Scale events:** `MScaleEvent` holds the **scale name as text** in a `CmString` ("Major", "Aeolian (nat. minor)", "Harmonic Minor", "Dorian", "Hungarian", "Pentatonic", "No Scale"), and **the root as a pitch class** in a byte at offset 9 (4 for E Hungarian, 0 for the C scales). The position is an f64 at the start. The scale gate looks passable.
+- **c34t:** Cubase can't spell Cmaj9, C13 or Cadd9 (owner). In bar 8 the owner entered Csus2/7 where C7sus4 was asked for; C7sus4 wasn't available.
+
 ### The gate
 
 Decoding is a real unknown, so step 7 comes first and ends with a decision. **Part B goes ahead only if every chord in the fixtures decodes to the name Cubase shows, with no guessing.** If it doesn't, the reader keeps its "Chord track events are not imported" warning and we stop and talk. The reader is not built on a partly understood format.
 
 ### More fixtures wanted (the owner makes them in Cubase; c34 can't settle these)
 
-1. **c34r, roots:** a plain major chord on each of the 12 roots (C, C#, D … B), then Cmaj7 on three different roots. This settles the Cmaj7 `00` puzzle and the root encoding.
-2. **c34b, bass notes:** slash chords with several bass notes over the same root, for example C/E, C/G, C/Bb, C/D, and the same bass over another root such as D/F#. This settles how the bass is stored.
-3. **c34t, more chord types:** C6, Cm6, C9, Cmaj9, Cm9, C13, Cadd9, Csus2, C7sus4, C7b9, C7#11, Cm(maj7), each as Cubase names them. This tests the type index beyond the c34 set. Real-world projects (below) cover the rest.
+1. **c34r, roots:** one bar per chord, in this order, entering sharps (Cubase only offers sharps for the scale): C, C#, D, D#, E, F, F#, G, G#, A, A#, B (plain major chords, all 12 roots), then Cmaj7, Dmaj7, Gmaj7, Cmaj7 again. Chords 1 to 12 show how the root is stored. Chords 13 to 16 settle the Cmaj7 `00` puzzle: whether it comes from the maj7 type, from being the 4th chord, or from the root, and whether a repeated Cmaj7 is stored the same way.
+2. **c34b, bass notes:** one bar per chord, 9 bars, in this order: C/E, C/G, C/A#, C/D, C/F#, D/F#, D/A, G/B, C. This settles how the bass is stored: as an interval from the root or as an absolute note (the D and G chords tell them apart).
+3. **c34t, more chord types:** one bar per chord, 12 bars, all on C, in this order: C6, Cm6, C9, Cmaj9, Cm9, C13, Cadd9, Csus2, C7sus4, C7b9, C7#11, Cm(maj7). If Cubase can't make one, leave that bar empty and carry on; no substitutes. **Owner, 2026-12-08: Cubase can't spell Cmaj9, C13 or Cadd9, so bars 4, 6 and 7 are empty.**
+4. **c34c, scales:** no chords. One scale event per bar, in this order: C Major, C Harmonic Minor, C Dorian, E Hungarian, C Blues, C Whole Tone. If a scale isn't in Cubase's list, leave that bar empty; no substitutes.
 
-Each with a screenshot of the chord track, as for c34.
+Each saved as its own `.cpr` named c34r, c34b, c34t and c34c in the same folder as c34, with a screenshot of the chord track, as for c34.
 
 ### The reader (step 8, only after the gate)
 
@@ -162,7 +177,7 @@ README (Cubase direct import now reads the chord track), `DEVELOPMENT.md`, `docs
 
 ### Decisions (owner, 2026-12-07)
 
-- **Name style:** short ASCII (`Cm`, `Cm7b5`, `Cmaj7`, `C/E`, `X`).
+- **Name style:** short ASCII (`Cm`, `Cm7b5`, `Cmaj7`, `C/E`, `X`), **written from the stored chord shape, so the notes match what Cubase plays** (Cubase's "C9" is written `Cadd9`). Owner's point, 2026-12-08: Cubase's own MIDI export shows what Cubase really means by a name.
 - **Event type: not decided.** The owner leans to **marker events** but wants to see what works best in practice. So the reader is built with the type in **one place** (a single constant), starting with markers, and the checklist asks the owner to compare. Switching is then a one-line change, plus the tests that name the type. Note the trade-off already known: Cubase turns marker events into a marker track and ignores text events; Reason ignores both.
 - **Export mode:** an imported Cubase chord track starts in **Text events**, the Part A default.
 - **Scale events:** by default the reader creates **a separate scale track holding only the scale events** (for example "Chord Track (scales)"), as text events named as Cubase shows them ("E Hungarian"), not tagged as a chord track. A setting to turn this off or change it may be exposed later; it is not part of this build. **Decoding `MScaleEvent` is a second unknown** (the earlier notes say its body is not note-shaped), so it has its own gate: if scale events can't be decoded reliably they are left out with a warning, and the chords still go ahead.
