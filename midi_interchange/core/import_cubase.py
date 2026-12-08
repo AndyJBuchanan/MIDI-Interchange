@@ -15,6 +15,7 @@ from fractions import Fraction as F
 
 import mido
 
+from . import chords
 from . import cpr_format as cf
 from .document import Clip, Source, Track, new_id, track_channels
 from .events import Event
@@ -27,6 +28,9 @@ SUPPORTED_MAJOR = (15, 16)
 TICKS = 480                 # Cubase positions: ticks per quarter note
 MAX_TIME = 1_000_000        # quarter notes; session/workspace bound
 DEFAULT_RELEASE = 64
+# What a chord track's events are (docs/plans/0.6.0/chord-track.md, "Decisions"): the owner leans to
+# markers but wants to compare against 'text' in practice. Switching is this one line.
+CHORD_EVENT_TYPE = 'marker'
 SKIPPED_OBJECTS = {'MScoreEvent': 'Score Editor symbols and text in parts (including expression-map articulation texts) are not imported'}
 
 
@@ -194,6 +198,44 @@ def _markers(wk: cf.Walker) -> list[Event]:
     return [Event(t, mido.MetaMessage('marker', text=name), i) for i, (t, name) in enumerate(out)]
 
 
+def _chord_tracks(wk: cf.Walker, warn) -> list[tuple[int, Track, Track | None]]:
+    """Each Cubase chord track as (file position, the tagged chord track, its scale track or None).
+    Chords whose shape has no name (chords.SHAPE_SUFFIX) are skipped and counted in a warning. A
+    chord track with nothing to import (no chords, no scales) is left out."""
+    out = []
+    skipped = 0
+    for ct in cf.chord_track_events(wk):
+        name = cf.chord_track_name(wk, ct)
+        events: list[tuple[F, str]] = []
+        for c in cf.chord_events(wk, ct):
+            text = chords.chord_name(c.root, c.intervals, c.bass, none=c.none, flats=c.flats)
+            if text is None:
+                skipped += 1
+                continue
+            events.append((_ticks(c.position), text))
+        scales = [(_ticks(sc.position), f'{chords._SHARP_NAMES[sc.root]} {sc.name}') for sc in cf.scale_events(wk, ct)]
+        if not events and not scales:
+            continue
+        sid = ''          # the caller sets the source id
+
+        def track(label, texts, kind):
+            evs = [Event(t, mido.MetaMessage(kind, text=x), i) for i, (t, x) in enumerate(texts)]
+            return Track(new_id(), label, sid, [Clip(new_id(), evs, max(e.time for e in evs), source_id=sid)],
+                         original_name=label, auxiliary=True)
+        chord = scale = None
+        if events:
+            chord = track(name, events, CHORD_EVENT_TYPE)
+            chord.role, chord.chord_export = chords.ROLE, chords.EXPORT_TEXT
+            chord.muted = cf.chord_track_muted(wk, ct)
+        if scales:
+            scale = track(f'{name} (scales)', scales, 'text')
+        out.append((ct.tag_at, chord, scale))
+    if skipped:
+        warn(f'{skipped} chord{"" if skipped == 1 else "s"} in the chord track {"has" if skipped == 1 else "have"} '
+             f'a shape that has no name here and {"was" if skipped == 1 else "were"} not imported')
+    return out
+
+
 class NoEnabledTracks(ImportError_):
     """Every track that could be imported is disabled in Cubase. Importing it is refused (there is nothing
     to bring in), but the project really does hold no importable tracks, so a mirror applies .source
@@ -258,6 +300,7 @@ def import_cubase(path: str | None, name: str, data: bytes = b'', *, byte_size=N
         part_events = [o for o in wk.objects.values() if o.cls.name == 'MMidiPartEvent'
                        and not any(v.body_at <= o.tag_at < v.end for v in variations)]
         tracks: list[Track] = []
+        positions: list[int] = []        # file position of each track event, to place a chord track among them
         names: list[str] = []
         skipped_disabled = 0
         for index, te in enumerate(track_events):
@@ -331,9 +374,26 @@ def import_cubase(path: str | None, name: str, data: bytes = b'', *, byte_size=N
                 warn(f'Track "{name_}" was on Cubase\'s linear time base; its positions are converted at the project\'s tempo')
             if hidden:
                 warn(f'Track "{name_}" is hidden in Cubase; imported')
+            positions.append(te.tag_at)
             tracks.append(Track(new_id(), name_, sid, clips, original_name=name_, muted=muted, soloed=soloed,
                                 channels=track_channels([e for c in clips for e in c.events]),
                                 source_transpose=transpose))
+        # Chord tracks: a tagged chord track each, in file order among the tracks, plus a scale track.
+        scale_tracks: list[Track] = []
+        for tag_at, chord, scale in _chord_tracks(wk, warn):
+            if chord is not None:
+                index = sum(1 for tr, at in zip(tracks, positions) if at < tag_at)
+                chord.chord_origin = index
+                tracks.insert(index, chord)
+                positions.insert(index, tag_at)
+            if scale is not None:
+                scale_tracks.append(scale)
+            for t in (chord, scale):
+                if t is not None:
+                    t.source_id = sid
+                    for c in t.clips:
+                        c.source_id = sid
+        tracks.extend(scale_tracks)
         marker_events = _markers(wk)
         if marker_events:
             tracks.append(Track(new_id(), 'Markers', sid,
@@ -344,17 +404,15 @@ def import_cubase(path: str | None, name: str, data: bytes = b'', *, byte_size=N
             warn('Audio tracks and media are not imported')
         if 'MPatternEvent' in present:
             warn('Pattern Editor parts are not imported')
-        if 'MChordEvent' in present:
-            warn('Chord track events are not imported')
         # Audio tracks are never imported, but a disabled one still counts towards "everything is disabled".
         skipped_disabled += sum(1 for o in wk.objects.values()
                                 if o.cls.name == 'MAudioTrackEvent' and cf.track_disabled_hidden(wk, o)[0])
-        all_disabled = bool(skipped_disabled) and not any(not t.auxiliary for t in tracks) and not marker_events
+        all_disabled = bool(skipped_disabled) and not tracks
         all_disabled_text = _all_disabled_message(skipped_disabled, warnings) if all_disabled else ''
         if any(t.source_transpose for t in tracks):
             warn('Track transpose (MIDI Modifiers) is applied to the notes, as Cubase\'s MIDI export does')
         warn('Instruments, MIDI inserts and other MIDI modifiers are not applied; the stored MIDI is imported')
-        if not any(not t.auxiliary for t in tracks) and not marker_events and not all_disabled:
+        if not tracks and not all_disabled:
             raise ValueError('The project contains no supported MIDI parts or markers')
         source = Source(sid, name, TICKS, 1, datetime.now(), tempo_map=tempo_map, path=path,
                         app=f'Cubase {version}', track_names=tuple(names), warnings=tuple(warnings),

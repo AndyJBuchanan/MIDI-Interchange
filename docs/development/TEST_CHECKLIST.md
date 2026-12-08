@@ -399,7 +399,7 @@ Plan: [per-range-drag-out](../plans/0.6.0/per-range-drag-out.md). Use a project 
 
 Plan: [chord-track](../plans/0.6.0/chord-track.md). Part A: tag a marker/text track as a chord track, and export it as its original events or as block chords.
 
-**Not built yet, so not tested here:** reading Cubase's own chord track (part B). A mirrored or opened Cubase project has no chord track yet.
+**Reading Cubase's own chord track is part B, in section 8x.**
 
 **Test files** are in `samples/chord-track/`. They are stand-ins made for this section, not from a DAW:
 - `chords-as-markers.mid` and `chords-as-text.mid`: a **Chords** track with eight chords, one per bar (C, Am7, F, G7/B, Cmaj7, Dm/F, X, G7), and a **Melody** track.
@@ -490,7 +490,51 @@ Plan: [chord-track](../plans/0.6.0/chord-track.md). Part A: tag a marker/text tr
 - [x] In Finder, copy `samples/chord-track/mirror-v2/Song.mid` into the Desktop folder, choosing **Replace**. Within a few seconds the status bar says "Mirror: Song.mid re-imported at …: 2 tracks".
 - [x] After that re-import, the Chords track is still tagged, violet, first in the list and on block chords. The lane names now include **Fm** (bar 3) and **Em** (bar 8) instead of F and G7.
 - [x] Save this track: bar 3 is F2, then F3 Ab3 C4, and bar 8 is E2, then E3 G3 B3.
-- Part B will add the Cubase check: mirror a Cubase project that has a chord track. It cannot pass yet.
+- The Cubase check (mirror a Cubase project that has a chord track) is in section 8x.
+
+## 8x. Chord track, part B: the Cubase chord track (`feature/chord-track`)
+
+Plan: [chord-track](../plans/0.6.0/chord-track.md), "Part B plan". Cubase `.cpr` projects now bring in their chord track as a tagged chord track, plus a separate track of scale names. Fixtures are in `samples/project-cubase-phases/Tier 4/Cubase 16/` (note the space), each with a screenshot (`c34.png`, ...). Start each group with File ▸ New. Positions: a Cubase bar is 4 beats here, so bar 3 in Cubase's ruler is the third bar of the chord lane.
+
+**1. c34** (`c34.cpr`; compare with `c34.png`)
+- [ ] Open `c34.cpr`. The workspace has two tracks, **Chord Track** and **Chord Track (scales)**, and Chord Track is first.
+- [ ] Chord Track has a CHORDS tag and the violet colour.
+- [ ] The Chord Track lane shows, one per bar from bar 1: C, Cm, C7, Cmaj7, Cm7, Cm7b5, Cdim, Caug, Csus4, C/E, C#m, C#m, X.
+- [ ] The scales track shows **E Hungarian** at the start and **F Harmonic Minor** at bar 8 (the screenshot shows it at Cubase's bar 7, because Cubase counts from 0).
+- [ ] Source Info lists no warning about the chord track not being imported.
+
+**2. Chord names** (open each, one at a time, after File ▸ New, and compare with the screenshot)
+- [ ] `c34r.cpr`: C, C#, D, D#, E, F, F#, G, G#, A, A#, B, Cmaj7, Dmaj7, Gmaj7, Cmaj7, X.
+- [ ] `c34b.cpr`: C/E, C/G, C/A#, C/D, C/F#, D/F#, D/A, G/B, C, X.
+- [ ] `c34t.cpr`: C6, Cm6, Cadd9 (bar 3), Cmadd9 (bar 5), Csus2 (bar 8), C7sus2, C7b9, C7#11, Cm(maj7), X. Cubase's own names for three of these differ: Cubase shows "C9" for Cadd9, "Cmin9" for Cmadd9 and "Csus2/7" for C7sus2.
+- [ ] `c34f.cpr`: Eb, Ab, D#, G#, X (flats where the screenshot shows flats).
+- [ ] `c34c.cpr`: chords C, C#, D, D#, E, F, X; the scales track reads C Major, C Aeolian (nat. minor), C Harmonic Minor, C Dorian, E Hungarian, C Pentatonic.
+
+**3. Muted** (`c34m.cpr`)
+- [ ] Open `c34m.cpr`: Chord Track shows as muted in the header, and the scales track does not.
+- [ ] Un-mute Chord Track: it becomes audible to export again.
+
+**4. Export from an imported chord track** (`c34.cpr`)
+- [ ] Right-click Chord Track ▸ **Export Chords As**: it starts on **Text events (as imported)**.
+- [ ] Choose **Block chords (notes)** and use **Save This Track…**: bar 1 is C2, then C3 E3 G3; the X bar is silent.
+- [ ] Choose **Both: events and block chords** and export all: the file has Chord Track, then Chord Track (notes), then the scales track.
+- [ ] Drag Chord Track out into Cubase on block chords: the notes arrive as a MIDI part.
+
+**5. Mirror** (copy `c34.cpr` and `c34s.cpr` to the Desktop folder first; rename the copy of `c34.cpr` to `Song.cpr`)
+- [ ] File ▸ **Open & Mirror…** the Desktop `Song.cpr`: Chord Track is tagged and first in the list.
+- [ ] Set Chord Track to **Block chords (notes)**.
+- [ ] In Finder, copy `c34s.cpr` over `Song.cpr`, choosing **Replace**. Within a few seconds the status bar says it re-imported.
+- [ ] After the re-import Chord Track is still tagged, first in the list, on block chords, and the scales track now reads C Major and A Aeolian (nat. minor).
+
+**6. Real projects** (the projects in `samples/project-sets/` and `samples/project-cubase-phases/Verify/`)
+- [ ] `GA & Padshop 2-(alt instr 2)-01.cpr` has a Chord Track of 19 chords, and its first chords are G, G, D, D (two D chords sit at the same beat in the file).
+- [ ] `Ditty-04-Macbook.cpr` has a Chord Track of 42 chords: G, D, G, Em, C repeating.
+- [ ] `Beat003vs.cpr` has a Chord Track of 45 chords, and `vocalfun001(16).cpr` one of 10.
+- [ ] In Cubase, check whether the chord track in Ditty, Beat003vs, vocalfun and the BBCSO project really is muted, as the import shows. (The reader treats a bit in the track as mute; it was confirmed only on `c34m`.)
+
+**7. Marker or text events: for the owner to decide** (the chord events' type is one constant, `CHORD_EVENT_TYPE` in `core/import_cubase.py`, now `marker`)
+- [ ] With `c34.cpr` open, export Chord Track on **Text events (as imported)** and open the file in Cubase. Write here what Cubase made of it (a marker track, or nothing): 
+- [ ] Write here whether you want the chord events to be markers or text events (the plan leans to markers; changing it is a one-line change): 
 
 ## 9. New document
 

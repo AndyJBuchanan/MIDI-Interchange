@@ -185,6 +185,37 @@ def _quality(root: int, rest: str, bass: int | None) -> Chord | None:
     return Chord(root, tuple(sorted(tones)), bass)
 
 
+# -- names from a stored shape (the Cubase reader) -----------------------------------
+
+_SHARP_NAMES = ("C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B")
+_FLAT_NAMES = ("C", "Db", "D", "Eb", "E", "F", "Gb", "G", "Ab", "A", "Bb", "B")
+
+# The interval set above the root (root excluded) -> the short ASCII name suffix that parse_chord reads.
+SHAPE_SUFFIX: dict[frozenset[int], str] = {
+    frozenset({4, 7}): "", frozenset({3, 7}): "m", frozenset({4, 7, 10}): "7",
+    frozenset({4, 7, 11}): "maj7", frozenset({3, 7, 10}): "m7", frozenset({3, 6, 10}): "m7b5",
+    frozenset({3, 6}): "dim", frozenset({4, 8}): "aug", frozenset({5, 7}): "sus4",
+    frozenset({2, 7}): "sus2", frozenset({2, 7, 10}): "7sus2", frozenset({4, 7, 9}): "6",
+    frozenset({3, 7, 9}): "m6", frozenset({2, 4, 7}): "add9", frozenset({2, 3, 7}): "madd9",
+    frozenset({1, 4, 7, 10}): "7b9", frozenset({4, 6, 7, 10}): "7#11", frozenset({3, 7, 11}): "m(maj7)",
+}
+
+
+def chord_name(root: int, intervals: Iterable[int], bass: int | None = None, *, none: bool = False,
+               flats: bool = False) -> str | None:
+    """The short ASCII name for a chord given as root pitch class, interval set and optional slash
+    bass, or None when the shape is not in SHAPE_SUFFIX (never guessed). ``none``: no chord, "X".
+    ``flats`` writes the root and bass with flats instead of sharps."""
+    if none:
+        return "X"
+    suffix = SHAPE_SUFFIX.get(frozenset(intervals))
+    if suffix is None:
+        return None
+    names = _FLAT_NAMES if flats else _SHARP_NAMES
+    name = names[root % 12] + suffix
+    return name + "/" + names[bass % 12] if bass is not None else name
+
+
 def voicing(chord: Chord) -> tuple[int, ...]:
     """The fixed voicing, as MIDI notes in ascending order. Close position from the
     root (in the octave of C3, F#2 to F3) with tensions stacked above it, and always

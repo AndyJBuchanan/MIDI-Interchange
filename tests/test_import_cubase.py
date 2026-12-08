@@ -452,7 +452,7 @@ def test_verify_bbcso_score_symbols_and_named_flags_tail():
     assert any('Score Editor symbols' in w and 'articulation' in w for w in source.warnings)
     # Markers are declared past 16 MB, so their references start 0x81: all 8
     # must be found, as in Cubase's MIDI export (user, 2026-11-16).
-    (markers,) = [t for t in tracks if t.auxiliary]
+    (markers,) = [t for t in tracks if t.auxiliary and t.name == 'Markers']    # the chord track is auxiliary too
     assert [(e.time, e.msg.text) for c in markers.clips for e in c.events] == [
         (0, 'Pre Roll'), (8, 'Count'), (16, 'Cue Start'), (40, 'A'), (80, 'B'), (120, 'C'), (160, 'D'), (200, 'E')]
     mid = VERIFY / 'BBCSO_Woodwinds101-App01-MacBook.midi'

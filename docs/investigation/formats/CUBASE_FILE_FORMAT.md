@@ -321,7 +321,7 @@ High for the header, chunks, strings, the object framing, identities and back-re
 | `PArrangeSetup` v8/8/8/9 | Child of `PArrangement`, after `MRoot` | Arrangement settings, including the display bar offset at body + 84 | One field decoded | `display_bar_offset` |
 | `MChordTrackEvent` (`MTrackEvent`) v0 | In a track list (15+) | Chord track | Detected; reported as skipped | GA, Ditty, Beat003vs, BBCSO, vocalfun |
 | `MChordTrackNode` v0 | First child of `MChordTrackEvent` | Node header, then chord and scale events | Not read | GA `tree` |
-| `MChordEvent` v0 | In `MChordTrackNode` | A chord: note-like event with a `ChordData` attribute | Partly understood (section 4.12) | check, 2026-11-22 |
+| `MChordEvent` v0 | In `MChordTrackNode` | A chord: note-like event with a `ChordData` attribute | Decoded and read (section 4.12) | check, 2026-12-08 |
 | `ChordData` (`ScAttrib`) v3 | In the chord event's `ScAr` | Chord type data | Hypothesis only | check, 2026-11-22 |
 | `MScaleEvent` (`MMidiNote`, `MMidiEvent`) v0 | In `MChordTrackNode` | Scale events (chord track scale lane) | Not decoded | GA |
 | `MPatternEvent` v0 (15.0.30+) | In drum and pattern tracks | A Pattern Editor part: named records `Start`, `Length`, `priority`, `vertical`, `patternNr` | Detected; reported as skipped | indy 40, seqtest 2, vocalfun 1 |
@@ -588,9 +588,9 @@ Evidence for this layout:
 - `PArrangeSetup`, i32 at body offset 84 (v8 and v9, both containers). 0 normally; −1 when the project shows a blank bar before bar 1 (c02-1). Ditty −3, indy −1, GA 0, Beat003vs −2, Scaler3Test −3. **VERIFIED** (`display_bar_offset`; `test_display_bar_offset`).
 - **The absolute timeline is unaffected, and Cubase's MIDI export ignores the offset.** Ditty's six-beat pickup sits at absolute beat 6, before its displayed bar 1 (beat 12), and its export has it at beat 6. **VERIFIED** (plan, phase 2).
 
-### 4.12 Chord track (decoded from fixtures, 2026-12-08; reader not built yet)
+### 4.12 Chord track (decoded from fixtures, 2026-12-08; reader built in `feature/chord-track`)
 
-The reader only reports "Chord track events are not imported". The rest of this subsection was found while writing this document (check, 2026-11-22).
+The reader now imports the chord track (`cpr_format.chord_events`, `scale_events`; `import_cubase._chord_tracks`). The first list below is the earlier hypotheses, which the decoded list after it replaces. It was found while writing this document (check, 2026-11-22).
 
 - `MChordTrackEvent` → `MChordTrackNode`. The node starts with a name ("Chord Track") and the node header. In GA it is the first node to refer to the tempo and signature tracks, so their objects are serialised inline inside it. **VERIFIED.**
 - **`MChordEvent` is serialised like a note.** f64 position (absolute ticks in GA: 0, 32, 40 … beats) · channel · two data bytes · u32 flags · properties (`CHRD` i64, `XFLG`, `IUEX` a GUID string, `relP`, `ScAr` a `CmAttribCollection` holding `ChordData` v3, `HRDT`, `OffV`, `ncda`) · f64 length (0.0) · 17-byte tail · one extra byte `00`. **VERIFIED**: `parse_event_body` consumes every chord event in GA, Ditty, Beat003vs and vocalfun, leaving exactly 1 byte.
@@ -608,11 +608,14 @@ The reader only reports "Chord track events are not imported". The rest of this 
 
 - **Position:** f64 ticks at the start of `MChordEvent` (480 per quarter note). **VERIFIED** against every screenshot.
 - **Root:** the byte after the channel, **mod 12**, is the root pitch class. It is `60 + pc` in most events and just `pc` in some (Cmaj7 in c34, C/E in c34b, G/B in c34b), so only mod 12 is safe. **VERIFIED** for all 12 roots (c34r); the GA and Ditty values give the right letters mod 12.
-- **Bass (slash chords):** `ChordData` offset 5 = `(root − bass) mod 12` (0 when there is no bass). **VERIFIED**: nine slash chords in c34b, and Cubase's MIDI export puts those notes in the bass.
+- **Bass (slash chords):** `ChordData` byte 4 (the fifth byte, counting from 0) = `(root − bass) mod 12` (0 when there is no bass). The build brief said "offset 5"; the fixtures put it at 4. **VERIFIED**: nine slash chords in c34b, and Cubase's MIDI export puts those notes in the bass.
 - **Shape:** `ChordData` byte 1 is an interval bit mask (bit n−1 for n semitones). Byte 0 holds the sixth and seventh flags (`01` sixth, `02` flat seventh, `04` major seventh). Byte 2 is a type index. **VERIFIED** against the notes of Cubase's MIDI export for c34t's chords (C6, Cmin6, C9, Cmin9, Csus2, Csus2/7, C7/♭9, C7/♯11, Cminj7).
 - **Names versus shapes:** Cubase's "C9" and "Cmin9" are stored without a seventh (add9 shapes), and Cubase plays them that way. A Steinberg forum report says the same of the interpreter. "Csus2/7" is a C7sus2. **VERIFIED** in the export.
-- **Spelling:** the forced-flat chords in c34f carry an extra byte (`fd`, `fc` at offset 7) that forced sharps lack. **INFERRED**, not decoded.
-- **`MScaleEvent`:** f64 position, then the root pitch class in a byte at body offset 9, then a `CmString` with the scale name as text ("Major", "Aeolian (nat. minor)", "Harmonic Minor", "Dorian", "Hungarian", "Pentatonic", "No Scale"). **VERIFIED** against c34c's screenshot.
+- **Spelling:** `ChordData` byte 7, read as a signed byte. Negative means flat spelling: c34f's Eb has `fd` (-3) and Ab `fc` (-4), and the forced sharps (D#, G#) and every other fixture chord have 0. **VERIFIED** for those two chords (a reader writes flat names when it is negative, sharps otherwise). The values look like the key signature's flat count (Eb major 3 flats, Ab major 4). Ditty's chords hold positive values (G 1, D 2, C 0, Em 1: the sharps in the chord's major key), which fits, but they are not used (sharp names are the default anyway); GA and the other real projects hold 0. Whether a slash bass is spelled the same way is **not tested**; the reader gives it the root's spelling.
+- **Other `ChordData` forms:** 20 bytes normally; Ditty also has 24-byte ones with a 4-byte string `min` (u32 4, `min`, NUL) after byte 7. Bytes 0 to 7 are laid out the same, and the shape decoded from them gives the right name for every Ditty chord (G, D, Em, C). What the `min` string is for is **UNKNOWN**. Bytes 2 and 3 (a type index and a flag) are not read.
+- **Track mute:** bit 1 (0x02) of the u16 that starts the `MChordTrackEvent` body (the same bit as a part event's mute). **VERIFIED** only by c34m (0003) against c34 (0001); bit 0 varies between fixtures and is not read. Four of the five real projects (Ditty, Beat003vs, vocalfun, BBCSO) have it set, GA does not. Not confirmed in Cubase.
+- **Real projects** (2026-12-08): every chord in GA (19), Ditty (42), Beat003vs (45), vocalfun (10) and BBCSO (**4**; the 2026-11-16 note said 1) decodes to a name in the table. Shapes seen beyond the fixtures: sus2 (Gsus2), and G7/A. GA holds two D chords at the same position. The orchestral-import-test project has a chord track with no chords.
+- **`MScaleEvent`:** f64 position, a `CmString` with the scale name as text, and **the root pitch class as the u32 just before the last 4 bytes of the body** (not body offset 9: that byte is right for some events and wrong for others, for example 9 for c34f's B Major and 0 for c34's F Harmonic Minor, and the plan's offset 9 is wrong). The names ("Major", "Aeolian (nat. minor)", "Harmonic Minor", "Dorian", "Hungarian", "Pentatonic", "No Scale"). **VERIFIED** against the screenshots of c34, c34s, c34f and c34c (all fourteen scale events).
 - **Cubase's own voicing follows the previous chord** (Adaptive Voicing, set in the chord track Inspector with the Piano, Guitar or Basic voicing library), so the same chord can be voiced differently in one project. It cannot be recomputed from the file. The exports were made with the **Piano** library, Adaptive Voicings on, Automatic Scales off, all styles ticked (Triads, Triads with maj9, Triads with maj9 and min9, 4-note chords, 4-note chords (Open Jazz), 5-note chords), Add Root Note on, Duplicate Root and Fatten up off, and the range lowest root C1, lowest note E2, highest D5 (owner's screenshot, 2026-12-08). Add Root Note and the C1 limit explain the bass notes (36 to 47). The Open Jazz style explains the missing fifth in C7/♭9 and C7/♯11, so those omissions come from the voicing, not the chord. The Basic and Guitar libraries reportedly don't support slash-chord bass notes. **Not tested with other settings.**
 
 ### 4.13 Pattern Editor, Drum Track, lyrics, ARA, audio
@@ -647,7 +650,7 @@ These findings are from this document's checks on BBCSO (check, 2026-11-22). The
 | --- | --- |
 | Part window, trims, content offset (including negative) | Audio tracks and media |
 | Part mute → clip mute; track mute and solo; folder mute and solo folded into contained tracks | Pattern Editor parts (`MPatternEvent`) |
-| Shared copies share one event list | Chord track |
+| Shared copies share one event list | *(chord track: now read, section 4.12)* |
 | Muted notes dropped | Score events (articulations, symbols, lyrics) |
 | MIDI Modifiers **transpose** (summed over slots) added to pitches | MIDI Modifiers velocity shift and delay (read, reported, not applied); other modifiers; MIDI inserts (for example Arpache 5); instruments |
 | Tempo points (ramps stepped once per beat at the midpoint tempo); signatures | Controller curve shapes (`cuOb`): only stored points imported |
@@ -659,7 +662,7 @@ These findings are from this document's checks on BBCSO (check, 2026-11-22). The
 
 - **High**: parts, trims, mute (part, track, folder, note), shared copies, event layout, tempo points and ramps, signatures, markers, display offset, the node header. Each rests on a one-change fixture and a test, and most also on agreement with Cubase's MIDI export.
 - **Medium**: the linear-time-base layout (one fixture, exact consumption, values consistent with c07), and the articulation storage (one large project, exact match with its export).
-- **Low**: the chord encoding, the meaning of `TLID`, and the remaining property keys.
+- **Low**: the chord track's unread bytes (`ChordData` bytes 2 and 3, the `min` string), the track mute bit (one fixture), the meaning of `TLID`, and the remaining property keys.
 
 ---
 

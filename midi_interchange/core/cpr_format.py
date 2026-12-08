@@ -854,3 +854,92 @@ def display_bar_offset(wk: Walker) -> int | None:
     if o is None or o.length < 88:
         return None
     return int.from_bytes(wk.d[o.body_at + 84:o.body_at + 88], "big", signed=True)
+
+
+# ------------------------------------------------------------- chord track
+
+CHORD_TRACK_MUTED = 0x0002     # u16 at the start of MChordTrackEvent (c34m; the part-event flag too)
+
+
+@dataclass
+class ChordEvent:
+    """One MChordEvent with its ChordData. Everything is read from the file."""
+    position: float                     # ticks
+    root: int                           # pitch class 0-11 (meaningless when none)
+    intervals: frozenset[int]           # semitones above the root, 1-11
+    bass: int | None                    # pitch class of the slash bass note
+    none: bool                          # "no chord"
+    flats: bool                         # spelling byte says flat (ChordData offset 7, negative)
+    data: bytes                         # the 20 ChordData bytes, for diagnostics
+
+
+@dataclass
+class ScaleEvent:
+    position: float                     # ticks
+    root: int                           # pitch class 0-11
+    name: str                           # "Major", "Aeolian (nat. minor)", "No Scale", ...
+
+
+def chord_track_events(wk: Walker) -> list[Obj]:
+    return sorted((o for o in wk.objects.values() if o.cls.name == 'MChordTrackEvent'), key=lambda o: o.tag_at)
+
+
+def chord_track_name(wk: Walker, track: Obj) -> str:
+    """The name starts the MChordTrackNode child ("Chord Track")."""
+    node = next((ch for ch in track.children if ch.cls.name == 'MChordTrackNode'), None)
+    return _pstring(wk.d, node.body_at)[0] if node else '?'
+
+
+def chord_track_muted(wk: Walker, track: Obj) -> bool:
+    """Bit 1 of the u16 that starts the track event's body. Seen only in c34m (set) against
+    c34 (clear); bit 0 varies between fixtures and isn't read."""
+    return bool(int.from_bytes(wk.d[track.body_at:track.body_at + 2], 'big') & CHORD_TRACK_MUTED)
+
+
+def decode_chord(body: bytes, data: bytes) -> ChordEvent:
+    """MChordEvent body: f64 position | channel | root byte (mod 12 is the root pitch class)...
+    ChordData (20 bytes): byte 0 flags (01 adds 9, 02 adds 10, 04 adds 11 semitones), byte 1 the
+    interval mask (bit n-1 = n semitones), byte 4 = (root - bass) mod 12 (0: no bass), byte 7 a
+    signed spelling byte (negative: flats), bytes 2, 3 not decoded; 00 00 ff ff is no chord."""
+    position = struct.unpack('>d', body[:8])[0]
+    root = body[9] % 12
+    flags, mask = data[0], data[1]
+    intervals = {n + 1 for n in range(8) if mask >> n & 1}
+    intervals |= {n for bit, n in ((1, 9), (2, 10), (4, 11)) if flags & bit}
+    none = mask == 0 and flags == 0
+    bass = (root - data[4]) % 12 if data[4] else None
+    flats = data[7] >= 0x80
+    return ChordEvent(position, root, frozenset(intervals), bass, none, flats, bytes(data))
+
+
+def chord_events(wk: Walker, track: Obj) -> list[ChordEvent]:
+    """The chords inside one chord track, in position order. Each ChordData belongs to the
+    MChordEvent that contains it (not to the one at the same sort position)."""
+    datas = [o for o in wk.objects.values() if o.cls.name == 'ChordData']
+    out = []
+    for ev in sorted((o for o in wk.objects.values() if o.cls.name == 'MChordEvent'
+                      and track.body_at <= o.tag_at < track.end), key=lambda o: o.tag_at):
+        mine = [d for d in datas if ev.body_at <= d.tag_at < ev.end]
+        # 20 bytes; Ditty also has 24-byte ChordData (a 4-byte "min" string inside), with bytes
+        # 0 to 7 laid out the same.
+        if len(mine) != 1 or mine[0].length not in (20, 24):
+            raise ValueError('Chord event without exactly one 20- or 24-byte ChordData')
+        out.append(decode_chord(wk.d[ev.body_at:ev.end], wk.d[mine[0].body_at:mine[0].end]))
+    return sorted(out, key=lambda c: c.position)
+
+
+def scale_events(wk: Walker, track: Obj) -> list[ScaleEvent]:
+    """MScaleEvent: f64 position, a CmString child holding the scale name as text, and the root
+    pitch class as the u32 just before the final 4 bytes of the body. (Offset 9, which the
+    plan named, is right only for some events: c34f's B Major holds 9 there, c34's F Harmonic
+    Minor 0.)"""
+    out = []
+    for ev in sorted((o for o in wk.objects.values() if o.cls.name == 'MScaleEvent'
+                      and track.body_at <= o.tag_at < track.end), key=lambda o: o.tag_at):
+        s = next((ch for ch in ev.children if ch.cls.name == 'CmString'), None)
+        if s is None:
+            raise ValueError('Scale event without a name')
+        name = _pstring(wk.d, s.body_at)[0]
+        out.append(ScaleEvent(struct.unpack('>d', wk.d[ev.body_at:ev.body_at + 8])[0],
+                              int.from_bytes(wk.d[ev.end - 8:ev.end - 4], 'big') % 12, name))
+    return sorted(out, key=lambda e: e.position)
