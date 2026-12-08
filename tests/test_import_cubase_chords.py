@@ -233,6 +233,71 @@ def test_an_imported_chord_track_is_tagged_sorted_to_the_top_and_exports_all_thr
     assert notes_of(track_by_name(mf, 'Chord Track (notes)'), mf.ticks_per_beat)
 
 
+# ---------------------------------------------------------------- how long the last chord sounds
+# Codex's review of 1735388: the clip ended at the last event, so a final sounding chord made no notes.
+# Owner's decision, 2026-12-08: it runs to the song end (the other imported tracks' latest end), or one
+# bar after the last entry when that is not later.
+
+REAL_LAST = [(SETS / 'GA & Padshop 2-(alt instr 2)-01.cpr', 'G7/A'), (SETS / 'Ditty-04-Macbook.cpr', 'D'),
+             (VERIFY / 'BBCSO_Woodwinds101-App01-MacBook.cpr', 'E')]
+
+
+@pytest.mark.parametrize('path,last', REAL_LAST)
+def test_the_last_sounding_chord_of_a_real_project_is_rendered_as_notes(path, last):
+    _, tracks, _ = read(path)
+    t = chord_track(tracks)
+    names = [text for _, text in listing(t)]
+    assert names[-1] == last                                     # the project really ends on a sounding chord
+    rendered = chords.clip_chords(t.clips[0])
+    assert rendered[-1][2] == parse_chord(last)
+    start, end = rendered[-1][0], rendered[-1][1]
+    assert end > start and start == max(e.time for e in t.clips[0].events)
+
+
+def test_ga_block_export_has_notes_at_its_last_chord():
+    _, tracks, result = read(SETS / 'GA & Padshop 2-(alt instr 2)-01.cpr')
+    ws = Workspace()
+    place_imports(ws, [result], Placement())
+    t = chord_track(ws.tracks)
+    t.chord_export = 'blocks'
+    mf = build_exports(ws, ExportOptions())[0].midi
+    last = max(e.time for e in t.clips[0].events)
+    got = notes_of(track_by_name(mf, t.name), mf.ticks_per_beat)
+    assert [1 for s, e, _c, p in got if s == last], 'no notes at the last chord'
+
+
+@pytest.mark.parametrize('path,last', REAL_LAST)
+def test_the_chord_clip_ends_at_the_song_end_when_the_other_tracks_run_later(path, last):
+    _, tracks, _ = read(path)
+    t = chord_track(tracks)
+    others = [x for x in tracks if x.role is None and not x.name.endswith('(scales)') and x.name != 'Markers']
+    song_end = max(c.end for x in others for c in x.clips)
+    last_time = max(e.time for e in t.clips[0].events)
+    if song_end > last_time:
+        assert t.clips[0].end == song_end
+    else:
+        assert t.clips[0].end > last_time
+
+
+def test_with_no_other_tracks_the_last_chord_is_held_one_bar():
+    _, tracks, _ = read(FIX / 'c34r.cpr')
+    t = chord_track(tracks)
+    assert t.clips[0].end == 16 * 4 + 4                           # X at bar 16, one 4/4 bar later
+
+
+def test_the_scale_clip_ends_where_the_chord_clip_does():
+    for name in ('c34', 'c34c'):
+        _, tracks, _ = read(FIX / f'{name}.cpr')
+        assert tracks[-1].clips[0].end == chord_track(tracks).clips[0].end
+
+
+def test_the_scale_track_follows_the_chord_track_mute():
+    _, tracks, _ = read(FIX / 'c34m.cpr')
+    assert chord_track(tracks).muted and tracks[-1].name.endswith('(scales)') and tracks[-1].muted
+    _, tracks, _ = read(FIX / 'c34.cpr')
+    assert not tracks[-1].muted
+
+
 # ---------------------------------------------------------------- mirror mode
 
 def test_reimporting_a_cubase_chord_project_in_mirror_mode_keeps_the_tag_and_export_mode():

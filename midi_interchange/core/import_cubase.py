@@ -198,10 +198,25 @@ def _markers(wk: cf.Walker) -> list[Event]:
     return [Event(t, mido.MetaMessage('marker', text=name), i) for i, (t, name) in enumerate(out)]
 
 
-def _chord_tracks(wk: cf.Walker, warn) -> list[tuple[int, Track, Track | None]]:
+def _bar_beats(wk: cf.Walker, at: F) -> F:
+    """Length in quarter notes of the bar that starts at ``at`` (4/4 when the project has no signature)."""
+    sig = next((o for o in wk.objects.values() if o.cls.name == 'MSignatureTrackEvent'), None)
+    num, den = 4, 4
+    if sig is not None:
+        for ticks, n, d in cf.signature_points(wk, sig):
+            if _ticks(ticks) <= at and n >= 1 and d >= 1:
+                num, den = n, d
+    return F(4 * num, den)
+
+
+def _chord_tracks(wk: cf.Walker, warn, song_end: F) -> list[tuple[int, Track, Track | None]]:
     """Each Cubase chord track as (file position, the tagged chord track, its scale track or None).
     Chords whose shape has no name (chords.SHAPE_SUFFIX) are skipped and counted in a warning. A
-    chord track with nothing to import (no chords, no scales) is left out."""
+    chord track with nothing to import (no chords, no scales) is left out.
+
+    A Cubase chord track has no end, so its clip ends at ``song_end`` (the latest end of the project's
+    other imported tracks), or one bar after its last entry when that is not later. The last chord
+    is held to that point, and the scale track's clip ends there too."""
     out = []
     skipped = 0
     for ct in cf.chord_track_events(wk):
@@ -217,16 +232,18 @@ def _chord_tracks(wk: cf.Walker, warn) -> list[tuple[int, Track, Track | None]]:
         if not events and not scales:
             continue
         sid = ''          # the caller sets the source id
+        last = max(t for t, _ in events + scales)
+        end = song_end if song_end > last else last + _bar_beats(wk, last)
+        muted = cf.chord_track_muted(wk, ct)
 
         def track(label, texts, kind):
             evs = [Event(t, mido.MetaMessage(kind, text=x), i) for i, (t, x) in enumerate(texts)]
-            return Track(new_id(), label, sid, [Clip(new_id(), evs, max(e.time for e in evs), source_id=sid)],
-                         original_name=label, auxiliary=True)
+            return Track(new_id(), label, sid, [Clip(new_id(), evs, end, source_id=sid)],
+                         original_name=label, auxiliary=True, muted=muted)
         chord = scale = None
         if events:
             chord = track(name, events, CHORD_EVENT_TYPE)
             chord.role, chord.chord_export = chords.ROLE, chords.EXPORT_TEXT
-            chord.muted = cf.chord_track_muted(wk, ct)
         if scales:
             scale = track(f'{name} (scales)', scales, 'text')
         out.append((ct.tag_at, chord, scale))
@@ -380,7 +397,8 @@ def import_cubase(path: str | None, name: str, data: bytes = b'', *, byte_size=N
                                 source_transpose=transpose))
         # Chord tracks: a tagged chord track each, in file order among the tracks, plus a scale track.
         scale_tracks: list[Track] = []
-        for tag_at, chord, scale in _chord_tracks(wk, warn):
+        song_end = max((c.end for t in tracks for c in t.clips), default=F(0))
+        for tag_at, chord, scale in _chord_tracks(wk, warn, song_end):
             if chord is not None:
                 index = sum(1 for tr, at in zip(tracks, positions) if at < tag_at)
                 chord.chord_origin = index

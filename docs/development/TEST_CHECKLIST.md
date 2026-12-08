@@ -511,7 +511,7 @@ Plan: [chord-track](../plans/0.6.0/chord-track.md), "Part B plan". Cubase `.cpr`
 - [ ] `c34c.cpr`: chords C, C#, D, D#, E, F, X; the scales track reads C Major, C Aeolian (nat. minor), C Harmonic Minor, C Dorian, E Hungarian, C Pentatonic.
 
 **3. Muted** (`c34m.cpr`)
-- [ ] Open `c34m.cpr`: Chord Track shows as muted in the header, and the scales track does not.
+- [ ] Open `c34m.cpr`: Chord Track shows as muted in the header, and so does the scales track.
 - [ ] Un-mute Chord Track: it becomes audible to export again.
 
 **4. Export from an imported chord track** (`c34.cpr`)
@@ -519,6 +519,8 @@ Plan: [chord-track](../plans/0.6.0/chord-track.md), "Part B plan". Cubase `.cpr`
 - [ ] Choose **Block chords (notes)** and use **Save This Track…**: bar 1 is C2, then C3 E3 G3; the X bar is silent.
 - [ ] Choose **Both: events and block chords** and export all: the file has Chord Track, then Chord Track (notes), then the scales track.
 - [ ] Drag Chord Track out into Cubase on block chords: the notes arrive as a MIDI part.
+- [ ] With `GA & Padshop 2-(alt instr 2)-01.cpr` open on **Block chords (notes)**, the last chord (G7/A) sounds: its clip runs to the end of the song, as long as the project's other tracks, not to its own start.
+- [ ] With `c34r.cpr` open on **Block chords (notes)**, the X at the end is silent, and the Chord Track's clip ends one bar after it (nothing else in the project is longer).
 
 **5. Mirror** (copy `c34.cpr` and `c34s.cpr` to the Desktop folder first; rename the copy of `c34.cpr` to `Song.cpr`)
 - [ ] File ▸ **Open & Mirror…** the Desktop `Song.cpr`: Chord Track is tagged and first in the list.
