@@ -457,8 +457,8 @@ Plan: [chord-track](../plans/0.6.0/chord-track.md). Part A: tag a marker/text tr
 - [x] With no export channel set, the notes are on channel 1. Set the export channel to 5 on the colour button's menu: the notes are on channel 5.
 - [x] Mute the chord track and use **Save MIDI…**: the chord track is not in the file. Solo Melody only: the chord track is not in the file either.
 - [x] Make a range from beat 2 of bar 3 to beat 2 of bar 5 (**Ranges · rebase** or keep positions, or separate files, then also with the range's arrow): in each case the F chord starts at the range start and ends at the bar line, G7/B is the full bar, and Cmaj7 is one beat. The chord notes are cut to the range, as notes are.
-- [x] *New, to confirm it's what you want.* With the same range and **Text events** chosen instead, the file holds the markers G7/B and Cmaj7 only. The F marker, which is before the range, is not carried. Note if you want the chord in force at the range start carried too.  
-- Comment - this violates expectations the F chord marker needs to be added - it doesn't match the block chord export otherwise
+- [ ] **Fixed, retest** (owner's comment below: the F marker was missing). With the same range and **Text events** chosen instead, the file holds the marker **F at the range start**, then G7/B and Cmaj7. The F is the chord in force there, so the markers match the block chords. Check with keep-positions, rebase and separate files.
+- Owner's comment (round 1): this violates expectations, the F chord marker needs to be added, it doesn't match the block chord export otherwise
 - [x] In `chords-75-percent.mid`, tag **Sections**, choose block chords and save: nothing sounds in bar 1 (Intro is skipped), C, Am and F play bars 2 to 4, G plays **bars 5 and 6** (it holds through the skipped Verse), then C in bar 7 and G in bar 8.
 - [x] On that save or drag, the status bar says "2 event(s) in chord tracks are not chord names and were left out of the block chords".
 
@@ -468,8 +468,8 @@ Plan: [chord-track](../plans/0.6.0/chord-track.md). Part A: tag a marker/text tr
 - [x] Open the same file in **Reason**: one note lane, **Chords (notes)**, with the same notes (the markers are ignored).
 - [x] Save the whole workspace and drop it into the app after File ▸ New: the list holds **Chords** (a plain track, eight names in the marker row) and **Chords (notes)** (a note track), the chord pair first.
 - [x] Set the export channel to 5 and save this track: the notes in **Chords (notes)** are on channel 5.
-- [x] With the range from beat 2 of bar 3 to beat 2 of bar 5, save the range with the arrow on its header: the notes are cut as in group 5, and the marker track holds **G7/B** and **Cmaj7** only.  
-- Comment: As noted before we want the F otherwise the marker track won't match the chord notes track
+- [ ] **Fixed, retest.** With the range from beat 2 of bar 3 to beat 2 of bar 5, save the range with the arrow on its header: the notes are cut as in group 5, and the marker track holds **F** (at the range start), **G7/B** and **Cmaj7**.
+- Owner's comment (round 1): as noted before we want the F, otherwise the marker track won't match the chord notes track
 - [x] Mute the chord track and save the workspace: neither **Chords** nor **Chords (notes)** is in the file.
 - [x] Choose **Both**, quit with ⌘Q and relaunch: the **Export Chords As** menu still shows **Both** ticked.
 - [x] ⌘Z after choosing **Both** puts the previous choice back.

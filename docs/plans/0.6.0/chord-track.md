@@ -112,6 +112,10 @@ The right-click menu today (`_add_track_actions`) holds: Mute/Unmute, Follow Fil
 - **The three dots:** **on the colour box** itself, so no extra header width is needed.
 - **Still to confirm in the build, if it matters:** how the pop-up looks in mirror mode, where only Follow File's Mute/Solo, the chord actions, Save This Track… and Source Info… stay allowed (as the menu does now).
 
+### Decision: text events in a range carry the chord in force at the range start (owner, round 1, 2026-12-06; built 2026-12-08)
+
+A range export of a chord track that exports its text events writes the chord in force at the range start (the latest chord name before it, X included) at the start, unless a chord name starts exactly there. It works like the controller state already carried into a range, so the events match the block chords, which are cut to the range and sound from its start. Non-chord text (for example a section name) is not carried and does not count as the chord in force. Untagged tracks are unchanged. Code: `carry_chord` in `export_smf._extract_clips`; tests in `tests/test_chord_track.py`; checklist 8w group 5 and 5b.
+
 **Built (2026-12-08), as agreed above.** Choices made in the build:
 - In mirror mode the colour box is enabled and its pop-up holds only Follow File's Mute/Solo, Chord Track, Export Chords As, Save This Track… and Source Info…, with no colours or channel (they stay refused there, as before). A clip right-click in mirror mode gives no menu, as there are no clip actions to offer.
 - The pop-up order is swatches, More colours…, Export MIDI channel, then the track actions; a chord track's has no swatches or More colours….

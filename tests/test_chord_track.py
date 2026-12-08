@@ -400,6 +400,67 @@ def test_both_keeps_the_text_type_and_puts_the_export_channel_on_the_notes_only(
     assert {m.channel for m in track_by_name(mf, 'Chords (notes)') if m.type == 'note_on'} == {4}
 
 
+def marker_beats(mf, name='Chords'):
+    """(beat, text) of a track's marker and text events."""
+    out, t = [], 0
+    for m in track_by_name(mf, name):
+        t += m.time
+        if m.type in ('marker', 'text'):
+            out.append((F(t, mf.ticks_per_beat), m.text))
+    return out
+
+
+def test_text_events_in_a_range_carry_the_chord_in_force_at_the_range_start():
+    ws, t = workspace((0, 'C'), (4, 'Am'), (8, 'G'), end=12)          # text is the default export
+    tag(ws, t)
+    for mode, lo in ((ExportMode.PRESERVE, 2), (ExportMode.REBASE, 0)):
+        [res] = ranged(ws, (2, 6), mode=mode)
+        assert marker_beats(res.midi) == [(lo, 'C'), (lo + 2, 'Am')]
+    [res] = ranged(ws, (5, 9), mode=ExportMode.PRESERVE)
+    assert marker_beats(res.midi) == [(5, 'Am'), (8, 'G')]            # the latest one before the start
+
+
+def test_the_carried_chord_matches_the_block_chords_of_the_same_range():
+    ws, t = workspace((0, 'C'), (4, 'Am'), (8, 'G'), end=12)
+    tag(ws, t)
+    [text] = ranged(ws, (2, 6), mode=ExportMode.PRESERVE)
+    tag(ws, t, 'blocks')
+    [blocks] = ranged(ws, (2, 6), mode=ExportMode.PRESERVE)
+    first = min(s for s, _e, _p in pitches_of(blocks.midi, 'Chords'))
+    assert marker_beats(text.midi)[0][0] == first == 2
+
+
+def test_a_chord_that_starts_exactly_at_the_range_start_is_not_doubled():
+    ws, t = workspace((0, 'C'), (4, 'Am'), (8, 'G'), end=12)
+    tag(ws, t)
+    [res] = ranged(ws, (4, 8), mode=ExportMode.PRESERVE)
+    assert marker_beats(res.midi) == [(4, 'Am')]
+
+
+def test_a_no_chord_in_force_at_the_range_start_is_carried_and_non_chord_text_is_not():
+    ws, t = workspace((0, 'C'), (2, 'X'), (6, 'Dm'), end=12)
+    tag(ws, t)
+    [res] = ranged(ws, (3, 8), mode=ExportMode.PRESERVE)
+    assert marker_beats(res.midi) == [(3, 'X'), (6, 'Dm')]
+    ws, t = workspace((0, 'C'), (1, 'Verse'), (5, 'F'), (6, 'Dm'), end=12)
+    tag(ws, t)
+    [res] = ranged(ws, (3, 8), mode=ExportMode.PRESERVE)
+    assert marker_beats(res.midi) == [(3, 'C'), (5, 'F'), (6, 'Dm')]            # Verse is not a chord: C is still in force
+
+
+def test_a_range_before_the_first_chord_carries_nothing():
+    ws, t = workspace((4, 'Am'), (8, 'G'), end=12)
+    tag(ws, t)
+    [res] = ranged(ws, (0, 6), mode=ExportMode.PRESERVE)
+    assert marker_beats(res.midi) == [(4, 'Am')]
+
+
+def test_an_untagged_track_in_a_range_carries_no_markers():
+    ws, t = workspace((0, 'C'), (4, 'Am'), (8, 'G'), end=12)
+    [res] = ranged(ws, (2, 6), mode=ExportMode.PRESERVE)
+    assert marker_beats(res.midi, t.name) == [(4, 'Am')]
+
+
 def test_both_in_range_exports_cuts_the_notes_and_the_events_as_each_is_cut_alone():
     ws, t = workspace((0, 'C'), (4, 'Am'), (8, 'G'), end=12)
     tag(ws, t, 'both')
@@ -410,7 +471,7 @@ def test_both_in_range_exports_cuts_the_notes_and_the_events_as_each_is_cut_alon
         lo = 2 if mode is ExportMode.PRESERVE else 0
         assert {(s, e) for s, e, p in got if p == 48} == {(lo, lo + 2)}         # C (its bass) cut to the range start
         assert {(s, e) for s, e, p in got if p == 45} == {(lo + 2, lo + 4)}     # Am (its bass) cut at the range end
-        assert [m.text for m in track_by_name(res.midi, 'Chords') if m.type == 'marker'] == ['Am']
+        assert marker_beats(res.midi, 'Chords') == [(lo, 'C'), (lo + 2, 'Am')]   # C is carried to the range start
     two = ranged(ws, (0, 4), (8, 12), mode=ExportMode.SEPARATE)
     assert len(two) == 2 and all(track_names(r.midi) == ['Chords', 'Chords (notes)'] for r in two)
 

@@ -13,6 +13,10 @@ Range boundary policy (half-open ranges [s, e)):
   bank select precedes program change and RPN/NRPN sequences stay intact).
   The latest key signature is carried too. Polyphonic aftertouch and SysEx
   are not carried (their state is note- or device-specific).
+* On a chord track exported as text events, the chord in force at s (the latest
+  chord name before it, X included) is written at s too, unless a chord name
+  starts exactly at s. That keeps the events matching the block chords, which
+  are cut to the range and so sound from s.
 * Tempo and time signature in effect at s are written at the segment start;
   changes inside the range follow at their relative positions.
 * Lyrics, text, markers and other meta/SysEx events are exported when their
@@ -342,7 +346,8 @@ def _whole(ws: Workspace, tracks: list[Track], partial_notes: bool = True) -> mi
                 continue
             for ev in clip.events:
                 items.append(_Item(clip.offset + ev.time, (0, ci, ev.seq), ev.msg))
-        items.extend(_extract_clips([c for c in track.clips if c.is_trimmed], whole, 0, partial_notes))
+        items.extend(_extract_clips([c for c in track.clips if c.is_trimmed], whole, 0, partial_notes,
+                                    carry_chord=track.is_chords))
         out_tracks.append((track, items, track.end))
         if writes_both(track):
             out_tracks.append((_notes_twin(track), _chord_items(track.clips, whole, 0, partial_notes), track.end))
@@ -388,7 +393,7 @@ def _state_key(msg: Msg) -> tuple | None:
 def _extract(track: Track, seg: _Segment, si: int, partial_notes: bool) -> list[_Item]:
     if is_block_track(track):
         return _chord_items(track.clips, seg, si, partial_notes)
-    return _extract_clips(track.clips, seg, si, partial_notes)
+    return _extract_clips(track.clips, seg, si, partial_notes, carry_chord=track.is_chords)
 
 
 def _notes_twin(track: Track) -> Track:
@@ -416,10 +421,17 @@ def _chord_items(clips: list[Clip], seg: _Segment, si: int, partial_notes: bool)
     return items
 
 
-def _extract_clips(clips: list[Clip], seg: _Segment, si: int, partial_notes: bool) -> list[_Item]:
+def _is_chord_name(ev: Event) -> bool:
+    text = chords.event_text(ev)
+    return text is not None and chords.parse_chord(text) is not None
+
+
+def _extract_clips(clips: list[Clip], seg: _Segment, si: int, partial_notes: bool,
+                   carry_chord: bool = False) -> list[_Item]:
     """The edge rules (module docstring). Each clip is cut to its own window
     (the segment within the clip's trims); settings are carried to the start
-    of that window, merged across clips that share it."""
+    of that window, merged across clips that share it. ``carry_chord`` (a chord track
+    exporting its events) carries the chord name in force there too."""
     s, dst = seg.start, seg.dst
 
     def out_time(t: Fraction) -> Fraction:
@@ -427,6 +439,7 @@ def _extract_clips(clips: list[Clip], seg: _Segment, si: int, partial_notes: boo
 
     items: list[_Item] = []
     state: dict[tuple, tuple[Fraction, int, Event]] = {}     # (window start, key) -> latest event before it
+    chord_starts: set[Fraction] = set()                      # window starts where a chord name begins
     for clip in clips:
         if clip.muted:
             continue
@@ -456,14 +469,18 @@ def _extract_clips(clips: list[Clip], seg: _Segment, si: int, partial_notes: boo
             t = ev.time + off
             if t >= lo and (hi is None or t < hi):
                 items.append(_Item(out_time(t), (si, 1, ev.seq), m))
+                if carry_chord and t == lo and _is_chord_name(ev):
+                    chord_starts.add(lo)
             elif t < lo and (cut_end is None or t < cut_end):
-                k = _state_key(m)
+                k = ("chord",) if carry_chord and _is_chord_name(ev) else _state_key(m)
                 if k is not None:
                     key = (lo, k)
                     cur = state.get(key)
                     if cur is None or (t, ev.seq) >= (cur[0], cur[1]):
                         state[key] = (t, ev.seq, ev)
-    for (lo, _k), (_t, seq, ev) in sorted(state.items(), key=lambda kv: (kv[0][0], kv[1][0], kv[1][1])):
+    for (lo, k), (_t, seq, ev) in sorted(state.items(), key=lambda kv: (kv[0][0], kv[1][0], kv[1][1])):
+        if k == ("chord",) and lo in chord_starts:
+            continue
         items.append(_Item(out_time(lo), (si, 0, seq), ev.msg))
     return items
 
