@@ -83,7 +83,7 @@ Dragging near either edge of the timeline scrolls it, and it grows as you drag r
 - A dropped clip with exactly the same start and end as one already on the track **replaces** it (a trimmed clip counts by its visible edges). Partial overlaps are kept and tinted.
 - **Song titles:** Staccato.ai names tracks "part - song" and changes the song between generations. If no name matches exactly, names are compared again without a known song title, so "Drums - Staccato Generation" joins "Drums - Industrial EBM Anthem"; the status bar says when it did. A song title is known only from the file itself (its tempo track's name, or an ending all its tracks share), so DAW clips such as "Lead - Verse" and "Lead - Chorus" never match.
 
-The first file with a tempo map sets the workspace tempo. To adopt another file's map, right-click the ruler, the tempo row or the marker row and choose Tempo Map (also in Timing ▸ Tempo Map; the current file is ticked), or right-click one of that file's tracks and choose Use This Track's Tempo Map (shown only for a track whose file has a tempo map). Undo reverses it.
+The first file with a tempo map sets the workspace tempo. To adopt another file's map, right-click the ruler, the tempo row or the marker row and choose Tempo Map (also in Timing ▸ Tempo Map; the current file is ticked), or click the colour box of one of that file's tracks (or right-click its header) and choose Use This Track's Tempo Map (shown only for a track whose file has a tempo map). Undo reverses it.
 
 #### Open DAW projects directly
 
@@ -99,7 +99,7 @@ The Cubase and Reason readers are checked against each DAW's own MIDI export of 
 
 **Muted clips** from a project stay on the timeline, drawn with thin crosses, and are left out of exports. Right-click a clip ▸ **Mute Clip** / **Unmute Clip**, or press **M** with the pointer over it, to change that. This works on any clip, not just imported ones.
 
-**Source Info** (right-click a track) shows the format and version, and lists anything the import left out. The **(i)** beside the track count, top left, opens a list of every source in the session with the same details, and the tracks each one feeds; **Solo all source tracks** there solos exactly those tracks.
+**Source Info** (the track's colour box menu, or right-click its header) shows the format and version, and lists anything the import left out. The **(i)** beside the track count, top left, opens a list of every source in the session with the same details, and the tracks each one feeds; **Solo all source tracks** there solos exactly those tracks.
 
 **Experimental: what to expect.** The project formats aren't published, so these readers were built by studying projects saved for the purpose:
 
@@ -147,9 +147,9 @@ The rest of the rules, in one place:
 - **Butt Against Previous Clip** (right-click) closes the gap before a clip, using its trimmed start.
 - **Muting a clip:** right-click ▸ **Mute Clip**, or press **M** with the pointer over it (again to unmute). A muted clip stays visible, crossed through, and can still be moved, trimmed, split and copied, but isn't exported, whatever the track mute, solo or range settings say.
 
-![The clip and track right-click menus](docs/images/07-menus.png)
+![The clip menu and the track menu](docs/images/07-menus.png)
 
-The **clip menu** (left) has Duplicate, Mute/Unmute Clip, Butt Against Previous Clip, Restore Full Clip (on a trimmed clip), Move Clip to Track (or New Track) and Delete Clip. Its **Track:** submenu, and a right-click on a track header, give the **track menu** (right): Mute/Unmute, Rename, Move Up/Down, **Merge Into** another track, **Save This Track…** (exports just that track, even if it's muted), Source Info… and Remove Track.
+The **clip menu** (left) has Duplicate, Mute/Unmute Clip, Butt Against Previous Clip, Restore Full Clip (on a trimmed clip), Move Clip to Track (or New Track) and Delete Clip. The **track menu** (right) is the pop-up from a track's **colour box** (the three dots on it show it is a menu), and a right-click on a track header opens the same one. It has the colours and **Export MIDI channel**, then **Rename**, **Merge Into** another track, **Chord Track** and **Export Chords As**, **Use This Track's Tempo Map**, **Save This Track…** (exports just that track, even if it's muted), **Source Info…** and **Remove Track**. A chord track's pop-up has no colours, as its colour is fixed. Mute and Move Up/Down aren't in it: use the M button and the ⋮⋮ grip. A timeline lane has no right-click menu of its own.
 
 Tracks: click a name to rename it, drag ⋮⋮ to reorder, ✕ to remove. File ▸ New (⌘N, also on the toolbar) clears the workspace, and Undo brings it back (see [Returning to your workspace](#returning-to-your-workspace) for what happens if you then quit). **Undo / redo** (⌘Z / ⇧⌘Z) cover everything.
 
@@ -245,7 +245,7 @@ Normally, moving the latest version of a song means dropping the project in agai
 
 - **It sees what the DAW has saved.** A project only changes on disk when you save it, so anything you haven't saved isn't here yet. Cubase and Reason save in different ways (Cubase writes a new file and swaps it in, Reason writes into the existing one). The app handles both, waits until the file has been still for half a second, and skips a save that changed nothing.
 - **Your ranges survive each save.** They're kept by time, along with their names, colours, locks and selection. Tracks are matched by name, as when you drop a file onto a track, so a range's track choices carry on too. A track that's new in the project joins the ranges like any new track; a track that's gone from it drops out. A track you **rename** in the DAW arrives as a new track.
-- **Mute and solo.** A track you haven't touched follows the project at each save. A track you mute or solo here keeps your setting (marked in cyan, see 3 above). **File ▸ Sync Mutes to File** puts every track back to the project's, and a track's right-click ▸ **Follow File's Mute/Solo** does one.
+- **Mute and solo.** A track you haven't touched follows the project at each save. A track you mute or solo here keeps your setting (marked in cyan, see 3 above). **File ▸ Sync Mutes to File** puts every track back to the project's, and a track's colour box ▸ **Follow File's Mute/Solo** does one.
 - **A half-written or unreadable save** keeps the last good version, says so in the status bar and banner, and tries again. If the file goes missing (moved or deleted), the app keeps what it has and waits for it at the same path.
 - **A long gesture isn't interrupted.** If a save arrives while you're dragging a range or dragging MIDI out, it's applied when you let go.
 
@@ -264,7 +264,7 @@ You can still make, move, rename, lock and delete ranges, choose which tracks a 
 | Bring MIDI in | Drag MIDI or `.mid` files/folders onto the window; File ▸ Open (⌘O); Open with… from the Finder/Explorer; command-line paths |
 | Open a DAW project | Drop or open a Cubase `.cpr`, Reason `.reason` or `.dawproject` file: the whole arrangement comes in |
 | Mirror a project while you work | File ▸ Open & Mirror MIDI/Project File… (or **Mirror…** on the toolbar); re-imports on every save, read-only until **Unmirror** |
-| Sync mutes with the file (mirroring) | File ▸ Sync Mutes to File, or a track's right-click ▸ Follow File's Mute/Solo |
+| Sync mutes with the file (mirroring) | File ▸ Sync Mutes to File, or a track's colour box ▸ Follow File's Mute/Solo |
 | Place a drop | Drop over a lane (joins a same-named track at that time), a header (bar 1), or empty space (new tracks) |
 | Place several files | Choose End to End or All at Cursor when asked |
 | Move a clip | ⌥-drag it. Shift bypasses snap on the source track and keeps its original time on another track; drag below the last track for a new track |
@@ -276,11 +276,11 @@ You can still make, move, rename, lock and delete ranges, choose which tracks a 
 | Mute a clip | **M** with the pointer over it, or right-click ▸ Mute / Unmute Clip. Muted clips are crossed through and never exported |
 | Set a track's colour or export channel | Click its colour box ▸ a colour, **More colours…**, or **Export MIDI channel** ▸ Original channels or 1–16 |
 | Rename a track | Click its name |
-| Reorder tracks | Drag ⋮⋮, or right-click ▸ Move Up / Move Down |
-| Combine tracks | Right-click ▸ Merge Into (another track) |
-| Remove a track | ✕, or right-click ▸ Remove Track |
-| Save just one track | Right-click ▸ Save This Track… |
-| See where a track came from | Right-click ▸ Source Info… |
+| Reorder tracks | Drag ⋮⋮ |
+| Combine tracks | Colour box (or right-click the header) ▸ Merge Into (another track) |
+| Remove a track | ✕, or colour box ▸ Remove Track |
+| Save just one track | Colour box ▸ Save This Track… |
+| See where a track came from | Colour box ▸ Source Info… |
 | See every source in the session | The **(i)** beside the track count, top left |
 | Solo the tracks one source feeds | (i) ▸ select the source ▸ Solo all source tracks |
 | Mute / solo | **M** / **S** on a track. ⌥-click S for exclusive solo, ⌥-click M for all mutes. Boxed M / S above the tracks clear them |
@@ -302,7 +302,7 @@ You can still make, move, rename, lock and delete ranges, choose which tracks a 
 | Start again | File ▸ New (⌘N, also on the toolbar). Export settings are kept; Undo brings your work back until you quit |
 | Return to your work | Just reopen the app: the workspace is restored. Opening files while it runs adds them to the open window. See [Returning to your workspace](#returning-to-your-workspace) |
 | Undo / redo | ⌘Z / ⇧⌘Z cover everything |
-| Tempo | The first file with a tempo map sets it. Right-click the ruler, tempo row or marker row ▸ Tempo Map (or Timing ▸ Tempo Map) adopts another file's; so does a track's right-click ▸ Use This Track's Tempo Map |
+| Tempo | The first file with a tempo map sets it. Right-click the ruler, tempo row or marker row ▸ Tempo Map (or Timing ▸ Tempo Map) adopts another file's; so does a track's colour box ▸ Use This Track's Tempo Map |
 | Show / hide the marker row | **Markers** on the toolbar, or Timing ▸ Show Markers. Remembered between runs; markers still export |
 | About | The About button at the right end of the toolbar shows the version and the project link |
 

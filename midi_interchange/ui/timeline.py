@@ -216,7 +216,6 @@ class Timeline(QAbstractScrollArea):
     laneHeightChanged = Signal(int)
     zoomChanged = Signal()
     hoverTextChanged = Signal(str)
-    trackContextMenuRequested = Signal(str, QPoint)
     clipContextMenuRequested = Signal(str, str, QPoint)   # track id, clip id
     rangeEditRequested = Signal(str)
     rangeDragRequested = Signal(str)           # the arrow in a range's header was dragged (range id)
@@ -1618,8 +1617,6 @@ class Timeline(QAbstractScrollArea):
             self.range_menu(hit[1]).exec(gp)
         elif hit[0] == "clip":
             self.clipContextMenuRequested.emit(hit[1], hit[2], gp)
-        elif hit[0] == "lane":
-            self.trackContextMenuRequested.emit(hit[1], gp)
 
     def range_menu(self, rid: str) -> QMenu:
         """Range context menu: edit/delete, and which tracks this range exports."""

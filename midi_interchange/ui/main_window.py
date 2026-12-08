@@ -189,14 +189,13 @@ class MainWindow(QMainWindow):
         self.ctl.tempoChanged.connect(self._update_tempo_label)
         self.ctl.tracksChanged.connect(self._first_import_fit)
         self.timeline.hoverTextChanged.connect(self.hover_label.setText)
-        self.timeline.trackContextMenuRequested.connect(self.track_menu)
         self.timeline.headerMenuRequested.connect(lambda gp: self.header_menu().exec(gp))
         self.timeline.clipContextMenuRequested.connect(self.clip_menu)
         self.timeline.rangeEditRequested.connect(lambda _rid: self.export_panel.focus_range_name())
         self.timeline.externalDragMoved.connect(self._external_drag_moved)
         self.timeline.rangeDragRequested.connect(
             lambda rid: self.export_panel.drag_range(self.timeline.viewport(), rid))
-        self.track_panel.trackContextMenuRequested.connect(self.track_menu)
+        self.track_panel.fill_track_actions = self._add_track_actions     # the colour box / header right-click menu
         self.track_panel.sourcesRequested.connect(self.show_sources)
         self._update_undo_actions()
         self._update_tempo_label()
@@ -960,11 +959,6 @@ class MainWindow(QMainWindow):
         self.statusBar().showMessage(f"Saved {len(written)} file(s): " + ", ".join(os.path.basename(p) for p in written), 10000)
 
     # ------------------------------------------------------------------ track menu
-    def track_menu(self, track_id: str, global_pos: QPoint) -> None:
-        m = QMenu(self)
-        if self._add_track_actions(m, track_id):
-            m.exec(global_pos)
-
     def header_menu(self) -> QMenu:
         """Right-click on the ruler or the tempo/marker rows."""
         m = QMenu(self)
@@ -981,10 +975,7 @@ class MainWindow(QMainWindow):
         m = QMenu(self)
         title = m.addAction(f"Clip: {clip.name or track.name}")
         title.setEnabled(False)
-        if self.ctl.mirroring:          # clips are read-only: only the track items that stay allowed
-            m.addSeparator()
-            self._add_track_actions(m.addMenu(f"Track: {track.name}"), track_id)
-            m.exec(global_pos)
+        if self.ctl.mirroring:          # clips are read-only: the track's actions are on its colour box
             return
         m.addAction("Unmute Clip\tM" if clip.muted else "Mute Clip\tM", lambda: self.ctl.toggle_clip_mute(clip_id))
         m.addAction("Duplicate Clip (after it)", lambda: self.ctl.duplicate_clip(clip_id))
@@ -1000,9 +991,6 @@ class MainWindow(QMainWindow):
             mv.addSeparator()
         mv.addAction("New Track", lambda: self.ctl.move_clip_to_track(clip_id, None))
         m.addAction("Delete Clip", lambda: self.ctl.delete_clip(clip_id))
-        m.addSeparator()
-        tm = m.addMenu(f"Track: {track.name}")
-        self._add_track_actions(tm, track_id)
         m.exec(global_pos)
 
     def _add_track_actions(self, m: QMenu, track_id: str) -> bool:
@@ -1010,9 +998,6 @@ class MainWindow(QMainWindow):
         t = ws.track(track_id)
         if t is None:
             return False
-        idx = ws.tracks.index(t)
-        m.addAction("Unmute" if t.muted and not t.soloed else "Mute",
-                    lambda: self.ctl.set_mute(track_id, True if t.soloed else not t.muted))
         if self.ctl.mirroring:          # only what stays allowed
             follow = m.addAction("Follow File's Mute/Solo", lambda: self.ctl.sync_mutes(track_id))
             follow.setEnabled(self.ctl.ms_differs(track_id))
@@ -1023,12 +1008,6 @@ class MainWindow(QMainWindow):
             m.addAction("Source Info…", lambda: self._source_info(track_id))
             return True
         m.addAction("Rename", lambda: self.track_panel.header(track_id) and self.track_panel.header(track_id).focus_name())
-        m.addSeparator()
-        n_chords = ws.chord_count()           # chord tracks stay on top: nothing moves above them
-        a = m.addAction("Move Up", lambda: self.ctl.move_track(track_id, idx - 1))
-        a.setEnabled(idx > (0 if t.is_chords else n_chords))
-        a = m.addAction("Move Down", lambda: self.ctl.move_track(track_id, idx + 1))
-        a.setEnabled(idx < (n_chords if t.is_chords else len(ws.tracks)) - 1)
         mg = m.addMenu("Merge Into")
         for o in ws.tracks:
             if o.id != track_id:
@@ -1049,7 +1028,7 @@ class MainWindow(QMainWindow):
         return True
 
     def _add_chord_actions(self, m: QMenu, t) -> None:
-        """Chord track tag and export mode. Kept in one place so the tag can later move to the colour pop-up."""
+        """Chord track tag and export mode, for the track menu."""
         tag = m.addAction("Chord Track", lambda checked=False: self.ctl.set_chord_track(t.id, not t.is_chords))
         tag.setCheckable(True)
         tag.setChecked(t.is_chords)

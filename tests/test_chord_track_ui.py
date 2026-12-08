@@ -117,14 +117,10 @@ def test_export_mode_choice_is_in_the_menu(win):
     assert win.ctl.ws.track(t.id).chord_export == 'text'
 
 
-def test_move_items_never_offer_a_place_above_a_chord_track(win):
+def test_moving_a_track_never_places_it_above_a_chord_track(win):
     t = add_chords(win, *CHANGES)
     win.ctl.set_chord_track(t.id, True)
     bass = next(x for x in win.ctl.ws.tracks if x.name == 'Bass')
-    menu = track_menu(win, bass.id)
-    assert not action(menu, 'Move Up').isEnabled() and action(menu, 'Move Down').isEnabled()
-    menu = track_menu(win, t.id)
-    assert not action(menu, 'Move Up').isEnabled() and not action(menu, 'Move Down').isEnabled()
     win.ctl.move_track(bass.id, 0)                                    # even asked directly
     assert names(win) == ['Changes', 'Bass', 'Keys']
 
@@ -162,9 +158,10 @@ def test_header_shows_the_chords_tag_and_a_fixed_violet_and_no_colour_choices(wi
     assert h.role_tag.isVisibleTo(h) and h.role_tag.text() == 'CHORDS'
     assert theme.CHORD.name() in h.color_btn.styleSheet() and own not in h.color_btn.styleSheet()
     menu = h._build_color_menu()
-    assert [a.text() for a in menu.actions() if a.text() and a.text() != 'Export MIDI channel'] == []
+    texts = [a.text() for a in menu.actions() if not a.isSeparator()]
+    assert 'More colours…' not in texts and 'Rename' in texts and 'Chord Track' in texts
     assert not any(hasattr(a, 'defaultWidget') and a.defaultWidget() is not None for a in menu.actions())   # no swatches
-    assert menu.actions()[-1].menu().title() == 'Export MIDI channel'     # the export channel stays: block chords use it
+    assert menu.actions()[0].menu().title() == 'Export MIDI channel'      # the export channel stays: block chords use it
     win.ctl.set_chord_track(t.id, False)
     assert win.ctl.ws.track(t.id).color == own                           # the track's own colour is untouched
     assert 'More colours…' in [a.text() for a in win.track_panel.header(t.id)._build_color_menu().actions()]

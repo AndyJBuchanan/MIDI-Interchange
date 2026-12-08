@@ -57,8 +57,22 @@ class _Grip(QLabel):
         self.released.emit(e.globalPosition().toPoint())
 
 
+class _ColourBox(QToolButton):
+    """The colour box: three small dots along its foot show that it opens the track's menu."""
+    dots = QColor("#000000")
+
+    def paintEvent(self, e) -> None:
+        super().paintEvent(e)
+        p = QPainter(self)
+        p.setRenderHint(QPainter.Antialiasing)
+        p.setPen(Qt.NoPen)
+        p.setBrush(self.dots)
+        cx, y = self.width() / 2, self.height() - 4.5
+        for dx in (-4, 0, 4):
+            p.drawEllipse(QPoint(round(cx + dx), round(y)), 1, 1)
+
+
 class TrackHeader(QFrame):
-    contextMenuRequested = Signal(str, QPoint)
 
     def __init__(self, ctl: Controller, track_id: str, parent=None) -> None:
         super().__init__(parent)
@@ -67,9 +81,10 @@ class TrackHeader(QFrame):
         self.setAutoFillBackground(False)
 
         self.grip = _Grip(self)
-        self.color_btn = QToolButton(self)
+        self.color_btn = _ColourBox(self)
         self.color_btn.setFixedSize(CONTROL_SIZE, CONTROL_SIZE)
-        self.color_btn.setToolTip("Track colour")
+        self.color_btn.setToolTip("Track menu")
+        self.fill_actions = None        # set by the window: fills a menu with the track's actions
         self.color_btn.clicked.connect(self._show_color_menu)
         self.mute_btn = QToolButton(self)
         self.solo_btn = QToolButton(self)
@@ -109,7 +124,7 @@ class TrackHeader(QFrame):
         self.role_tag = QLabel("CHORDS", self)           # chord tracks: a cue that doesn't rely on colour
         self.role_tag.setStyleSheet(f"QLabel {{ color: #1b1c1f; background: {theme.CHORD.name()}; border-radius: 3px;"
                                     f" padding: 0 3px; font-size: 9px; font-weight: 700; }}")
-        self.role_tag.setToolTip("Chord track: exports as its text events or as block chords (right-click the track)")
+        self.role_tag.setToolTip("Chord track: exports as its text events or as block chords (set in the track menu: click the colour box)")
         self.role_tag.hide()
         self.info_row.addWidget(self.role_tag, 0, Qt.AlignLeft | Qt.AlignTop)
         self.info_row.addWidget(self.info, 1)
@@ -152,14 +167,15 @@ class TrackHeader(QFrame):
         self.solo_btn.setToolTip(("Solo; Alt/Option-click: exclusive solo" + ("\n" + note if note else "")))
         self.color_btn.setText("" if track.export_channel is None else str(track.export_channel))
         channel_label = "Original channels" if track.export_channel is None else f"Export MIDI channel {track.export_channel}"
-        self.color_btn.setToolTip(f"Track colour / export MIDI channel\n{channel_label}")
+        self.color_btn.setToolTip(f"Track menu: colour, export MIDI channel and track actions\n{channel_label}")
         color = theme.track_color(track)            # a chord track is always the chord violet
         foreground = channel_text_color(QColor(color))
+        self.color_btn.dots = QColor(foreground)
         self.color_btn.setStyleSheet(f"QToolButton {{ color: {foreground}; background: {color}; border: 1px solid #111;"
                                      f" border-radius: 3px; }}")
         self.role_tag.setVisible(track.is_chords)
         if track.is_chords:
-            self.color_btn.setToolTip(f"Chord track: the colour is fixed\nExport MIDI channel (block chords): {channel_label}")
+            self.color_btn.setToolTip(f"Track menu (a chord track's colour is fixed)\nExport MIDI channel (block chords): {channel_label}")
         chans = ",".join(str(c + 1) for c in track.channels)
         kind = "meta" if track.auxiliary else (f"ch {chans}" if chans else "")
         text = " · ".join(x for x in (source_label, kind) if x)
@@ -176,11 +192,13 @@ class TrackHeader(QFrame):
     def _apply_mirror_state(self) -> None:
         """While mirroring the header is read-only: no rename, remove, reorder or colour/channel choice.
         Mute and solo stay, and so does the controller box: it is a display choice that changes no source
-        state, and carry_over keeps it across re-imports."""
+        state, and carry_over keeps it across re-imports. The colour box stays too: its menu then holds
+        only the actions that stay allowed."""
         editable = not self.ctl.mirroring
         self.name_edit.setReadOnly(not editable)
-        for w in (self.remove_btn, self.grip, self.color_btn):
+        for w in (self.remove_btn, self.grip):
             w.setEnabled(editable)
+        self.color_btn.setEnabled(True)
         self.ctl_box.setEnabled(True)
 
     def resizeEvent(self, e) -> None:
@@ -257,6 +275,10 @@ class TrackHeader(QFrame):
         track = self.ctl.ws.track(self.track_id)
         if track is None:
             return menu
+        if self.ctl.mirroring:                       # colour and channel are fixed: only the allowed actions
+            if self.fill_actions is not None:
+                self.fill_actions(menu, self.track_id)
+            return menu
         if not track.is_chords:                      # a chord track's colour is fixed; its channel is not
             palette = QWidget(menu)
             grid = QGridLayout(palette)
@@ -281,18 +303,22 @@ class TrackHeader(QFrame):
             action.setChecked(track.export_channel == channel)
             action.triggered.connect(lambda _checked=False, value=channel:
                                      self.ctl.set_export_channel(self.track_id, value))
+        if self.fill_actions is not None:
+            menu.addSeparator()
+            self.fill_actions(menu, self.track_id)
         return menu
 
     def _choose_color(self, menu: QMenu, color: str) -> None:
         menu.close()
         self.ctl.set_track_color(self.track_id, color)
 
-    def _show_color_menu(self) -> None:
+    def _show_color_menu(self, at: QPoint | None = None) -> None:
         previous = getattr(self, "_color_menu", None)
         if previous is not None:
             previous.deleteLater()
         self._color_menu = self._build_color_menu()
-        self._color_menu.popup(self.color_btn.mapToGlobal(QPoint(0, self.color_btn.height())))
+        self._color_menu.popup(at if isinstance(at, QPoint) else
+                               self.color_btn.mapToGlobal(QPoint(0, self.color_btn.height())))
 
     def _pick_color(self) -> None:
         t = self.ctl.ws.track(self.track_id)
@@ -303,7 +329,8 @@ class TrackHeader(QFrame):
             self.ctl.set_track_color(self.track_id, c.name())
 
     def contextMenuEvent(self, e) -> None:
-        self.contextMenuRequested.emit(self.track_id, e.globalPos())
+        """Right-click on the header opens the same menu as the colour box."""
+        self._show_color_menu(e.globalPos())
 
     def focus_name(self) -> None:
         self.name_edit.setFocus()
@@ -340,7 +367,6 @@ class InfoButton(QToolButton):
 
 
 class TrackPanel(QWidget):
-    trackContextMenuRequested = Signal(str, QPoint)
     sourcesRequested = Signal()
 
     def __init__(self, ctl: Controller, timeline: Timeline, parent=None) -> None:
@@ -348,6 +374,7 @@ class TrackPanel(QWidget):
         self.ctl = ctl
         self.timeline = timeline
         self.headers: dict[str, TrackHeader] = {}
+        self.fill_track_actions = None      # set by the window: fills a menu with a track's actions
         self._voffset = 0
         self._drag_tid: str | None = None
         self._drop_index: int | None = None
@@ -403,7 +430,7 @@ class TrackPanel(QWidget):
             h = self.headers.get(t.id)
             if h is None:
                 h = self.headers[t.id] = TrackHeader(self.ctl, t.id, self.lanes)
-                h.contextMenuRequested.connect(self.trackContextMenuRequested)
+                h.fill_actions = lambda m, tid: self.fill_track_actions and self.fill_track_actions(m, tid)
                 h.grip.pressed.connect(lambda gp, tid=t.id: self._grip_press(tid, gp))
                 h.grip.moved.connect(self._grip_move)
                 h.grip.released.connect(self._grip_release)

@@ -911,13 +911,13 @@ def test_the_track_menu_offers_only_what_stays_allowed(mirrored):
     bass = mirrored.ctl.ws.tracks[0]
     m = QMenu()
     assert w._add_track_actions(m, bass.id)
-    assert action_texts(m) == ['Mute', "Follow File's Mute/Solo", 'Chord Track', 'Export Chords As',
+    assert action_texts(m) == ["Follow File's Mute/Solo", 'Chord Track', 'Export Chords As',
                                  'Save This Track…', 'Source Info…']
-    for banned in ('Rename', 'Move Up', 'Move Down', 'Merge Into', "Use This Track's Tempo Map", 'Remove Track'):
+    for banned in ('Mute', 'Rename', 'Move Up', 'Move Down', 'Merge Into', "Use This Track's Tempo Map", 'Remove Track'):
         assert banned not in action_texts(m)
 
 
-def test_the_clip_menu_offers_only_the_allowed_track_items(mirrored, monkeypatch):
+def test_the_clip_menu_is_not_offered_while_mirroring(mirrored, monkeypatch):
     w = mirrored.win
     shown = []
 
@@ -927,12 +927,17 @@ def test_the_clip_menu_offers_only_the_allowed_track_items(mirrored, monkeypatch
     monkeypatch.setattr(main_window, 'QMenu', Recording)
     bass = mirrored.ctl.ws.tracks[0]
     w.clip_menu(bass.id, bass.clips[0].id, QPoint(5, 5))
-    [menu] = shown
-    top = action_texts(menu)
-    assert len(top) == 2 and top[0].startswith('Clip:') and top[1] == 'Track: Bass'
-    sub = next(a.menu() for a in menu.actions() if a.text() == 'Track: Bass')
-    assert action_texts(sub) == ['Mute', "Follow File's Mute/Solo", 'Chord Track', 'Export Chords As',
-                                 'Save This Track…', 'Source Info…']
+    assert shown == []                      # clips are read-only; the track's actions are on its colour box
+
+
+def test_the_colour_box_menu_while_mirroring_offers_only_what_stays_allowed(mirrored):
+    w = mirrored.win
+    bass = mirrored.ctl.ws.tracks[0]
+    h = w.track_panel.header(bass.id)
+    assert h.color_btn.isEnabled()
+    menu = h._build_color_menu()
+    assert action_texts(menu) == ["Follow File's Mute/Solo", 'Chord Track', 'Export Chords As',
+                                  'Save This Track…', 'Source Info…']      # no colours, no export channel
 
 
 def test_the_tempo_map_menus_are_unavailable(mirrored):
@@ -951,11 +956,11 @@ def test_track_headers_are_read_only_but_mute_and_solo_work(mirrored):
     for t in ctl.ws.tracks:
         h = w.track_panel.header(t.id)
         assert h.name_edit.isReadOnly()
-        for widget in (h.remove_btn, h.grip, h.color_btn):
+        for widget in (h.remove_btn, h.grip):
             assert not widget.isEnabled()
+        assert h.color_btn.isEnabled()          # its menu holds only the allowed actions
         assert h.mute_btn.isEnabled() and h.solo_btn.isEnabled() and h.ctl_box.isEnabled()
         h.remove_btn.click()
-        h.color_btn.click()
         h.name_edit.setText('X')
         h.name_edit.editingFinished.emit()
     assert [t.name for t in ctl.ws.tracks] == ['Bass', 'Keys'] and state(ctl.ws) == before

@@ -538,6 +538,31 @@ Plan: [chord-track](../plans/0.6.0/chord-track.md), "Part B plan". Cubase `.cpr`
 - [ ] With `c34.cpr` open, export Chord Track on **Text events (as imported)** and open the file in Cubase. Write here what Cubase made of it (a marker track, or nothing): 
 - [ ] Write here whether you want the chord events to be markers or text events (the plan leans to markers; changing it is a one-line change): 
 
+## 8y. Chord track, part C: the track menu on the colour box (`feature/chord-track`)
+
+Plan: [chord-track](../plans/0.6.0/chord-track.md), "Part C: decisions". The track right-click menu is now the colour box's pop-up. This replaces the Move Up / Move Down items in 8w group 3 (they no longer exist; dragging ⋮⋮ is the only way to reorder). Start with File ▸ New, then open two or three MIDI files.
+
+**1. The pop-up**
+- [ ] Each track's colour box has three small dots along its foot, readable on light and dark colours and next to a channel number.
+- [ ] Click a colour box: the pop-up opens below it. It holds the colour swatches, **More colours…**, **Export MIDI channel**, then **Rename**, **Merge Into**, **Chord Track**, **Export Chords As**, **Save This Track…**, **Source Info…** and **Remove Track**. There is no Mute, Unmute, Move Up or Move Down.
+- [ ] **Use This Track's Tempo Map** appears only on a track whose file has a tempo map, ticked when the workspace map comes from it.
+- [ ] Pick a colour, a channel, **Rename** (the name field is selected for typing), **Merge Into** another track, **Save This Track…** and **Source Info…**: each works as the old menu item did.
+- [ ] **Remove Track** removes it, and ⌘Z brings it back.
+
+**2. Right-click**
+- [ ] Right-click a track header (the name, the info line or empty space): the same pop-up opens where the pointer is. Right-clicking the name field still gives the text menu (cut, copy, paste).
+- [ ] Right-click an empty part of a timeline lane: no menu.
+- [ ] Right-click a clip: the clip menu has only clip actions, with no **Track:** submenu at the foot.
+
+**3. Chord tracks**
+- [ ] On a chord track the pop-up has no swatches and no **More colours…**. **Export MIDI channel**, **Rename**, **Chord Track** (ticked), **Export Chords As** and the rest are there.
+- [ ] **Chord Track** and **Export Chords As** in the pop-up tag, untag and set the export mode as in 8w, including on a Cubase chord track (8x).
+- [ ] On a track that can't be tagged, **Chord Track** is greyed out and its tooltip says why.
+
+**4. Mirroring** (File ▸ Mirror, then change the file)
+- [ ] The colour box is clickable. Its pop-up holds only **Follow File's Mute/Solo** (greyed unless the track's mute or solo differs from the file's), **Chord Track**, **Export Chords As**, **Save This Track…** and **Source Info…**: no colours, channel, Rename, Merge Into or Remove Track.
+- [ ] Right-click a track header: the same pop-up. Right-click a clip: no menu.
+
 ## 9. New document
 
 - [x] **⌘N**, the toolbar button and File ▸ New all clear the workspace.

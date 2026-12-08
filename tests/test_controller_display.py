@@ -473,7 +473,7 @@ def test_colour_box_menu_has_no_controller_entry(cw):
     texts = [a.text() for a in menu.actions()] + [a.text() for sub in menu.actions() if sub.menu()
                                                   for a in sub.menu().actions()]
     assert not any('ontroller' in t for t in texts)
-    assert [a.text() for a in menu.actions() if a.menu()] == ['Export MIDI channel']
+    assert [a.text() for a in menu.actions() if a.menu()] == ['Export MIDI channel', 'Merge Into', 'Export Chords As']
 
 
 # ---------------------------------------------------------------- lane layout

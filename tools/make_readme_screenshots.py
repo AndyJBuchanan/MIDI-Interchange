@@ -462,9 +462,13 @@ def main() -> None:
     mw.QMenu = CaptureMenu
     try:
         w.clip_menu(w.ctl.ws.tracks[1].id, w.ctl.ws.tracks[1].clips[0].id, QPoint(10, 10))
-        w.track_menu(w.ctl.ws.tracks[1].id, QPoint(10, 10))
+        import midi_interchange.ui.track_panel as tpm
+        tpm.QMenu = CaptureMenu              # the track menu is the colour box's pop-up
+        menu = w.track_panel.header(w.ctl.ws.tracks[1].id)._build_color_menu()
+        menu.exec()
     finally:
         mw.QMenu = orig
+        tpm.QMenu = QMenu
     w.close()
     gap = 24
     out = QPixmap(sum(pm.width() for pm in grabbed) + gap * (len(grabbed) + 1), max(pm.height() for pm in grabbed) + 2 * gap)

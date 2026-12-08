@@ -160,7 +160,7 @@ class Controller(QObject):
         if t is None or track_id not in self._file_ms:
             return ""
         return (f"Differs from the file: here it is {words(t.muted, t.soloed)}, the file saved it "
-                f"{words(*self._file_ms[track_id])}.\nRight-click the track and choose Follow File's Mute/Solo to match.")
+                f"{words(*self._file_ms[track_id])}.\nOpen the track's menu (its colour box) and choose Follow File's Mute/Solo to match.")
 
     def sync_mutes(self, track_id: str | None = None) -> None:
         """Mirroring: put this track (or every track) back to the file's mute and solo. No undo step."""

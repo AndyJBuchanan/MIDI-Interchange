@@ -112,6 +112,14 @@ The right-click menu today (`_add_track_actions`) holds: Mute/Unmute, Follow Fil
 - **The three dots:** **on the colour box** itself, so no extra header width is needed.
 - **Still to confirm in the build, if it matters:** how the pop-up looks in mirror mode, where only Follow File's Mute/Solo, the chord actions, Save This Track… and Source Info… stay allowed (as the menu does now).
 
+**Built (2026-12-08), as agreed above.** Choices made in the build:
+- In mirror mode the colour box is enabled and its pop-up holds only Follow File's Mute/Solo, Chord Track, Export Chords As, Save This Track… and Source Info…, with no colours or channel (they stay refused there, as before). A clip right-click in mirror mode gives no menu, as there are no clip actions to offer.
+- The pop-up order is swatches, More colours…, Export MIDI channel, then the track actions; a chord track's has no swatches or More colours….
+- Right-click on a header opens the pop-up at the pointer. The name field keeps its own text menu.
+- The three dots are drawn on the colour box's foot, in the box's text colour.
+- `_add_track_actions` keeps its name and signature and now fills only the action part; the track panel calls it through `fill_track_actions`.
+- Checklist: section 8y. README and `tools/make_readme_screenshots.py` (07-menus) updated.
+
 ## Part B plan (2026-12-07, for the owner to agree)
 
 ### What a read-only probe of c34 shows (not yet verified, so none of it is a decoding rule)
