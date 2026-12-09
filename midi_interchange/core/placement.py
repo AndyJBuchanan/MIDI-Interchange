@@ -41,6 +41,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from fractions import Fraction
 
+from . import chords
 from .document import Source, Track, Workspace
 from .names import norm_name, quoted, without_song
 from .timing import ZERO
@@ -134,6 +135,25 @@ def _assign(candidates: list[Track], target: Track, names: list[str], song: str,
 assign_tracks = _assign      # public name, for core.mirror
 
 
+def _assign_checked(existing: list[Track], target: Track, tracks: list[Track], song: str,
+                    song_of) -> list[Dest]:
+    """_assign for a drop, with chord tracks open only to imported tracks that pass
+    chords.tag_problem (docs/plans/0.6.0/chord-track-refuses-non-chord-clips.md). The ordinary
+    tracks are paired as before; the chord tracks then take the eligible tracks left over.
+    (_assign itself is shared with core.mirror and is not changed.)"""
+    names = [t.name for t in tracks]
+    plain = [t for t in existing if not t.is_chords]
+    out: list[Dest] = list(_assign(plain, target if target in plain else None, names, song, song_of))
+    chord_tracks = [t for t in existing if t.is_chords]
+    left = [i for i, d in enumerate(out) if d is None and chords.tag_problem(tracks[i]) is None]
+    if chord_tracks and left:
+        got = _assign(chord_tracks, target if target in chord_tracks else None,
+                      [names[i] for i in left], song, song_of)
+        for i, d in zip(left, got):
+            out[i] = d
+    return out
+
+
 def plan_drop(ws: Workspace, files: list[tuple[Source, list[Track]]], placement: Placement) -> DropPlan:
     """Decide where each imported track goes. Changes nothing."""
     target = ws.track(placement.target_track_id) if placement.target_track_id else None
@@ -142,15 +162,20 @@ def plan_drop(ws: Workspace, files: list[tuple[Source, list[Track]]], placement:
     def song_of(track: Track) -> set[str]:
         return track_songs(ws, track)
 
+    def may_join(dest: Track, imported: Track) -> bool:
+        """A chord track takes an imported track only if that track could itself be tagged."""
+        return not dest.is_chords or chords.tag_problem(imported) is None
+
     matching = (not placement.end_to_end and target is not None and any(
-        names_match(target, t.name) or song_match(target, t.name, src.song, song_of(target))
+        may_join(target, t) and (names_match(target, t.name)
+                                 or song_match(target, t.name, src.song, song_of(target)))
         for src, tracks in files for t in tracks))
     plan = DropPlan(target, matching)
     run_len = 0
     for src, tracks in files:
         names = [t.name for t in tracks]
         if matching:
-            dests: list[Dest] = list(_assign(existing, target, names, src.song, song_of))
+            dests = _assign_checked(existing, target, tracks, src.song, song_of)
         elif placement.end_to_end:
             dests = [i if i < run_len else None for i in range(len(tracks))]
             run_len = max(run_len, len(tracks))

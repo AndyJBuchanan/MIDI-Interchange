@@ -50,7 +50,7 @@ from PySide6.QtGui import (QBrush, QColor, QCursor, QFont, QFontMetrics, QKeyEve
 from PySide6.QtWidgets import QApplication, QAbstractScrollArea, QMenu
 
 from ..core import controllers as ctlr
-from ..core.document import Clip, Track
+from ..core.document import Clip, Track, clip_move_problem
 from ..core import chords
 from ..core.events import TEXT_META, display_text, pair_notes
 from ..core.export_smf import clip_window
@@ -1387,6 +1387,13 @@ class Timeline(QAbstractScrollArea):
                 pending_copy = d["copy"] and not d["checkpointed"]   # the copy isn't made yet
                 to_new = not (last is cur_track and len(cur_track.clips) == 1 and not pending_copy)
                 dest_id = None if to_new else cur_track.id
+        # D5: a lane or new track that refuses the clip counts as the current track; the reason
+        # is given once, on release
+        d["refused"] = None                  # only a refusal still in force at release is reported
+        problem = clip_move_problem(cur_track, None if to_new else ws.track(dest_id))
+        if problem:
+            d["refused"] = problem
+            to_new, dest_id = False, cur_track.id
         if shift and (to_new or dest_id != d["origin"].id):
             new_off = d["orig_off"]
         else:
@@ -1423,6 +1430,8 @@ class Timeline(QAbstractScrollArea):
             return
         if d["kind"] == "clip" and d["checkpointed"]:
             self.ctl.end_clip_gesture()
+        if d["kind"] == "clip" and d.get("refused"):
+            self.ctl.message.emit(d["refused"])
         if d["kind"] == "create":
             if d["rid"] is None:
                 rid = self._range_at_x(e.position().x()) if e.position().y() >= RULER_H else None

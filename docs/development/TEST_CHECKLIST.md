@@ -457,7 +457,7 @@ Plan: [chord-track](../plans/0.6.0/chord-track.md). Part A: tag a marker/text tr
 - [x] With no export channel set, the notes are on channel 1. Set the export channel to 5 on the colour button's menu: the notes are on channel 5.
 - [x] Mute the chord track and use **Save MIDI…**: the chord track is not in the file. Solo Melody only: the chord track is not in the file either.
 - [x] Make a range from beat 2 of bar 3 to beat 2 of bar 5 (**Ranges · rebase** or keep positions, or separate files, then also with the range's arrow): in each case the F chord starts at the range start and ends at the bar line, G7/B is the full bar, and Cmaj7 is one beat. The chord notes are cut to the range, as notes are.
-- [ ] **Fixed, retest** (owner's comment below: the F marker was missing). With the same range and **Text events** chosen instead, the file holds the marker **F at the range start**, then G7/B and Cmaj7. The F is the chord in force there, so the markers match the block chords. Check with keep-positions, rebase and separate files.
+- [x] **Fixed, retest** (owner's comment below: the F marker was missing). With the same range and **Text events** chosen instead, the file holds the marker **F at the range start**, then G7/B and Cmaj7. The F is the chord in force there, so the markers match the block chords. Check with keep-positions, rebase and separate files.
 - Owner's comment (round 1): this violates expectations, the F chord marker needs to be added, it doesn't match the block chord export otherwise
 - [x] In `chords-75-percent.mid`, tag **Sections**, choose block chords and save: nothing sounds in bar 1 (Intro is skipped), C, Am and F play bars 2 to 4, G plays **bars 5 and 6** (it holds through the skipped Verse), then C in bar 7 and G in bar 8.
 - [x] On that save or drag, the status bar says "2 event(s) in chord tracks are not chord names and were left out of the block chords".
@@ -468,7 +468,7 @@ Plan: [chord-track](../plans/0.6.0/chord-track.md). Part A: tag a marker/text tr
 - [x] Open the same file in **Reason**: one note lane, **Chords (notes)**, with the same notes (the markers are ignored).
 - [x] Save the whole workspace and drop it into the app after File ▸ New: the list holds **Chords** (a plain track, eight names in the marker row) and **Chords (notes)** (a note track), the chord pair first.
 - [x] Set the export channel to 5 and save this track: the notes in **Chords (notes)** are on channel 5.
-- [ ] **Fixed, retest.** With the range from beat 2 of bar 3 to beat 2 of bar 5, save the range with the arrow on its header: the notes are cut as in group 5, and the marker track holds **F** (at the range start), **G7/B** and **Cmaj7**.
+- [x] **Fixed, retest.** With the range from beat 2 of bar 3 to beat 2 of bar 5, save the range with the arrow on its header: the notes are cut as in group 5, and the marker track holds **F** (at the range start), **G7/B** and **Cmaj7**.
 - Owner's comment (round 1): as noted before we want the F, otherwise the marker track won't match the chord notes track
 - [x] Mute the chord track and save the workspace: neither **Chords** nor **Chords (notes)** is in the file.
 - [x] Choose **Both**, quit with ⌘Q and relaunch: the **Export Chords As** menu still shows **Both** ticked.
@@ -494,33 +494,36 @@ Plan: [chord-track](../plans/0.6.0/chord-track.md). Part A: tag a marker/text tr
 
 ## 8x. Chord track, part B: the Cubase chord track (`feature/chord-track`)
 
-Plan: [chord-track](../plans/0.6.0/chord-track.md), "Part B plan". Cubase `.cpr` projects now bring in their chord track as a tagged chord track, plus a separate track of scale names. Fixtures are in `samples/project-cubase-phases/Tier 4/Cubase 16/` (note the space), each with a screenshot (`c34.png`, ...). Start each group with File ▸ New. Positions: a Cubase bar is 4 beats here, so bar 3 in Cubase's ruler is the third bar of the chord lane.
+Plan: [chord-track](../plans/0.6.0/chord-track.md), "Part B plan". Cubase `.cpr` projects now bring in their chord track as a tagged chord track, plus a separate track of scale names. Fixtures are in `samples/project-cubase-phases/Tier 4/Cubase 16/` (note the space), each with a screenshot (`c34.png`, ...). Start each group with File ▸ New. Positions: the app counts bars from 1. The `c34` projects have a bar offset of 1 set in Cubase (not Cubase's default), so the ruler in their screenshots starts at 0 and Cubase's bar N is the app's bar N+1. The app records the offset in Source Info and doesn't apply it. `GA & Padshop` has no offset, so its bar numbers match Cubase.
 
 **1. c34** (`c34.cpr`; compare with `c34.png`)
-- [ ] Open `c34.cpr`. The workspace has two tracks, **Chord Track** and **Chord Track (scales)**, and Chord Track is first.
-- [ ] Chord Track has a CHORDS tag and the violet colour.
-- [ ] The Chord Track lane shows, one per bar from bar 1: C, Cm, C7, Cmaj7, Cm7, Cm7b5, Cdim, Caug, Csus4, C/E, C#m, C#m, X.
-- [ ] The scales track shows **E Hungarian** at the start and **F Harmonic Minor** at bar 8 (the screenshot shows it at Cubase's bar 7, because Cubase counts from 0).
-- [ ] Source Info lists no warning about the chord track not being imported.
+- [x] Open `c34.cpr`. The workspace has two tracks, **Chord Track** and **Chord Track (scales)**, and Chord Track is first.
+- [x] Chord Track has a CHORDS tag and the violet colour.
+- [x] The Chord Track lane shows, one per bar from bar 1: C, Cm, C7, Cmaj7, Cm7, Cm7b5, Cdim, Caug, Csus4, C/E, C#m, C#m, X.
+- [x] The scales track shows **E Hungarian** at the start and **F Harmonic Minor** at bar 8 (the screenshot shows it at Cubase's bar 7, because of the project's bar offset of 1).
+- [x] Source Info lists no warning about the chord track not being imported.
 
 **2. Chord names** (open each, one at a time, after File ▸ New, and compare with the screenshot)
-- [ ] `c34r.cpr`: C, C#, D, D#, E, F, F#, G, G#, A, A#, B, Cmaj7, Dmaj7, Gmaj7, Cmaj7, X.
-- [ ] `c34b.cpr`: C/E, C/G, C/A#, C/D, C/F#, D/F#, D/A, G/B, C, X.
-- [ ] `c34t.cpr`: C6, Cm6, Cadd9 (bar 3), Cmadd9 (bar 5), Csus2 (bar 8), C7sus2, C7b9, C7#11, Cm(maj7), X. Cubase's own names for three of these differ: Cubase shows "C9" for Cadd9, "Cmin9" for Cmadd9 and "Csus2/7" for C7sus2.
-- [ ] `c34f.cpr`: Eb, Ab, D#, G#, X (flats where the screenshot shows flats).
-- [ ] `c34c.cpr`: chords C, C#, D, D#, E, F, X; the scales track reads C Major, C Aeolian (nat. minor), C Harmonic Minor, C Dorian, E Hungarian, C Pentatonic.
+Compare with the chord track in Cubase, not with MIDI made from it. When chords are dragged from a chord track onto a MIDI track, Cubase picks its own sharp/flat spellings and ignores the chord track's. `c34r` and `c34b` are forced-sharp, no-scale projects, so all sharps is correct for them.
+- [x] `c34r.cpr`: C, C#, D, D#, E, F, F#, G, G#, A, A#, B, Cmaj7, Dmaj7, Gmaj7, Cmaj7, X.
+- [x] `c34b.cpr`: C/E, C/G, C/A#, C/D, C/F#, D/F#, D/A, G/B, C, X.
+- [x] `c34t.cpr`: C6, Cm6, Cadd9 (bar 3), Cmadd9 (bar 5), Csus2 (bar 8), C7sus2, C7b9, C7#11, Cm(maj7), X. Cubase's own names for three of these differ: Cubase shows "C9" for Cadd9, "Cmin9" for Cmadd9 and "Csus2/7" for C7sus2.
+- [x] `c34f.cpr`: Eb, Ab, D#, G#, X (flats where the screenshot shows flats).
+- [x] `c34c.cpr`: chords C, C#, D, D#, E, F, X; the scales track reads C Major, C Aeolian (nat. minor), C Harmonic Minor, C Dorian, E Hungarian, C Pentatonic.
 
 **3. Muted** (`c34m.cpr`)
-- [ ] Open `c34m.cpr`: Chord Track shows as muted in the header, and so does the scales track.
-- [ ] Un-mute Chord Track: it becomes audible to export again.
+- [x] Open `c34m.cpr`: Chord Track shows as muted in the header, and so does the scales track.
+- [x] Un-mute Chord Track: it becomes audible to export again.
 
 **4. Export from an imported chord track** (`c34.cpr`)
-- [ ] Right-click Chord Track ▸ **Export Chords As**: it starts on **Text events (as imported)**.
-- [ ] Choose **Block chords (notes)** and use **Save This Track…**: bar 1 is C2, then C3 E3 G3; the X bar is silent.
-- [ ] Choose **Both: events and block chords** and export all: the file has Chord Track, then Chord Track (notes), then the scales track.
-- [ ] Drag Chord Track out into Cubase on block chords: the notes arrive as a MIDI part.
-- [ ] With `GA & Padshop 2-(alt instr 2)-01.cpr` open on **Block chords (notes)**, the last chord (G7/A) sounds: its clip runs to the end of the song, as long as the project's other tracks, not to its own start.
-- [ ] With `c34r.cpr` open on **Block chords (notes)**, the X at the end is silent, and the Chord Track's clip ends one bar after it (nothing else in the project is longer).
+- [x] Right-click Chord Track ▸ **Export Chords As**: it starts on **Text events (as imported)**.
+- [x] Choose **Block chords (notes)** and use **Save This Track…**: bar 1 is C2, then C3 E3 G3; the X bar is silent.
+- [x] Choose **Both: events and block chords** and export all: the file has Chord Track, then Chord Track (notes), then the scales track.
+- [x] Drag Chord Track out into Cubase on block chords: the notes arrive as a MIDI part.
+- [ ] Convert that MIDI part back to chords in Cubase (screenshot: `c34-reimport-no-dim.png`). Result so far: every chord comes back (C, Cmin, C7, Cmaj7, Cmin7, Cmin7/b5, Caug, Csus4, C/E, C#min) except **Cdim in bar 7, which gets no chord**. For Cdim we write C2, C3, Eb3, Gb3, and Cm7b5 in the bar before is the same notes plus Bb3 and was recognised. Cubase's own file stores Cdim as a plain minor third plus flat fifth, which is what we write. Cause unknown. Next step, in Cubase: drag the Cdim chord from Cubase's own chord track onto a MIDI track and convert those notes back to chords. If Cdim also fails, Cubase can't read back its own Cdim and nothing is wrong on our side. If it works, note which notes Cubase wrote for it.
+- [ ] Export `c34r.cpr` on **Block chords (notes)**, Save This Track…, and drag the saved file into the app. The last block is Cmaj7 (C2 C3 E3 G3 B3) in bar 16, and the X in bar 17 has no notes.
+- [ ] Open `c34r.cpr` and scroll to bars 13-18 (Chord Track on **Text events**). Cmaj7 is in bar 16 and the X box fills bar 17 exactly, one bar wide. Its right edge is at the start of bar 18, level with the right edge of `MIDI 01`'s last clip. The scales track ends there too.
+- [ ] Open `samples/project-sets/GA & Padshop 2-(alt instr 2)-01.cpr` (a real song with several tracks). The chord track's last chord is **G7/A at bar 45**. Export on **Block chords (notes)**, Save This Track…, and drag the saved file into the app. The last block is A1 G2 B2 D3 F3, starting at bar 45 and lasting to the end of the song. The song's longest track, Piano Chords, ends at the end of bar 136, so the chord track's clip ends there too. In the timeline, before saving, the G7/A box runs from bar 45 to the bar 137 line (the end of bar 136), a little past the end of hbar Sample Pack Kit. (Before this was fixed the last chord made no notes at all.)
 
 **5. Mirror** (copy `c34.cpr` and `c34s.cpr` to the Desktop folder first; rename the copy of `c34.cpr` to `Song.cpr`)
 - [ ] File ▸ **Open & Mirror…** the Desktop `Song.cpr`: Chord Track is tagged and first in the list.
@@ -563,9 +566,6 @@ Plan: [chord-track](../plans/0.6.0/chord-track.md), "Part C: decisions". The tra
 - [ ] The colour box is clickable. Its pop-up holds only **Follow File's Mute/Solo** (greyed unless the track's mute or solo differs from the file's), **Chord Track**, **Export Chords As**, **Save This Track…** and **Source Info…**: no colours, channel, Rename, Merge Into or Remove Track.
 - [ ] Right-click a track header: the same pop-up. Right-click a clip: no menu.
 
-## 9. New document
-
-- [x] **⌘N**, the toolbar button and File ▸ New all clear the workspace.
 ## 8z. Range exports leave out tracks with nothing in the range (`feature/chord-track`)
 
 Plan: [range-export-empty-tracks](../plans/0.6.0/range-export-empty-tracks.md). A range export now writes only the tracks that have something of their own in the range: notes (including a note already sounding at the range start), chords, controllers, lyrics, markers or other events. A program change or controller setting carried in from before the range doesn't count. Start each group with File ▸ New.
@@ -590,6 +590,41 @@ Plan: [range-export-empty-tracks](../plans/0.6.0/range-export-empty-tracks.md). 
 - [ ] With no ranges (a whole export), every track is written, including one whose clips are all muted.
 - [ ] Check in **Cubase** and **Reason** that a range file from group 1 imports with only the tracks that have material.
 
+## 8aa. A chord track refuses clips from other tracks (`feature/chord-track`)
+
+Plan: [chord-track-refuses-non-chord-clips](../plans/0.6.0/chord-track-refuses-non-chord-clips.md). Clip edits are allowed only within a chord track and between tagged chord tracks. A refusal changes nothing, makes no undo step, and the status bar says why. Start each group with File ▸ New. Use a Melody track with notes and a tagged chord track.
+
+**1. A notes clip can't enter a chord track** (try each in Text, Block chords and Both)
+- [ ] **Merge Into** (the track menu): the chord track is greyed out in the Melody's list, with the reason as its tooltip. Nothing happens if you try.
+- [ ] **Move Clip to Track** (the clip menu) on a Melody clip: the chord track is greyed out, with the reason.
+- [ ] Alt-drag a Melody clip onto the chord track's lane: the clip stays on the Melody lane (only its time follows the mouse) and on release the status bar gives the reason.
+- [ ] Alt-Cmd (copy) drag a Melody clip onto the chord track's lane: no copy is made and the status bar gives the reason.
+- [ ] A track that holds only markers or text, but isn't tagged, is refused the same way.
+- [ ] The review's case can't be made: a Melody can't be merged into a Block-chords track.
+
+**2. A chord clip can't leave**
+- [ ] **Move Clip to Track** on a chord clip: normal tracks and **New Track** are greyed out, with the reason.
+- [ ] **Merge Into** on the chord track: normal tracks are greyed out.
+- [ ] Alt-drag a chord clip onto a normal lane, and below the last lane: it stays on the chord lane and the status bar gives the reason.
+
+**3. Within and between chord tracks**
+- [ ] Move, trim, split, copy, mute and delete a chord clip inside its own track: all work.
+- [ ] With two tagged chord tracks: drag a clip from one to the other, Move Clip to Track, copy-drag, and Merge Into all work. A text clip keeps being text and a marker clip keeps being a marker.
+- [ ] Untag a chord track: it takes any clip again. Tagging it again is still refused by the 75% rule if notes are in it.
+
+**4. Dropping a file onto a chord track**
+- [ ] A file with a notes track named like the chord track: the notes track becomes a new track.
+- [ ] A file with a marker or text track of the same name that is at least 75% chord names: it joins the chord track.
+- [ ] The same, below 75%: it becomes a new track.
+- [ ] A file with a chord track and a Bass track dropped on the chord track: Chords joins, and Bass joins an existing Bass as before.
+
+**5. Unchanged**
+- [ ] In mirror mode clip moves and drops are still blocked, and tagging and the export mode still work.
+- [ ] A session saved with notes in a chord track opens unchanged.
+
+## 9. New document
+
+- [x] **⌘N**, the toolbar button and File ▸ New all clear the workspace.
 - [x] ⌘Z restores everything, including tracks, ranges and tempo.
 - [x] Export settings survive ⌘N.
 - [x] ⌘N on an empty workspace does nothing and adds no undo step.

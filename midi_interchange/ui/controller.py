@@ -7,7 +7,7 @@ from PySide6.QtCore import QObject, Signal
 
 from ..core import controllers as ctlr
 from ..core import chords
-from ..core.document import Track, Workspace
+from ..core.document import Track, Workspace, clip_move_problem
 from ..core.export_smf import (ExportMode, ExportOptions, ExportResult, build_exports, export_name,
                                export_tracks, written_tracks)
 from ..core.import_smf import ImportError_
@@ -237,6 +237,14 @@ class Controller(QObject):
         self.message.emit("New workspace (Undo brings the previous one back)")
 
     # -- clips -------------------------------------------------------------
+    def _clip_refused(self, src: Track, dest: Track | None) -> bool:
+        """True (with the reason in the status bar) when clips may not go from src to dest
+        (None: a new track). Nothing has changed and no undo step has been made."""
+        problem = clip_move_problem(src, dest)
+        if problem:
+            self.message.emit(problem)
+        return problem is not None
+
     def move_clip_live(self, clip_id: str, offset: Fraction, track_id: str | None = None) -> None:
         """Live clip move during a drag (caller checkpoints once at drag start)."""
         if self._blocked():
@@ -247,6 +255,8 @@ class Controller(QObject):
         src, clip = found
         offset = max(offset, ZERO)
         dest = track_id or src.id
+        if dest != src.id and self._clip_refused(src, self.ws.track(dest)):
+            return
         if offset != clip.start or dest != src.id:
             self.ws.move_clip_to_track(clip_id, dest, offset)
             self.tracksChanged.emit()
@@ -335,6 +345,8 @@ class Controller(QObject):
         found = self.ws.find_clip(clip_id)
         if found is None:
             return
+        if self._clip_refused(found[0], self.ws.track(track_id) if track_id else None):
+            return
         self.checkpoint()
         if track_id is None:
             idx = self.ws.tracks.index(found[0]) + 1
@@ -356,7 +368,10 @@ class Controller(QObject):
                        track_id: str | None = None, checkpoint: bool = True) -> str | None:
         if self._blocked():
             return
-        if not self.ws.find_clip(clip_id):
+        found = self.ws.find_clip(clip_id)
+        if not found:
+            return None
+        if track_id and self._clip_refused(found[0], self.ws.track(track_id)):
             return None
         if checkpoint:
             self.checkpoint()
@@ -384,6 +399,8 @@ class Controller(QObject):
         if self._blocked():
             return
         if self.ws.track(from_id) and self.ws.track(into_id) and from_id != into_id:
+            if self._clip_refused(self.ws.track(from_id), self.ws.track(into_id)):
+                return
             self.checkpoint()
             self.ws.merge_tracks(from_id, into_id)
             self.tracksChanged.emit()

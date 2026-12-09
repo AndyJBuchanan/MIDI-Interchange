@@ -13,6 +13,7 @@ from PySide6.QtWidgets import (QApplication, QComboBox, QFileDialog, QHBoxLayout
                                QVBoxLayout, QWidget)
 
 from ..core import chords
+from ..core.document import clip_move_problem
 from ..core import controllers as ctlr
 
 from ..core.import_smf import ImportError_
@@ -987,12 +988,15 @@ class MainWindow(QMainWindow):
         if clip.is_trimmed:
             m.addAction("Restore Full Clip", lambda: self.ctl.restore_clip(clip_id))
         mv = m.addMenu("Move Clip to Track")
+        mv.setToolTipsVisible(True)
         for t in ws.tracks:
             if t.id != track.id:
-                mv.addAction(t.name, lambda tid=t.id: self.ctl.move_clip_to_track(clip_id, tid))
+                a = mv.addAction(t.name, lambda tid=t.id: self.ctl.move_clip_to_track(clip_id, tid))
+                self._grey_if(a, clip_move_problem(track, t))
         if len(ws.tracks) > 1:
             mv.addSeparator()
-        mv.addAction("New Track", lambda: self.ctl.move_clip_to_track(clip_id, None))
+        a = mv.addAction("New Track", lambda: self.ctl.move_clip_to_track(clip_id, None))
+        self._grey_if(a, clip_move_problem(track, None))
         m.addAction("Delete Clip", lambda: self.ctl.delete_clip(clip_id))
         m.exec(global_pos)
 
@@ -1012,9 +1016,11 @@ class MainWindow(QMainWindow):
             return True
         m.addAction("Rename", lambda: self.track_panel.header(track_id) and self.track_panel.header(track_id).focus_name())
         mg = m.addMenu("Merge Into")
+        mg.setToolTipsVisible(True)
         for o in ws.tracks:
             if o.id != track_id:
-                mg.addAction(o.name, lambda oid=o.id: self.ctl.merge_tracks(track_id, oid))
+                a = mg.addAction(o.name, lambda oid=o.id: self.ctl.merge_tracks(track_id, oid))
+                self._grey_if(a, clip_move_problem(t, o))
         mg.setEnabled(len(ws.tracks) > 1)
         m.addSeparator()
         self._add_chord_actions(m, t)
@@ -1029,6 +1035,14 @@ class MainWindow(QMainWindow):
         m.addSeparator()
         m.addAction("Remove Track", lambda: self.ctl.remove_track(track_id))
         return True
+
+    @staticmethod
+    def _grey_if(action, problem: str | None) -> None:
+        """Grey a menu item out with the reason as its tooltip."""
+        if problem:
+            action.setEnabled(False)
+            action.setToolTip(problem)
+            action.setStatusTip(problem)
 
     def _add_chord_actions(self, m: QMenu, t) -> None:
         """Chord track tag and export mode, for the track menu."""

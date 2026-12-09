@@ -215,6 +215,26 @@ class Track:
         return spans
 
 
+CLIP_INTO_CHORDS = "A chord track only takes clips from chord tracks. Untag it first to put other clips there"
+CLIP_OUT_OF_CHORDS = "A chord track's clips stay on chord tracks. Untag the track first to move them elsewhere"
+CLIP_TO_NEW_FROM_CHORDS = "A chord track's clips can't go onto a new track. Untag the track first to do that"
+
+
+def clip_move_problem(src: Track, dest: Track | None) -> str | None:
+    """Why a clip may not go from `src` to `dest` (None: a new, plain track), or None when it may.
+
+    Clip edits are allowed only within a chord track and between tagged chord tracks:
+    refused when exactly one of the two is a chord track, or a chord clip goes to a new
+    track. The one rule; every path that changes a clip's track asks it."""
+    if dest is src:
+        return None
+    if dest is None:
+        return CLIP_TO_NEW_FROM_CHORDS if src.is_chords else None
+    if src.is_chords == dest.is_chords:
+        return None
+    return CLIP_INTO_CHORDS if dest.is_chords else CLIP_OUT_OF_CHORDS
+
+
 def chords_first(tracks: list[Track]) -> list[Track]:
     """Chord tracks first, each group in its own order (the display and export order)."""
     return [t for t in tracks if t.is_chords] + [t for t in tracks if not t.is_chords]
