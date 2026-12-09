@@ -1,6 +1,6 @@
 # Feature: chord track
 
-Status: **plan accepted by the owner** (2026-12-06). Build brief not written yet. For 0.6.0. No branch yet; `feature/chord-track` starts from `release/0.6.0` once the plan is agreed.
+Status (corrected 2026-12-09): **plan accepted by the owner** (2026-12-06); **Part B agreed as a whole by the owner (2026-12-09)**. For 0.6.0, on branch `feature/chord-track` (from `release/0.6.0`). Parts A, B and C are built and committed. Part A is owner-tested (checklist 8w), Part B is partly tested (8x), **Part C has not been manually tested (8y)**. The Part B build brief is [chord-track-part-b-build-brief.md](chord-track-part-b-build-brief.md). Open: marker or text events for imported Cubase chords (8x group 7), and the Cdim re-import question (8x group 4).
 
 This extends and supersedes the earlier [Cubase chord track plan](../0.4.0/cubase-chord-track.md), which keeps the investigation notes (what is known about `MChordEvent`, the fixture list). Where the two differ, this one rules.
 
@@ -26,6 +26,14 @@ Chords are useful MIDI material that most DAWs keep outside their MIDI parts: Cu
 - **Voicing:** one fixed rule, no options. Close position from the root around C3 (C3 is MIDI 60, middle C), tensions added above, and always one bass note an octave below the root: the root itself, or the slash bass note for a slash chord (owner, 2026-12-06), so plain and slash chords move alike.
 - **Channel and velocity** (assumed): the track's export channel, a fixed velocity of 80.
 - Applies to whole-workspace export, range export and per-range drag-out.
+
+### Clips and a chord track (owner, 2026-12-09; [plan](chord-track-refuses-non-chord-clips.md))
+
+- **A tagged chord track is closed to ordinary clips, in all export modes.** Clip edits are allowed only within a chord track and between tagged chord tracks.
+- **In:** a clip from a non-chord track can't go into a chord track (Merge Into, Move Clip to Track, lane drag, copy-drag). **Within:** a chord track's clips can be moved, trimmed, split, copied, deleted and muted in it. **Between chord tracks:** moving, copying and merging are allowed, and a clip keeps its own event type. **Out:** a chord clip can't go to a normal track or a new track.
+- A refused drag leaves the clip on its lane (only its time follows) and the status bar gives the reason on release. Refused menu items are greyed out with the reason as the tooltip. Untag the track to put anything else there.
+- A dropped file's track joins a same-named chord track only if it passes the tagging rules (markers or text, at least 75% chord names); otherwise it becomes a new track.
+- Mirror mode and old sessions are unchanged (a session that already holds notes in a chord track loads as it was).
 
 ### What the workspace shows
 
@@ -57,7 +65,7 @@ Chords are useful MIDI material that most DAWs keep outside their MIDI parts: Cu
 - Chord tracks can be reordered among themselves.
 - No "convert to a real MIDI track" action, and no chord editing: both are on the roadmap as enhancements.
 - The tag action is built so it can later move from the track menu to the colour pop-up (see the roadmap's track-menu item).
-- Cubase scale events are left out at first.
+- ~~Cubase scale events are left out at first.~~ Superseded by Part B (decided 2026-12-07, built): scale events are read into a separate, untagged "<chord track name> (scales)" text track.
 - **Parsing is not limited to Cubase's spelling.** It accepts the common notations people use in markers and text, for example: `Cmaj7`, `CM7`, `C△7`; `Cm`, `Cmin`, `C-`, `Cm7`, `C-7`; `C7`, `C9`, `C13`, `C6`, `Cadd9`; `Cdim`, `C°`, `Cm7b5`, `Cø`; `Caug`, `C+`; `Csus`, `Csus2`, `Csus4`, `C7sus4`; alterations such as `C7b9` and `C7#11`; slash chords `C/E`; `♯` and `♭` as well as `#` and `b`; `X` and `N.C.` for no chord. Case of the note letter is accepted. The exact set is fixed by unit tests in the build, and unknown text is skipped, not guessed.
 
 ## Decisions (2026-12-06)
@@ -124,7 +132,9 @@ A range export of a chord track that exports its text events writes the chord in
 - `_add_track_actions` keeps its name and signature and now fills only the action part; the track panel calls it through `fill_track_actions`.
 - Checklist: section 8y. README and `tools/make_readme_screenshots.py` (07-menus) updated.
 
-## Part B plan (2026-12-07, for the owner to agree)
+## Part B plan (2026-12-07; agreed by the owner as a whole, 2026-12-09)
+
+Note: Part A's mention of Move Up / Move Down in the track menu is superseded by Part C (those items were removed from the menu).
 
 ### What a read-only probe of c34 shows (not yet verified, so none of it is a decoding rule)
 

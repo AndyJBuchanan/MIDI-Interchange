@@ -16,7 +16,7 @@ This file is `AGENTS.md`, the name coding agents look for. `CLAUDE.md` is a one-
    - "Plan this" means a written plan only. Read code only as far as the plan needs, and make **no code edits** until the owner has agreed the plan and says to implement. If edits were made by mistake, discard them when told.
    - Planning is done with the most capable model. Find the design questions and put them to the owner before any code is written: problems found while coding are expensive.
 3. **Implement and test**, on a feature branch (see below), only when the owner says to build.
-   - Building is normally done in a **separate session on a cheaper model** (Sonnet), from the agreed plan. A planning session offers to hand over with a complete brief. It doesn't start building itself.
+   - Building is normally done in a **separate session, from the agreed plan, on the right model for the implementation's complexity**: not automatically a cheaper one. The brief says which model it recommends and why, and the owner confirms. A planning session offers to hand over with a complete brief. It doesn't start building itself.
    - A build session builds the plan. It doesn't fix or change anything beyond it without discussion or a direct instruction.
 4. **Manual test** by the owner, usually. Manual checks go in [docs/development/TEST_CHECKLIST.md](docs/development/TEST_CHECKLIST.md) as a new numbered section before section 9, headed with the feature's branch. The owner ticks the boxes.
 5. **Commit**, only when the owner says to.
