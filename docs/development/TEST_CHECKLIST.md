@@ -566,6 +566,30 @@ Plan: [chord-track](../plans/0.6.0/chord-track.md), "Part C: decisions". The tra
 ## 9. New document
 
 - [x] **⌘N**, the toolbar button and File ▸ New all clear the workspace.
+## 8z. Range exports leave out tracks with nothing in the range (`feature/chord-track`)
+
+Plan: [range-export-empty-tracks](../plans/0.6.0/range-export-empty-tracks.md). A range export now writes only the tracks that have something of their own in the range: notes (including a note already sounding at the range start), chords, controllers, lyrics, markers or other events. A program change or controller setting carried in from before the range doesn't count. Start each group with File ▸ New.
+
+**1. The saved case** (`samples/chord-track/new-bug/`)
+- [ ] Open `chords-as-markers.mid` and tag Chords as a chord track. Add a second Melody that ends before bar 3 (as in `empty-track-was-exported.png`). Make a range from 3.3.000 to 5.3.000 and drag it out by its arrow: the file has no empty Melody track. Only the Melody with notes in the range is there.
+- [ ] Do the same with **Ranges · rebase**, **keep positions** and **separate files**, by the **Drag MIDI out** tile and by **Save MIDI…**: the empty Melody is left out each time.
+
+**2. What counts as something in the range**
+- [ ] A range over a track that has only controller data there (for example a mod wheel move, no notes) keeps that track.
+- [ ] A range over a markers-only or lyrics-only part of a track keeps it.
+- [ ] A long note that starts before the range and is still sounding inside it keeps its track.
+- [ ] A chord track on **Block chords** over a range where X (no chord) is in force all the way is left out. On **Text events** over a range inside one chord, with no chord name of its own there, it is kept, with the chord name at the range start. On **Both**, over the X range, the events track is kept (it holds the X) and **(notes)** is left out.
+
+**3. Several ranges**
+- [ ] Two ranges, with a track that has notes only in the second: in **rebase** and **keep positions** it is written once, with the second range's notes. In **separate files**, it is only in the second range's file.
+- [ ] A range where no track has anything: its arrow is greyed and its tooltip says "no included track has anything in this range". Dragging it does nothing and the status bar says "Nothing to export".
+- [ ] With only that range, **Save MIDI…** and the **Drag MIDI out** tile say "Nothing to export" and write nothing, in each range mode. With it and a second range that has notes, **separate files** gives one file, for the second range.
+- [ ] The line beside the Trim box counts only the tracks that will be written ("1 of 3 tracks"), and changes as a range is moved over or away from material.
+
+**4. Unchanged**
+- [ ] With no ranges (a whole export), every track is written, including one whose clips are all muted.
+- [ ] Check in **Cubase** and **Reason** that a range file from group 1 imports with only the tracks that have material.
+
 - [x] ⌘Z restores everything, including tracks, ranges and tempo.
 - [x] Export settings survive ⌘N.
 - [x] ⌘N on an empty workspace does nothing and adds no undo step.

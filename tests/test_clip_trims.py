@@ -201,11 +201,14 @@ def test_ranges_apply_clip_trims(ws):
     assert [(s, e, p) for s, e, _c, p in notes_of(rt, PPQ)] == [(1, 2, 60), (2, 3, 62), (4, 5, 64)]
 
 
-def test_range_wholly_outside_the_trims_is_silent(ws):
+def test_range_wholly_outside_the_trims_writes_no_file(ws):
+    # Nothing of the track is left in the range, so it is left out, and with no other track there is no file
+    # (docs/plans/0.6.0/range-export-empty-tracks.md).
     from midi_interchange.core.ranges import Range
     ws.trim_clip(clip_of(ws).id, "start", F(6))
     ws.ranges = [Range(id="r", start=F(0), end=F(4))]
-    assert played(ws, mode=ExportMode.PRESERVE) == []
+    for mode in (ExportMode.PRESERVE, ExportMode.REBASE, ExportMode.SEPARATE):
+        assert build_exports(ws, ExportOptions(mode=mode)) == [], mode
 
 
 def test_trim_silence_measures_inside_the_trims(ws):

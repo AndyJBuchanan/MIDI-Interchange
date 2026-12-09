@@ -182,6 +182,121 @@ def test_a_range_with_no_tracks_has_a_greyed_arrow_that_drags_nothing(win, drags
     assert not win.ctl.file_drag_active
 
 
+def arrow_lightness(w, r):
+    """The brightest pixel of a range's drag-out arrow, as painted."""
+    tl = w.timeline
+    QApplication.processEvents()
+    arrow = tl.drag_rect(r)
+    img = tl.viewport().grab().toImage()
+    dpr = img.devicePixelRatio()
+    return max(QColor(img.pixelColor(int(x * dpr), int(y * dpr))).lightness()
+               for x in range(int(arrow.left()), int(arrow.right()))
+               for y in range(int(arrow.top()), int(arrow.bottom())))
+
+
+# Range exports leave out tracks with nothing in the range (docs/plans/0.6.0/range-export-empty-tracks.md).
+def test_a_range_with_nothing_in_it_has_a_greyed_arrow_that_drags_nothing(win, drags):
+    tl = prepare(win)
+    r = add(win, 8, 12)                                     # Bass and Keys play only beats 0-3
+    assert len(win.ctl.range_included_tracks(r.id)) == 2 and not win.ctl.range_has_export(r.id)
+    grey = arrow_lightness(win, r)
+    shape, tip = hover(win, tl.drag_rect(r).center())
+    assert shape == Qt.OpenHandCursor and tip == "Nothing to drag out: no included track has anything in this range"
+    drag_arrow(win, r)
+    assert drags.files == [] and win.statusBar().currentMessage().startswith(NOTHING)
+    assert not win.ctl.file_drag_active
+    win.ctl.update_range(r.id, start=F(0), end=F(4))       # now it has notes: lit, and it drags
+    assert win.ctl.range_has_export(r.id)
+    assert grey < arrow_lightness(win, r)
+    assert hover(win, tl.drag_rect(r).center()) == (Qt.OpenHandCursor, TIP)
+    drag_arrow(win, r)
+    assert drags.names == ["Range 1.mid"]
+
+
+def test_the_arrow_follows_clip_changes_and_undo(win):
+    prepare(win)
+    ctl = win.ctl
+    bass, keys = ctl.ws.tracks
+    r = add(win, 0, 4)
+    assert [t.name for t in ctl.range_export_tracks(r.id)] == ["Bass", "Keys"]
+    ctl.toggle_clip_mute(bass.clips[0].id)
+    assert [t.name for t in ctl.range_export_tracks(r.id)] == ["Keys"]
+    ctl.checkpoint()
+    ctl.move_clip(keys.id, keys.clips[0].id, F(8))
+    assert not ctl.range_has_export(r.id)
+    ctl.undo()
+    assert [t.name for t in ctl.range_export_tracks(r.id)] == ["Keys"]
+    assert ctl.range_export_tracks(r.id)[0] is ctl.ws.tracks[1]      # the current track, not a stale copy
+    ctl.set_trim(True)
+    assert ctl.range_has_export(r.id)
+
+
+def test_a_range_drag_out_leaves_out_a_track_with_nothing_in_the_range(win, drags):
+    prepare(win)
+    win.ctl.import_payloads([Payload("late.mid", smf([conductor(480), track(note(2, 90, 8 * 480, 480), name="Late")]))])
+    early, late = add(win, 0, 4, "Early"), add(win, 8, 12, "Late")
+    drag_arrow(win, early)
+    drag_arrow(win, late)
+    assert [list(notes(p)) for p in drags.files] == [["Bass", "Keys"], ["Late"]]
+    assert [t.name for t in win.ctl.range_export_tracks(late.id)] == ["Late"]
+
+
+def test_the_saved_new_bug_case_has_no_empty_melody_track(win, drags):
+    """samples/chord-track/new-bug: a second Melody that ends before the range was written as an empty track
+    holding only its program change. Range 3.3.000 to 5.3.000 is beats 10 to 18."""
+    from pathlib import Path
+    sample = Path(__file__).parents[1] / "samples/chord-track/new-bug/before.mid"
+    win.ctl.new_document()
+    win.ctl.import_payloads([Payload("before.mid", sample.read_bytes())])
+    ctl = win.ctl
+    chords_t = next(t for t in ctl.ws.tracks if t.name == "Chords")
+    assert ctl.set_chord_track(chords_t.id, True)
+    assert [t.name for t in ctl.ws.tracks] == ["Chords", "Chords (notes)", "Melody", "Melody"]
+    prepare(win)
+    r = add(win, 10, 18)
+    drag_arrow(win, r)
+    [path] = drags.files
+    mf = mido.MidiFile(path)
+    names = [next(m.name for m in t if m.type == "track_name") for t in mf.tracks[1:]]
+    assert names == ["Chords", "Chords (notes)", "Melody"]
+    got = notes(path)
+    assert got["Melody"] and got["Chords (notes)"]
+    assert [m.text for m in mf.tracks[1] if m.type == "marker"] == ["F", "G7/B", "Cmaj7"]
+
+
+@pytest.mark.parametrize("mode", [ExportMode.REBASE, ExportMode.PRESERVE, ExportMode.SEPARATE])
+def test_save_and_the_drag_tile_say_nothing_to_export_for_ranges_with_nothing(win, drags, monkeypatch, mode):
+    from PySide6.QtWidgets import QFileDialog
+    prepare(win)
+    add(win, 8, 12)
+    win.ctl.set_export_mode(mode)
+    asked = []
+    monkeypatch.setattr(QFileDialog, "getSaveFileName", lambda *a, **k: asked.append(a) or ("", ""))
+    win.save_midi()
+    assert asked == [] and win.statusBar().currentMessage().startswith(NOTHING)
+    win.statusBar().clearMessage()
+    from midi_interchange.ui.export_panel import start_file_drag
+    start_file_drag(win.export_panel.drag_tile, win.ctl, None, win.export_panel.message.emit, lambda _p: None)
+    assert drags.files == [] and win.statusBar().currentMessage().startswith(NOTHING)
+
+
+def test_the_export_panel_counts_the_tracks_a_range_export_writes(win):
+    prepare(win)
+    win.ctl.import_payloads([Payload("late.mid", smf([conductor(480), track(note(2, 90, 8 * 480, 480), name="Late")]))])
+    panel = win.export_panel
+    assert panel.summary.text().startswith("3 of 3 tracks")          # no ranges: a whole export
+    r = add(win, 8, 12)
+    win.ctl.set_export_mode(ExportMode.REBASE)
+    assert panel.summary.text().startswith("1 of 3 tracks")
+    assert panel.drag_tile.subtitle.startswith("1 track ·")
+    win.ctl.update_range(r.id, start=F(0), end=F(12))
+    assert panel.summary.text().startswith("3 of 3 tracks")
+    win.ctl.update_range(r.id, start=F(16), end=F(20))
+    assert panel.summary.text().startswith("0 of 3 tracks")
+    win.ctl.set_export_mode(ExportMode.WHOLE)
+    assert panel.summary.text().startswith("3 of 3 tracks")
+
+
 def test_trim_applies(win, drags):
     prepare(win)
     r = add(win, F(3, 2), 4, "Late")             # the first note inside starts half a beat in

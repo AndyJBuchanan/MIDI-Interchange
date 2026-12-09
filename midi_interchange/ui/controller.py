@@ -9,7 +9,7 @@ from ..core import controllers as ctlr
 from ..core import chords
 from ..core.document import Track, Workspace
 from ..core.export_smf import (ExportMode, ExportOptions, ExportResult, build_exports, export_name,
-                               export_tracks)
+                               export_tracks, written_tracks)
 from ..core.import_smf import ImportError_
 from ..interchange.readers import read_payload
 from ..core.mirror import carry_over
@@ -56,6 +56,7 @@ class Controller(QObject):
         self.mirroring = False         # mirror mode: every edit is refused (docs/plans/0.5.0/mirror-mode.md)
         self._file_ms: dict[str, tuple[bool, bool]] = {}   # mirroring: each track's (muted, soloed) as the file last saved them
         self.file_drag_active = False  # transient native drag-out; never checkpoint mid-drag
+        self._range_export_cache: dict[str, tuple] = {}   # range id -> (inputs, written track ids)
         self._undo: list[tuple[dict, str | None]] = []
         self._redo: list[tuple[dict, str | None]] = []
 
@@ -732,26 +733,56 @@ class Controller(QObject):
                          export_tracks(self.ws, track_ids, [r for r in self.ws.ranges if r.id in set(range_ids)]))
         return build_exports(self.ws, self.export_options(track_ids, range_ids))
 
-    def range_export_tracks(self, range_id: str) -> list[Track]:
-        """The tracks one range's own drag-out would contain (none for an empty or unknown range)."""
+    def range_included_tracks(self, range_id: str) -> list[Track]:
+        """The tracks one range includes (none for an empty or unknown range)."""
         r = self.ws.range(range_id)
         return [] if r is None else export_tracks(self.ws, None, [r])
 
+    def range_export_tracks(self, range_id: str) -> list[Track]:
+        """The tracks one range's own drag-out would write: those it includes that have content in
+        it (none for an empty or unknown range). The timeline asks on every paint, so the answer is
+        kept until the range, the trim setting or a track's clips change (clip events are replaced,
+        never edited in place, as the timeline's own caches assume)."""
+        r = self.ws.range(range_id)
+        if r is None:
+            return []
+        key = (r.start, r.end, frozenset(r.excluded), self.trim,
+               tuple((t.id, t.role, t.chord_export,
+                      tuple((c.id, id(c.events), len(c.events), c.length, c.offset, c.trim_start, c.trim_end,
+                             c.muted) for c in t.clips))
+                     for t in self.ws.tracks))
+        hit = self._range_export_cache.get(range_id)
+        if hit is None or hit[0] != key:
+            hit = self._range_export_cache[range_id] = (
+                key, [t.id for t in written_tracks(self.ws, self._range_options(r))])
+        return [t for tid in hit[1] if (t := self.ws.track(tid)) is not None]
+
+    def range_has_export(self, range_id: str) -> bool:
+        """Whether one range's own drag-out has anything to write."""
+        return bool(self.range_export_tracks(range_id))
+
+    def _range_options(self, r: Range) -> ExportOptions:
+        return ExportOptions(mode=ExportMode.REBASE, ranges=[r], trim=self.trim,
+                             simplify_controllers=self.simplify_controllers)
+
     def build_range_export(self, range_id: str) -> tuple[list[ExportResult], str]:
         """One range on its own, always from bar 1 whatever the export mode, and its file name (the
-        range's label, numbered by its place among all ranges). Only for a range that has tracks to
-        export (``range_export_tracks``)."""
+        range's label, numbered by its place among all ranges). Only for a range that has something
+        to export (``range_has_export``)."""
         r = self.ws.range(range_id)
-        opts = ExportOptions(mode=ExportMode.REBASE, ranges=[r], trim=self.trim,
-                             simplify_controllers=self.simplify_controllers)
         self._chord_note(export_tracks(self.ws, None, [r]))
-        return build_exports(self.ws, opts), range_label(r.name, self.ws.ranges.index(r))
+        return build_exports(self.ws, self._range_options(r)), range_label(r.name, self.ws.ranges.index(r))
 
     def export_tracks(self, track_ids: list[str] | None = None) -> list[Track]:
         """The tracks an export would contain: track toggles for a whole
         export, range toggles when exporting ranges."""
         ranges = self.ws.ranges if self.ws.ranges and self.export_mode is not ExportMode.WHOLE else None
         return export_tracks(self.ws, track_ids, ranges)
+
+    def written_export_tracks(self, track_ids: list[str] | None = None) -> list[Track]:
+        """The tracks an export actually writes: as ``export_tracks``, less, when exporting ranges,
+        the tracks with nothing in the ranges."""
+        return written_tracks(self.ws, self.export_options(track_ids))
 
     def default_export_name(self, track_ids: list[str] | None = None) -> str:
         ranges = None if self.export_mode is ExportMode.WHOLE or not self.ws.ranges else self.ws.ranges

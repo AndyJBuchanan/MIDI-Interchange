@@ -25,7 +25,7 @@ from ..interchange.readers import FILE_FILTER, payload_from_path
 from . import theme
 from .about_dialog import AboutDialog
 from .controller import SNAP_CHOICES, Controller
-from .export_panel import ExportPanel, start_file_drag
+from .export_panel import NOTHING_IN_RANGES, ExportPanel, start_file_drag
 from .mirror import MirrorWatcher, _wall, read_snapshot
 from .timeline import Timeline
 from .track_panel import TrackPanel
@@ -941,6 +941,9 @@ class MainWindow(QMainWindow):
             results = self.ctl.build_exports(track_ids=track_ids)
         except Exception as exc:  # noqa: BLE001
             QMessageBox.critical(self, "Export failed", str(exc))
+            return
+        if not results:
+            self.statusBar().showMessage(NOTHING_IN_RANGES, 6000)
             return
         start_dir = self.settings.value("last_save_dir", os.path.expanduser("~"))
         basename = "Export" if len(results) > 1 else self.ctl.default_export_name(track_ids)

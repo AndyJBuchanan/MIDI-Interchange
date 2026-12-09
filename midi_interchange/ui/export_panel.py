@@ -16,6 +16,7 @@ from . import theme
 from .controller import Controller
 
 NOTHING_TO_EXPORT = "Nothing to export (check the track and range toggles)"
+NOTHING_IN_RANGES = "Nothing to export: no included track has anything in the range"
 
 MODE_LABELS = [
     (ExportMode.WHOLE, "Whole workspace"),
@@ -85,8 +86,11 @@ def start_file_drag(widget: QWidget, ctl: Controller, track_ids: list[str] | Non
     except Exception as exc:  # noqa: BLE001 - surface to the user, never crash the drag
         on_error(f"Export failed: {exc}")
         return
-    if not results or not ctl.export_tracks(track_ids):
+    if not ctl.export_tracks(track_ids):
         on_error(NOTHING_TO_EXPORT)
+        return
+    if not results:
+        on_error(NOTHING_IN_RANGES)
         return
     pm = QPixmap(widget.size())
     pm.fill(Qt.transparent)
@@ -97,8 +101,11 @@ def start_file_drag(widget: QWidget, ctl: Controller, track_ids: list[str] | Non
 
 def start_range_drag(widget: QWidget, ctl: Controller, range_id: str, on_error, on_done) -> None:
     """Drag one range out as a MIDI file (the arrow in its header)."""
-    if not ctl.range_export_tracks(range_id):
+    if not ctl.range_included_tracks(range_id):
         on_error(NOTHING_TO_EXPORT)
+        return
+    if not ctl.range_has_export(range_id):
+        on_error(NOTHING_IN_RANGES)
         return
     try:
         results, name = ctl.build_range_export(range_id)
@@ -293,7 +300,7 @@ class ExportPanel(QFrame):
         self.simplify_cb.setChecked(self.ctl.simplify_controllers)
         self.simplify_cb.blockSignals(False)
 
-        n_en, n = len(self.ctl.export_tracks()), len(ws.tracks)
+        n_en, n = len(self.ctl.written_export_tracks()), len(ws.tracks)
         mode = self.ctl.export_mode if ws.ranges else ExportMode.WHOLE
         if mode is ExportMode.WHOLE:
             what = "whole workspace"
@@ -304,7 +311,7 @@ class ExportPanel(QFrame):
         self.summary.setText(f"{n_en} of {n} tracks · {what}" if n else "No tracks")
         self.drag_tile.subtitle = f"{n_en} track{'s' if n_en != 1 else ''} · {what}"
         self.drag_tile.update()
-        self.save_btn.setEnabled(n_en > 0)
+        self.save_btn.setEnabled(bool(self.ctl.export_tracks()))
 
     def _range_chosen(self, i: int) -> None:
         rid = self.range_combo.itemData(i)

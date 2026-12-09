@@ -167,6 +167,10 @@ CASES = [
 def check_all_cases(win, tmp_path, monkeypatch, name, placed, track_ids=None, only=True):
     for case_id, mode, spans, segs_per_file in CASES:
         set_ranges(win, mode, spans)
+        if mode is ExportMode.SEPARATE:
+            # A range where the track has no notes writes no file (docs/plans/0.6.0/range-export-empty-tracks.md).
+            # In these workspaces no other exported track has notes where the checked one has none.
+            segs_per_file = [segs for segs in segs_per_file if expected(placed, segs)]
         for how in ("save", "drag"):
             files = (export_save(win, tmp_path / f"{case_id}-{how}", track_ids) if how == "save"
                      else export_drag(win, monkeypatch, track_ids))

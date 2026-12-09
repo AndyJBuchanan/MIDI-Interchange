@@ -187,7 +187,7 @@ Here Bass is muted (1), Lead and Drums are soloed (2), so only those two play: t
 - Right-click a range for **Include All Tracks**, **Exclude All Tracks** (both lock the range first) and **Unlock**.
 - Colours inside a range show what it will export, so you can read the result straight off the timeline. The panel's length line says how many tracks it sends ("2 of 4 tracks").
 
-A track that no exported range includes is left out of the file altogether.
+A track that no exported range includes is left out of the file altogether. So is a track with nothing of its own in the ranges that include it: no notes, chords or other events there, only the instrument and controller settings carried in from before. If no track has anything in a range, that range writes no file, and an export with nothing in it at all says "Nothing to export".
 
 ### Step 5: Hand it on
 
@@ -214,9 +214,9 @@ Then either:
 **Just one range.** Each range has an **arrow** at the right-hand end of its header: drag it to hand on that range alone, as one MIDI file, without deleting or changing the others.
 
 - The range starts at bar 1 of the file, whatever the **Export** list says.
-- It sends the tracks that range includes, and the file is named after it (`Chorus.mid`, or `Range 3.mid` for an unnamed third range). The Trim and Simplify boxes apply.
+- It sends the tracks that range includes and that have something in it, and the file is named after it (`Chorus.mid`, or `Range 3.mid` for an unnamed third range). The Trim and Simplify boxes apply.
 - On a long range that runs off screen, the arrow stays at the right of the part you can see. A range too narrow for both the padlock and the arrow shows only the padlock: zoom in.
-- The arrow is greyed when the range includes no tracks. Clicking it without dragging just selects the range.
+- The arrow is greyed when the range includes no tracks, or none of them has anything in it; its tooltip says which. Clicking it without dragging just selects the range.
 - It is for dragging only: **Save MIDI…** and the **Drag MIDI out** tile work from the Export list as before.
 
 **File names:** a named range uses its name and an unnamed one uses "Range 1", "Range 2"… A one-range export is named after it (`Verse.mid`); a combined export joins the labels (`Verse + Chorus.mid`); and separate files dragged out are named by their range alone (`Verse.mid`; a repeat gets " (2)"). Separate files from **Save MIDI…** suggest `Export.mid`, giving `Export - Verse.mid` and `Export - Chorus.mid`. Whole exports are named after the track when there is one track, otherwise "MIDI Interchange Export".

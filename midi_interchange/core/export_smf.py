@@ -24,6 +24,17 @@ Range boundary policy (half-open ranges [s, e)):
 * Preserve mode keeps absolute positions (overlapping/adjacent ranges are
   merged first). Rebase mode concatenates ranges in user order, end to end.
   Separate mode produces one rebased file per range.
+* A track with nothing of its own in the ranges is left out of a range export.
+  Content is notes (a partial note sounding across s included), block chords,
+  and every event written inside [s, e): controllers, text, lyrics, markers
+  and the rest. State carried to s (program, controllers, pitch bend, channel
+  pressure, key signature) is not content; a chord track's carried chord name
+  is. A Both-mode chord track's events and its "(notes)" twin are judged each
+  alone. A track in several ranges is written once if any of them gives it
+  content (Rebase, Preserve); in Separate mode each file is judged alone. A
+  range export with no content at all writes no file (in Separate mode, no
+  file for that range). Whole exports are unchanged: every track is written,
+  even one whose clips are all muted. ``written_tracks`` applies the same test.
 * The output end-of-track is placed at the end of the range (or of the last
   concatenated range) so loop lengths survive, unless trimming is enabled.
 
@@ -40,7 +51,8 @@ Track selection: a whole export takes the enabled tracks (the track toggles).
 A range export takes every track and asks each range which tracks it
 includes (``Range.excluded``); the track toggles are not consulted. A track
 is silent in a range that excludes it (the range still takes its time in the
-output) and is left out of the file when no exported range includes it.
+output) and is left out of the file when no exported range includes it, or
+when no range that includes it gives it content (above).
 ``track_ids`` narrows the candidates in both cases.
 
 Chord tracks (core/chords.py) sort to the top of every export. One set to export as block
@@ -104,6 +116,7 @@ class _Item:
     time: Fraction
     key: tuple
     msg: Msg = field(compare=False)
+    carried: bool = field(default=False, compare=False)   # state carried in from before the window
 
 
 @dataclass
@@ -138,6 +151,29 @@ def _build_exports(ws: Workspace, opts: ExportOptions) -> list[ExportResult]:
                                                 opts, preserve=False, end=bounds[1] - bounds[0]))]
         return [ExportResult("", _whole(ws, tracks, opts.partial_notes))]
 
+    # Range exports write only the tracks with content in the ranges; a file with none is not written.
+    results = []
+    for job in _range_jobs(ranges, tracks, mode, opts.trim):
+        mf = _segmented(ws, job.tracks, job.segs, opts, preserve=job.preserve, end=job.end, own=job.own,
+                        drop_empty=True)
+        if mf is not None:
+            results.append(ExportResult(job.label, mf))
+    return results
+
+
+@dataclass
+class _Job:
+    """One file of a range export, before its tracks are built."""
+    label: str
+    tracks: list[Track]
+    segs: list[_Segment]
+    preserve: bool
+    end: Fraction
+    own: dict[str, list[_Segment]] | None = None
+
+
+def _range_jobs(ranges: list[Range], tracks: list[Track], mode: ExportMode, trim: bool) -> list[_Job]:
+    """The files a range export makes (Preserve, Rebase: one; Separate: one per range with tracks)."""
     if mode is ExportMode.PRESERVE:
         spans = merge_ranges(ranges)
         segs = [_Segment(s, e, s) for s, e in spans]
@@ -145,26 +181,44 @@ def _build_exports(ws: Workspace, opts: ExportOptions) -> list[ExportResult]:
         # each track keeps the union of the ranges that include it
         own = {t.id: [_Segment(s, e, s) for s, e in merge_ranges([r for r in ranges if r.includes(t.id)])]
                for t in tracks}
-        if opts.trim:
+        if trim:
             his = [b[1] for t in tracks for sg in own[t.id]
                    if (b := content_bounds([t], sg.start, sg.end)) is not None]
             if his:
                 end = max(his)
-        return [ExportResult("", _segmented(ws, tracks, segs, opts, preserve=True, end=end, own=own))]
+        return [_Job("", tracks, segs, True, end, own)]
 
     if mode is ExportMode.REBASE:
-        segs, end, own = _concat_segments(ranges, tracks, opts.trim)
-        return [ExportResult("", _segmented(ws, tracks, segs, opts, preserve=False, end=end, own=own))]
+        segs, end, own = _concat_segments(ranges, tracks, trim)
+        return [_Job("", tracks, segs, False, end, own)]
 
-    results = []
+    jobs = []
     for i, r in enumerate(ranges):
         in_range = [t for t in tracks if r.includes(t.id)]
         if not in_range:
             continue
-        segs, end, _own = _concat_segments([r], in_range, opts.trim)
-        label = range_label(r.name, i)
-        results.append(ExportResult(label, _segmented(ws, in_range, segs, opts, preserve=False, end=end)))
-    return results
+        segs, end, _own = _concat_segments([r], in_range, trim)
+        jobs.append(_Job(range_label(r.name, i), in_range, segs, False, end))
+    return jobs
+
+
+def written_tracks(ws: Workspace, opts: ExportOptions | None = None) -> list[Track]:
+    """The tracks an export actually writes, in export order. A whole export writes every track
+    ``export_tracks`` gives; a range export only those with content in a range that includes them
+    (the same test ``build_exports`` applies; a chord track counts if either of its outputs does)."""
+    opts = opts or ExportOptions()
+    ranges = [r for r in (ws.ranges if opts.ranges is None else opts.ranges) if not r.is_empty]
+    mode = opts.mode if ranges else ExportMode.WHOLE
+    tracks = export_tracks(ws, opts.track_ids, None if mode is ExportMode.WHOLE else ranges)
+    if mode is ExportMode.WHOLE:
+        return tracks
+    kept: set[str] = set()
+    for job in _range_jobs(ranges, tracks, mode, opts.trim):
+        for track in job.tracks:
+            if track.id not in kept and _has_content(track, job.segs if job.own is None else job.own[track.id],
+                                                     opts.partial_notes):
+                kept.add(track.id)
+    return [t for t in tracks if t.id in kept]
 
 
 def export_tracks(ws: Workspace, track_ids: list[str] | None = None,
@@ -357,22 +411,61 @@ def _whole(ws: Workspace, tracks: list[Track], partial_notes: bool = True) -> mi
 
 
 def _segmented(ws: Workspace, tracks: list[Track], segs: list[_Segment], opts: ExportOptions,
-               preserve: bool, end: Fraction, own: dict[str, list[_Segment]] | None = None) -> mido.MidiFile:
+               preserve: bool, end: Fraction, own: dict[str, list[_Segment]] | None = None,
+               drop_empty: bool = False) -> mido.MidiFile | None:
     """``segs`` drive the conductor; ``own`` (default: all of segs) gives each
-    track the segments it takes part in."""
+    track the segments it takes part in. ``drop_empty`` (range exports) leaves
+    out a track with no content in its segments, judging a Both-mode chord
+    track's events and its "(notes)" twin each alone, and returns None when no
+    track is left."""
     out_tracks = []
+    written: list[Track] = []
     for track in tracks:
-        items: list[_Item] = []
-        for si, seg in enumerate(segs if own is None else own[track.id]):
-            items.extend(_extract(track, seg, si, opts.partial_notes))
-        out_tracks.append((track, items, end))
+        mine = segs if own is None else own[track.id]
+        parts = [(track, _track_items(track, mine, opts.partial_notes))]
         if writes_both(track):
-            notes: list[_Item] = []
-            for si, seg in enumerate(segs if own is None else own[track.id]):
-                notes.extend(_chord_items(track.clips, seg, si, opts.partial_notes))
-            out_tracks.append((_notes_twin(track), notes, end))
+            parts.append((_notes_twin(track), _twin_items(track, mine, opts.partial_notes)))
+        for out, items in parts:
+            if drop_empty and not any(_is_content(it) for it in items):
+                continue
+            out_tracks.append((out, items, end))
+            if not written or written[-1] is not track:
+                written.append(track)
+    if drop_empty and not out_tracks:
+        return None
     conductor = _tempo_items(ws.tempo_map, segs, preserve=preserve, until=end if preserve else None)
-    return _serialize(ws, tracks, conductor, out_tracks, end)
+    return _serialize(ws, written if drop_empty else tracks, conductor, out_tracks, end)
+
+
+def _track_items(track: Track, segs: list[_Segment], partial_notes: bool) -> list[_Item]:
+    items: list[_Item] = []
+    for si, seg in enumerate(segs):
+        items.extend(_extract(track, seg, si, partial_notes))
+    return items
+
+
+def _twin_items(track: Track, segs: list[_Segment], partial_notes: bool) -> list[_Item]:
+    items: list[_Item] = []
+    for si, seg in enumerate(segs):
+        items.extend(_chord_items(track.clips, seg, si, partial_notes))
+    return items
+
+
+def _is_content(item: _Item) -> bool:
+    """Content (plan range-export-empty-tracks, D1): notes, block chords and every event inside the
+    window. State carried in from before it (program, controllers, key signature) is not; a chord
+    track's carried chord name is."""
+    return not item.carried
+
+
+def _has_content(track: Track, segs: list[_Segment], partial_notes: bool) -> bool:
+    """Whether a range export writes this track over these segments (its events, or its twin)."""
+    for si, seg in enumerate(segs):
+        if any(_is_content(it) for it in _extract(track, seg, si, partial_notes)):
+            return True
+        if writes_both(track) and _chord_items(track.clips, seg, si, partial_notes):
+            return True
+    return False
 
 
 def _state_key(msg: Msg) -> tuple | None:
@@ -481,7 +574,8 @@ def _extract_clips(clips: list[Clip], seg: _Segment, si: int, partial_notes: boo
     for (lo, k), (_t, seq, ev) in sorted(state.items(), key=lambda kv: (kv[0][0], kv[1][0], kv[1][1])):
         if k == ("chord",) and lo in chord_starts:
             continue
-        items.append(_Item(out_time(lo), (si, 0, seq), ev.msg))
+        # The chord name in force is what a text-mode chord track writes there, so it is content.
+        items.append(_Item(out_time(lo), (si, 0, seq), ev.msg, carried=k != ("chord",)))
     return items
 
 
