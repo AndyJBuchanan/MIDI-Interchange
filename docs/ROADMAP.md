@@ -2,11 +2,13 @@
 
 All outstanding features and fixes, agreed or not, are listed here and only here. Each feature gets its own plan in [plans/](plans) and its own branch when it is picked up. When something is finished, remove it from this list; its plan records how it was done.
 
-Updated 2026-12-05.
+Updated 2026-12-10.
 
 ## Agreed, not started
 
 - **Chord track** (agreed 2026-12-06, for 0.6.0): tag a marker/text track of chord names as a chord track (or read Cubase's own), and export or drag it out as block chords. See [the plan](plans/0.6.0/chord-track.md); earlier notes in the [Cubase chord plan](plans/0.4.0/cubase-chord-track.md).
+
+- **Drag handle on the track header** (agreed 2026-12-10, for 0.6.0): a handle on each track header to drag that single track out as MIDI. Today a single track can only be saved to a file. Found while testing the chord track (TEST_CHECKLIST section 8x).
 
 - **More direct DAW project readers** (2026-11-16): the investigation and first readers are done: DAWproject, Cubase 15/16 and Reason 13/14 are implemented and checked against each DAW's own MIDI export (see the [DAWproject](plans/0.4.0/dawproject-import.md), [Cubase](plans/0.4.0/cubase-import.md) and [Reason](plans/0.4.0/reason-import.md) plans, TEST_CHECKLIST sections 8n and 8o, and the README). What's left, in the user's order of priority:
   - **Cubase before 15** (agreed, later): fixtures are in `samples/` (a Cubase 13 file, `argontest003`); older versions are rejected cleanly for now.
