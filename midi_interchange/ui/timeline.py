@@ -1402,6 +1402,9 @@ class Timeline(QAbstractScrollArea):
         if new_off == clip.start and dest_id == cur_track.id and not to_new:
             return
         if not d["checkpointed"]:
+            if d["copy"] and problem:        # a refused copy-drag makes no copy
+                return
+            d["history"] = self.ctl.history_mark()
             self.ctl.checkpoint()
             d["checkpointed"] = True
             if d["copy"]:
@@ -1429,7 +1432,10 @@ class Timeline(QAbstractScrollArea):
         if d is None:
             return
         if d["kind"] == "clip" and d["checkpointed"]:
-            self.ctl.end_clip_gesture()
+            if d["copy"] and d.get("refused"):   # released refused after the copy was made: take it back
+                self.ctl.abandon_gesture(d["history"])
+            else:
+                self.ctl.end_clip_gesture()
         if d["kind"] == "clip" and d.get("refused"):
             self.ctl.message.emit(d["refused"])
         if d["kind"] == "create":

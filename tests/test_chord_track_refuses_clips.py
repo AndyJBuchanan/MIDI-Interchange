@@ -265,6 +265,65 @@ def test_normal_drags_still_work_with_a_chord_track_present(win):
     assert [c.start for c in named(win, 'Bass').clips] == [0, 8]
 
 
+# -- a refused copy-drag makes no copy (owner, 2026-12-10) ------------------------------------------
+
+COPY = Qt.AltModifier | Qt.ControlModifier
+
+
+def history(w):
+    return len(w.ctl._undo), len(w.ctl._redo)
+
+
+def with_redo_entry(w):
+    """Leave one step to redo, so a drag that clears the redo stack shows up."""
+    w.ctl.set_mute(named(w, 'Keys').id, True)
+    w.ctl.undo()
+    assert w.ctl.can_redo()
+
+
+@pytest.mark.parametrize('from_lane, to_lane, reason', [
+    (1, 0, CLIP_INTO_CHORDS),              # notes clip onto the chord lane
+    (0, 1, CLIP_OUT_OF_CHORDS),            # chord clip onto a normal lane
+    (0, 3, CLIP_TO_NEW_FROM_CHORDS),       # chord clip below the last lane
+])
+def test_a_sideways_copy_drag_onto_a_refusing_lane_makes_no_copy(win, from_lane, to_lane, reason):
+    tagged(win)                                                       # lanes: Changes, Bass, Keys
+    with_redo_entry(win)
+    before, depth = state(win), history(win)
+    clean(win)
+    _alt_drag(win.timeline, lane_pt(win, from_lane), lane_pt(win, to_lane, 9.0), COPY)
+    assert state(win) == before and history(win) == depth and say(win) == reason
+
+
+@pytest.mark.parametrize('from_lane, allowed_lane, refused_lane, reason', [
+    (1, 2, 0, CLIP_INTO_CHORDS),
+    (0, 0, 1, CLIP_OUT_OF_CHORDS),
+    (0, 0, 3, CLIP_TO_NEW_FROM_CHORDS),
+    (1, 3, 0, CLIP_INTO_CHORDS),           # the copy had gone onto a new track
+])
+def test_a_copy_drag_that_ends_refused_after_the_copy_was_made_takes_it_back(
+        win, from_lane, allowed_lane, refused_lane, reason):
+    tagged(win)
+    with_redo_entry(win)
+    before, depth = state(win), history(win)
+    clean(win)
+    _drag_path(win, [lane_pt(win, from_lane), lane_pt(win, allowed_lane, 9.0),
+                     lane_pt(win, refused_lane, 13.0)], COPY)
+    assert state(win) == before and history(win) == depth and say(win) == reason
+    win.ctl.redo()                                                    # the earlier redo still works
+    assert named(win, 'Keys').muted
+
+
+def test_a_copy_drag_that_passes_a_refusing_lane_and_ends_allowed_copies_normally(win):
+    tagged(win)
+    depth = clean(win)
+    _drag_path(win, [lane_pt(win, 1), lane_pt(win, 0, 5.0), lane_pt(win, 2, 9.0)], COPY)
+    assert [c.start for c in named(win, 'Bass').clips] == [0]
+    assert [c.start for c in named(win, 'Keys').clips] == [0, 8]
+    assert len(named(win, 'Changes').clips) == 1 and len(win.ctl._undo) == depth + 1
+    assert say(win) != CLIP_INTO_CHORDS
+
+
 # -- the menus ----------------------------------------------------------------------------------------
 
 def clip_menu_of(win, track, monkeypatch):

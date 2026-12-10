@@ -77,6 +77,17 @@ class Controller(QObject):
         self._redo.clear()
         self.undoStateChanged.emit()
 
+    def history_mark(self) -> tuple[list, list]:
+        """The undo and redo stacks as they are, to hand to abandon_gesture()."""
+        return list(self._undo), list(self._redo)
+
+    def abandon_gesture(self, mark: tuple[list, list]) -> None:
+        """Cancel a gesture that has made its checkpoint: put the workspace back as it was,
+        with no undo step or redo entry left behind and the earlier history intact."""
+        snap, sel = self._undo[-1]
+        self._undo, self._redo = list(mark[0]), list(mark[1])
+        self._apply(snap, sel)
+
     def can_undo(self) -> bool:
         return bool(self._undo)
 
