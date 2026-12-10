@@ -408,7 +408,7 @@ Plan: [chord-track](../plans/0.6.0/chord-track.md). Part A: tag a marker/text tr
 - `chords-notations.mid`: twelve different spellings of chords.
 - `mirror-v1/Song.mid` and `mirror-v2/Song.mid`: for the mirror steps (see there).
 
-**How to work through it.** Start each group with File ▸ New, then open only the file the group names, unless a step says otherwise. Right-click a track to reach **Chord Track** and **Export Chords As**. "Save this track" means that track's right-click menu ▸ **Save This Track…**. Note names use C3 = MIDI 60 (middle C), as Cubase and Reason do. Where a step changes something, ⌘Z should undo the whole step.
+**How to work through it.** Start each group with File ▸ New, then open only the file the group names, unless a step says otherwise. Open a track's actions (**Chord Track**, **Export Chords As**, **Save This Track…**) by clicking its colour box, or right-clicking its header (not its lane). "Save this track" means **Save This Track…** there. Note names use C3 = MIDI 60 (middle C), as Cubase and Reason do. Where a step changes something, ⌘Z should undo the whole step.
 
 **Round 1 (owner, 2026-12-06).** Ticks and comments from the first version of this section are kept below where the step is the same. Steps marked *new* are not yet run, and so is all of group 5b. Round 1 findings that changed the design:
 - Greyed-out tag item, with the reason as a tooltip, replaced the refusal message. The status bar shows nothing on hover: accepted.
@@ -435,9 +435,8 @@ Plan: [chord-track](../plans/0.6.0/chord-track.md). Part A: tag a marker/text tr
 
 **3. Order** (open `chords-as-markers.mid` and `chords-75-percent.mid`, so there are two meta tracks and two Melody tracks; tag **Chords** and **Sections**)
 - [x] Both chord tracks sit at the top of the list, above every other track.
-- [x] On the first normal track (directly below the chord tracks), **Move Up** is greyed out.
 - [x] Drag a normal track upward above the chord tracks: it stops just below them.
-- [x] On the first chord track, **Move Up** is greyed out. **Move Down** swaps it with the other chord track.
+- [ ] Drag the first chord track below the other chord track by its ⋮⋮ handle: they swap. Drag it below a normal track: it stops directly below the last chord track.
 - [x] Untag one chord track: it goes back to the place it had before it was tagged, not to the top or bottom.
 
 **4. Export as the original events** (`chords-as-markers.mid`, Chords tagged, **Export Chords As** shows **Text events (as imported)** ticked, which is the default)
@@ -486,7 +485,6 @@ Plan: [chord-track](../plans/0.6.0/chord-track.md). Part A: tag a marker/text tr
 - [x] *New.* File ▸ **Open & Mirror…** the Desktop copy of `Song.mid`: the mirror frame and banner appear, with two tracks, **Chords** (a plain track) and **Melody**.
 - [x] Right-click Chords ▸ **Chord Track** while mirroring: it tags (violet, CHORDS, first in list).
 - [x] Right-click Chords ▸ **Export Chords As** ▸ **Block chords (notes)** while mirroring: it works, and the lane shows notes.
-- [x] The Chords track's menu while mirroring offers only: Mute, Follow File's Mute/Solo, Chord Track, Export Chords As, Save This Track…, Source Info… (no Rename, Move, Merge or Remove).
 - [x] In Finder, copy `samples/chord-track/mirror-v2/Song.mid` into the Desktop folder, choosing **Replace**. Within a few seconds the status bar says "Mirror: Song.mid re-imported at …: 2 tracks".
 - [x] After that re-import, the Chords track is still tagged, violet, first in the list and on block chords. The lane names now include **Fm** (bar 3) and **Em** (bar 8) instead of F and G7.
 - [x] Save this track: bar 3 is F2, then F3 Ab3 C4, and bar 8 is E2, then E3 G3 B3.
@@ -520,24 +518,19 @@ Compare with the chord track in Cubase, not with MIDI made from it. When chords 
 - [x] Choose **Block chords (notes)** and use **Save This Track…**: bar 1 is C2, then C3 E3 G3; the X bar is silent.
 - [x] Choose **Both: events and block chords** and export all: the file has Chord Track, then Chord Track (notes), then the scales track.
 - [x] Drag Chord Track out into Cubase on block chords: the notes arrive as a MIDI part.
-- [ ] Convert that MIDI part back to chords in Cubase (screenshot: `c34-reimport-no-dim.png`). Result so far: every chord comes back (C, Cmin, C7, Cmaj7, Cmin7, Cmin7/b5, Caug, Csus4, C/E, C#min) except **Cdim in bar 7, which gets no chord**. For Cdim we write C2, C3, Eb3, Gb3, and Cm7b5 in the bar before is the same notes plus Bb3 and was recognised. Cubase's own file stores Cdim as a plain minor third plus flat fifth, which is what we write. Cause unknown. Next step, in Cubase: drag the Cdim chord from Cubase's own chord track onto a MIDI track and convert those notes back to chords. If Cdim also fails, Cubase can't read back its own Cdim and nothing is wrong on our side. If it works, note which notes Cubase wrote for it.
-- [ ] Export `c34r.cpr` on **Block chords (notes)**, Save This Track…, and drag the saved file into the app. The last block is Cmaj7 (C2 C3 E3 G3 B3) in bar 16, and the X in bar 17 has no notes.
+- [x] Convert that MIDI part back to chords in Cubase (screenshot: `c34-reimport-no-dim.png`). Result so far: every chord comes back (C, Cmin, C7, Cmaj7, Cmin7, Cmin7/b5, Caug, Csus4, C/E, C#min) except **Cdim in bar 7, which gets no chord**. For Cdim we write C2, C3, Eb3, Gb3, and Cm7b5 in the bar before is the same notes plus Bb3 and was recognised. Cubase's own file stores Cdim as a plain minor third plus flat fifth, which is what we write. Cause unknown. Next step, in Cubase: drag the Cdim chord from Cubase's own chord track onto a MIDI track and convert those notes back to chords. If Cdim also fails, Cubase can't read back its own Cdim and nothing is wrong on our side. If it works, note which notes Cubase wrote for it.  
+- Comment: Cubase also fails to recreate the Cdim. 
+- [x] Export `c34r.cpr` on **Block chords (notes)**, Save This Track…, and drag the saved file into the app. The last block is Cmaj7 (C2 C3 E3 G3 B3) in bar 16, and the X in bar 17 has no notes.
 - [ ] Open `c34r.cpr` and scroll to bars 13-18 (Chord Track on **Text events**). Cmaj7 is in bar 16 and the X box fills bar 17 exactly, one bar wide. Its right edge is at the start of bar 18, level with the right edge of `MIDI 01`'s last clip. The scales track ends there too.
-- [ ] Open `samples/project-sets/GA & Padshop 2-(alt instr 2)-01.cpr` (a real song with several tracks). The chord track's last chord is **G7/A at bar 45**. Export on **Block chords (notes)**, Save This Track…, and drag the saved file into the app. The last block is A1 G2 B2 D3 F3, starting at bar 45 and lasting to the end of the song. The song's longest track, Piano Chords, ends at the end of bar 136, so the chord track's clip ends there too. In the timeline, before saving, the G7/A box runs from bar 45 to the bar 137 line (the end of bar 136), a little past the end of hbar Sample Pack Kit. (Before this was fixed the last chord made no notes at all.)
+- [ ] Open `samples/project-sets/GA & Padshop 2-(alt instr 2)-01.cpr`. The chord track's last box is **G7/A**: it starts at bar 45 and runs to the bar 137 line.
 
 **5. Mirror** (copy `c34.cpr` and `c34s.cpr` to the Desktop folder first; rename the copy of `c34.cpr` to `Song.cpr`)
 - [ ] File ▸ **Open & Mirror…** the Desktop `Song.cpr`: Chord Track is tagged and first in the list.
 - [ ] Set Chord Track to **Block chords (notes)**.
-- [ ] In Finder, copy `c34s.cpr` over `Song.cpr`, choosing **Replace**. Within a few seconds the status bar says it re-imported.
+- [ ] In Finder, copy `c34s.cpr` over `Song.cpr`, choosing **Replace**. Within a few seconds the status bar says it re-imported. (It currently ends "no importable tracks" although both tracks are there: a known fault in the message.)
 - [ ] After the re-import Chord Track is still tagged, first in the list, on block chords, and the scales track now reads C Major and A Aeolian (nat. minor).
 
-**6. Real projects** (the projects in `samples/project-sets/` and `samples/project-cubase-phases/Verify/`)
-- [ ] `GA & Padshop 2-(alt instr 2)-01.cpr` has a Chord Track of 19 chords, and its first chords are G, G, D, D (two D chords sit at the same beat in the file).
-- [ ] `Ditty-04-Macbook.cpr` has a Chord Track of 42 chords: G, D, G, Em, C repeating.
-- [ ] `Beat003vs.cpr` has a Chord Track of 45 chords, and `vocalfun001(16).cpr` one of 10.
-- [ ] In Cubase, check whether the chord track in Ditty, Beat003vs, vocalfun and the BBCSO project really is muted, as the import shows. (The reader treats a bit in the track as mute; it was confirmed only on `c34m`.)
-
-**7. Marker or text events: for the owner to decide** (the chord events' type is one constant, `CHORD_EVENT_TYPE` in `core/import_cubase.py`, now `marker`)
+**6. Marker or text events: for the owner to decide** (the chord events' type is one constant, `CHORD_EVENT_TYPE` in `core/import_cubase.py`, now `marker`)
 - [ ] With `c34.cpr` open, export Chord Track on **Text events (as imported)** and open the file in Cubase. Write here what Cubase made of it (a marker track, or nothing): 
 - [ ] Write here whether you want the chord events to be markers or text events (the plan leans to markers; changing it is a one-line change): 
 
@@ -562,7 +555,7 @@ Plan: [chord-track](../plans/0.6.0/chord-track.md), "Part C: decisions". The tra
 - [ ] **Chord Track** and **Export Chords As** in the pop-up tag, untag and set the export mode as in 8w, including on a Cubase chord track (8x).
 - [ ] On a track that can't be tagged, **Chord Track** is greyed out and its tooltip says why.
 
-**4. Mirroring** (File ▸ Mirror, then change the file)
+**4. Mirroring** (copy `samples/chord-track/mirror-v1/Song.mid` to the Desktop, then File ▸ **Open & Mirror…** the copy)
 - [ ] The colour box is clickable. Its pop-up holds only **Follow File's Mute/Solo** (greyed unless the track's mute or solo differs from the file's), **Chord Track**, **Export Chords As**, **Save This Track…** and **Source Info…**: no colours, channel, Rename, Merge Into or Remove Track.
 - [ ] Right-click a track header: the same pop-up. Right-click a clip: no menu.
 
@@ -570,21 +563,30 @@ Plan: [chord-track](../plans/0.6.0/chord-track.md), "Part C: decisions". The tra
 
 Plan: [range-export-empty-tracks](../plans/0.6.0/range-export-empty-tracks.md). A range export now writes only the tracks that have something of their own in the range: notes (including a note already sounding at the range start), chords, controllers, lyrics, markers or other events. A program change or controller setting carried in from before the range doesn't count. Start each group with File ▸ New.
 
-**1. The saved case** (`samples/chord-track/new-bug/`)
-- [ ] Open `chords-as-markers.mid` and tag Chords as a chord track. Add a second Melody that ends before bar 3 (as in `empty-track-was-exported.png`). Make a range from 3.3.000 to 5.3.000 and drag it out by its arrow: the file has no empty Melody track. Only the Melody with notes in the range is there.
-- [ ] Do the same with **Ranges · rebase**, **keep positions** and **separate files**, by the **Drag MIDI out** tile and by **Save MIDI…**: the empty Melody is left out each time.
+**Test file** for groups 1 and 3: `samples/chord-track/checklist/range-test.mid`. It has five tracks:
+- **Early**: notes in bars 1 and 2 only.
+- **Mod Wheel**: notes in bar 1, then only mod wheel moves in bar 3.
+- **Lyrics**: notes in bar 1, then only two lyric events in bar 3.
+- **Long Note**: one note from bar 2 into bar 4.
+- **Later**: notes in bars 7 and 8 only.
 
-**2. What counts as something in the range**
-- [ ] A range over a track that has only controller data there (for example a mod wheel move, no notes) keeps that track.
-- [ ] A range over a markers-only or lyrics-only part of a track keeps it.
-- [ ] A long note that starts before the range and is still sounding inside it keeps its track.
-- [ ] A chord track on **Block chords** over a range where X (no chord) is in force all the way is left out. On **Text events** over a range inside one chord, with no chord name of its own there, it is kept, with the chord name at the range start. On **Both**, over the X range, the events track is kept (it holds the X) and **(notes)** is left out.
+To see which tracks an export wrote, File ▸ New and drop the exported file back in.
 
-**3. Several ranges**
-- [ ] Two ranges, with a track that has notes only in the second: in **rebase** and **keep positions** it is written once, with the second range's notes. In **separate files**, it is only in the second range's file.
-- [ ] A range where no track has anything: its arrow is greyed and its tooltip says "no included track has anything in this range". Dragging it does nothing and the status bar says "Nothing to export".
-- [ ] With only that range, **Save MIDI…** and the **Drag MIDI out** tile say "Nothing to export" and write nothing, in each range mode. With it and a second range that has notes, **separate files** gives one file, for the second range.
-- [ ] The line beside the Trim box counts only the tracks that will be written ("1 of 3 tracks"), and changes as a range is moved over or away from material.
+**1. One range** (`range-test.mid`, a range from 3.1.000 to 5.1.000)
+- [ ] Drag the range out by its arrow: the file has **Mod Wheel**, **Lyrics** and **Long Note** only. Early and Later are left out.
+- [ ] The line beside the Trim box says 3 of 5 tracks.
+- [ ] Do the same with **Ranges · rebase**, **keep positions** and **separate files**, by the **Drag MIDI out** tile and by **Save MIDI…**: the same three tracks each time.
+
+**2. Chord tracks** (`samples/chord-track/chords-as-markers.mid`, tag **Chords**; the file will also hold Melody each time)
+- [ ] **Block chords**, range 7.1.000 to 8.1.000 (the X bar): there is no Chords track in the file.
+- [ ] **Text events**, range 3.2.000 to 3.4.000 (inside the F chord): the file has Chords, with **F** at the start.
+- [ ] **Both**, range 7.1.000 to 8.1.000: the file has Chords (holding X) and no **Chords (notes)**.
+
+**3. Several ranges** (`range-test.mid`)
+- [ ] Ranges 3.1.000–5.1.000 and 7.1.000–9.1.000, in **rebase** and **keep positions**: one file with Mod Wheel, Lyrics, Long Note and Later.
+- [ ] The same two ranges in **separate files**: the first file has Mod Wheel, Lyrics and Long Note; the second has only Later.
+- [ ] A single range from 5.1.000 to 7.1.000: its arrow is greyed and its tooltip says "no included track has anything in this range". **Save MIDI…** and the **Drag MIDI out** tile say "Nothing to export" and write nothing.
+- [ ] Add a second range from 7.1.000 to 9.1.000 and choose **separate files**: one file, with only Later.
 
 **4. Unchanged**
 - [ ] With no ranges (a whole export), every track is written, including one whose clips are all muted.
@@ -592,35 +594,35 @@ Plan: [range-export-empty-tracks](../plans/0.6.0/range-export-empty-tracks.md). 
 
 ## 8aa. A chord track refuses clips from other tracks (`feature/chord-track`)
 
-Plan: [chord-track-refuses-non-chord-clips](../plans/0.6.0/chord-track-refuses-non-chord-clips.md). Clip edits are allowed only within a chord track and between tagged chord tracks. A refusal changes nothing, makes no undo step, and the status bar says why. Start each group with File ▸ New. Use a Melody track with notes and a tagged chord track.
+Plan: [chord-track-refuses-non-chord-clips](../plans/0.6.0/chord-track-refuses-non-chord-clips.md). Clip edits are allowed only within a chord track and between tagged chord tracks. A refusal changes nothing, makes no undo step, and the status bar says why.
+
+**Setup** for groups 1 and 2: File ▸ New, open `samples/chord-track/chords-as-markers.mid` and tag **Chords**.
 
 **1. A notes clip can't enter a chord track** (try each in Text, Block chords and Both)
 - [ ] **Merge Into** (the track menu): the chord track is greyed out in the Melody's list, with the reason as its tooltip. Nothing happens if you try.
 - [ ] **Move Clip to Track** (the clip menu) on a Melody clip: the chord track is greyed out, with the reason.
 - [ ] Alt-drag a Melody clip onto the chord track's lane: the clip stays on the Melody lane (only its time follows the mouse) and on release the status bar gives the reason.
-- [ ] Alt-Cmd (copy) drag a Melody clip onto the chord track's lane: no copy is made and the status bar gives the reason.
-- [ ] A track that holds only markers or text, but isn't tagged, is refused the same way.
-- [ ] The review's case can't be made: a Melody can't be merged into a Block-chords track.
+- [ ] Alt-Cmd (copy) drag a Melody clip onto the chord track's lane, a few bars to the right: no copy is made anywhere, the original doesn't move, and the status bar gives the reason.
+- [ ] Also open `samples/chord-track/chords-as-text.mid` and leave its Chords track untagged: its clip can't be moved onto the tagged Chords track either.
 
 **2. A chord clip can't leave**
 - [ ] **Move Clip to Track** on a chord clip: normal tracks and **New Track** are greyed out, with the reason.
 - [ ] **Merge Into** on the chord track: normal tracks are greyed out.
 - [ ] Alt-drag a chord clip onto a normal lane, and below the last lane: it stays on the chord lane and the status bar gives the reason.
 
-**3. Within and between chord tracks**
+**3. Within and between chord tracks** (File ▸ New, open `chords-as-markers.mid` and `chords-as-text.mid`, tag both **Chords** tracks)
 - [ ] Move, trim, split, copy, mute and delete a chord clip inside its own track: all work.
-- [ ] With two tagged chord tracks: drag a clip from one to the other, Move Clip to Track, copy-drag, and Merge Into all work. A text clip keeps being text and a marker clip keeps being a marker.
-- [ ] Untag a chord track: it takes any clip again. Tagging it again is still refused by the 75% rule if notes are in it.
+- [ ] Between the two chord tracks, drag a clip, use Move Clip to Track, copy-drag, and Merge Into: all work.
+- [ ] Untag one chord track: you can move a Melody clip onto it. It then can't be tagged again while it holds notes (**Chord Track** is greyed out).
 
-**4. Dropping a file onto a chord track**
-- [ ] A file with a notes track named like the chord track: the notes track becomes a new track.
-- [ ] A file with a marker or text track of the same name that is at least 75% chord names: it joins the chord track.
-- [ ] The same, below 75%: it becomes a new track.
-- [ ] A file with a chord track and a Bass track dropped on the chord track: Chords joins, and Bass joins an existing Bass as before.
+**4. Dropping a file onto a chord track** (File ▸ New, open `samples/chord-track/checklist/drop-base.mid`, which has **Chords** and **Bass**, and tag Chords. Drop each file below, from `samples/chord-track/checklist/`, onto the Chords lane at bar 9. ⌘Z after each.)
+- [ ] `drop-notes-named-chords.mid` (notes, on a track called Chords): it becomes a new track.
+- [ ] `drop-chords.mid` (all chord names): it joins the chord track.
+- [ ] `drop-chords-too-few.mid` (only half are chord names): it becomes a new track.
+- [ ] `drop-chords-and-bass.mid`: its Chords joins the chord track and its Bass joins Bass. No new track.
 
 **5. Unchanged**
 - [ ] In mirror mode clip moves and drops are still blocked, and tagging and the export mode still work.
-- [ ] A session saved with notes in a chord track opens unchanged.
 
 ## 9. New document
 

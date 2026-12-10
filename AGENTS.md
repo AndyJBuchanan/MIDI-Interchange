@@ -104,4 +104,5 @@ In release notes, the README, the About box, tooltips and summaries:
 ## Reporting
 
 - Say what was actually done and verified. Report failures with their output. Say when something was skipped or couldn't be confirmed.
+- **Don't claim something is done or checked when it isn't. If you skip or only partly follow an instruction, tell the owner straight away and why.**
 - Don't claim a state you haven't checked, such as a PR's contents, a branch's position or a test result. Check it, then state it.
