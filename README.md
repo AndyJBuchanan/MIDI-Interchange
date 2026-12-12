@@ -373,7 +373,7 @@ For Windows commands, a new machine, VS Code setup or troubleshooting, see [docs
 - [docs/APP.md](docs/APP.md) describes how the app behaves and how the code fits together: what each operation does, what isn't in the app, the data model, the terms, and the reasons worth keeping.
 - [docs/development/DEVELOPMENT.md](docs/development/DEVELOPMENT.md) explains how to set up on a new machine (macOS or Windows), run, test, debug and build, including in VS Code. **Before committing from a new clone**, read its section on setting each clone's commit identity and GitHub login.
 - [docs/investigation/INTEROP_FINDINGS.md](docs/investigation/INTEROP_FINDINGS.md) has the app-by-app drag test results, the clipboard investigation and open interop issues.
-- [docs/development/TEST_CHECKLIST.md](docs/development/TEST_CHECKLIST.md) is the manual test checklist, one section per feature plus a regression pass.
+- [docs/development/TEST_CHECKLIST.md](docs/development/TEST_CHECKLIST.md) is the manual test checklist: the feature being tested now, and the checks to run before each release.
 - [.claude/skills/release/SKILL.md](.claude/skills/release/SKILL.md) explains the version number, tag naming, and building and publishing a release. [docs/development/RELEASE_HISTORY.md](docs/development/RELEASE_HISTORY.md) lists past releases, and release notes are in [docs/releases/](docs/releases).
 
 ## Packaging

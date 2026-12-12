@@ -1,6 +1,6 @@
 # Interoperability Findings
 
-Hand-testing results and clipboard investigation after the v0.1.0-pre release. The summary table lives in the README checklist; this page keeps the detail and the open questions.
+Hand-testing results and clipboard investigation after the v0.1.0-pre release. The summary table is the README's [Works with](../../README.md#works-with); this page keeps the detail and the open questions.
 
 ## Drag-and-drop on macOS (tested by hand, 2026-11-09)
 

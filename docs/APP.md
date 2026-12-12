@@ -28,7 +28,7 @@ Two things hold throughout:
 | **Mute clip** | Nothing in it exports, in any mode. It still counts towards a whole export's length, and its markers still show in the marker row. | Still exports, empty, if all its clips are muted | Applies in locked ranges too |
 | **Delete clip** | Menu only: the Delete key deletes the selected range. | Goes when its last clip goes, with its settings | Stay |
 | **Move to another track** | Keeps trims, mute and name. The menu keeps its time; a drag can change it (Shift keeps it). | The clip now follows the target's mute, solo and export channel. An emptied track is removed. | The target's place in each range applies |
-| **Move to New Track** | As above | Takes the old track's name only. Colour, export channel and mute are new, and it joins any solo. **Known fault:** for a track's only clip, it looks as if nothing happened, but these settings are reset. | Included in every range, locked ones too, even where the old track was left out |
+| **Move to New Track** | As above. Dragging below the last track does the same, but a clip alone on the last track stays on it. | Takes the old track's name only. Colour, export channel and mute are new, and it joins any solo. **Known fault:** for a track's only clip, it looks as if nothing happened, but these settings are reset. | Included in every range, locked ones too, even where the old track was left out |
 
 ### Tracks and workspace
 

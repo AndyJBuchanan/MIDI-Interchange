@@ -21,7 +21,8 @@ This file is `AGENTS.md`, the name coding agents look for. `CLAUDE.md` is a one-
 3. **Implement and test**, on a feature branch (see below), only when the owner says to build.
    - Building is normally done in a **separate session on a cheaper model** (Sonnet), from the agreed plan. A planning session offers to hand over with a complete brief. It doesn't start building itself.
    - A build session builds the plan. It doesn't fix or change anything beyond it without discussion or a direct instruction.
-4. **Manual test** by the owner, usually. Manual checks go in [docs/development/TEST_CHECKLIST.md](docs/development/TEST_CHECKLIST.md) as a new numbered section before section 9, headed with the feature's branch. The owner ticks the boxes.
+4. **Manual test** by the owner, usually. Manual checks go in [docs/development/TEST_CHECKLIST.md](docs/development/TEST_CHECKLIST.md) under **Being tested now**, headed with the feature's branch. The owner ticks the boxes. After the feature merges, keep only the steps worth repeating every release.
+   - The rest of that checklist is run once, when a release is ready to publish. Don't ask for it before then, or treat its empty boxes as gaps: the owner uses the app for real work all the time.
 5. **Commit**, only when the owner says to.
 6. **Push**, only when the owner asks, then open the PR. "Commit" alone doesn't mean push.
 
