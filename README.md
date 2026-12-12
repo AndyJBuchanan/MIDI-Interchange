@@ -1,5 +1,7 @@
 # MIDI Interchange
 
+> **This branch (`feature/chord-track`) is abandoned. Do not merge it or build on it.** What it did, what went wrong and what is worth keeping: [TOMBSTONE.md](TOMBSTONE.md).
+
 A palette for MIDI on its way between music apps. Drop in bits of MIDI from the apps you're working with, hold them and shape them in one place, then hand exactly what's needed to the next app.
 
 Moving MIDI between apps is full of friction: each app drags MIDI in a different, often one-way, way. Cubase drags out one clip at a time with no position, Logic can't drag MIDI out at all, and there's no shared MIDI clipboard. MIDI Interchange sits in the middle. It takes whatever each app can give, lets you collect, trim and choose, and hands it on as plain MIDI files, the one format that works with almost every app.
