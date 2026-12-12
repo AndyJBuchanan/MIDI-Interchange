@@ -348,7 +348,7 @@ Plan: [mirror-mode](../plans/0.5.0/mirror-mode.md). Use a Cubase project and a R
 - [x] Repeat the save, range and mute checks with a Reason song. Reason writes in place, so also touch the file without changing it (open and save the song without edits): nothing should change here.
 - [x] Open & Mirror a plain `.mid` file and re-save it from another app: it re-imports.
 - [x] Quit while mirroring and relaunch: an ordinary workspace with the last import and your ranges, not mirroring.
-- [ ] Leave it mirroring for a long session (an hour of normal work in the DAW, with a dozen saves): the app stays responsive and its memory stays steady. *(Deferred by the owner to release-time testing, 2026-11-23.)*
+- [x] Leave it mirroring for a long session (an hour of normal work in the DAW, with a dozen saves): the app stays responsive and its memory stays steady. *(Deferred on 2026-11-23; done since and passed, reported by the owner on 2026-12-12.)*
 - [x] A track's controller display (the CC box on its header) can be changed while mirroring, and the choice survives the next save.
 
 ## 8t. Cubase disabled tracks (`feature/cubase-disabled-tracks`)
