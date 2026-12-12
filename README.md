@@ -105,6 +105,7 @@ The Cubase and Reason readers are checked against each DAW's own MIDI export of 
 
 - **Versions:** Cubase 15 and 16, and Reason 13 and 14. Other Cubase versions are refused with a clear message. Songs saved by Reason 12 and earlier are encrypted: open them in Reason 13 or later and save them again first. A future DAW update could change the format; if a project won't open, or something looks wrong, a copy of the project helps a lot in a bug report.
 - **MIDI only:** audio, instruments, plug-ins and device automation aren't imported, nor is anything a DAW generates at playback: Cubase Pattern Editor parts, the chord track and MIDI inserts, and Reason pattern devices and Player devices. They're listed in Source Info.
+- **Lyrics:** those in a MIDI file are kept, including one exported from Cubase. Those in a Cubase project aren't read yet when you open it directly.
 - **Disabled tracks:** a Cubase track switched off with Disable Track isn't imported, as Cubase plays nothing from it and leaves it out of its own MIDI export; a note in Source Info says which. Muted and hidden tracks still come in (hidden ones are noted).
 - **Linear time base:** a Cubase track set to the linear (seconds) time base comes in as an ordinary track, its positions converted to ticks at the project's tempo as saved, as Cubase's own MIDI export does; a note in Source Info says which tracks. It is not rescaled if you change the project's tempo later, but mirror mode converts again on each save.
 - **Approximations:** Cubase tempo ramps become a tempo step every beat, as Cubase's own MIDI export does. Folders are flattened, Reason's mixer mute and solo aren't read, and a Reason clip's hidden notes and loop structure can't be brought back once written out.
@@ -322,20 +323,18 @@ Tested by hand on macOS (2026-11-09 and 2026-11-10). Drag and drop works as far 
 
 Key: ✓ works · ◐ works within limits (see notes) · — the app doesn't support it · ☐ not tested or not yet confirmed
 
-"Drag-in" means dragging from the app into MIDI Interchange; "drag-out" means dragging from MIDI Interchange into the app.
+"Into" means dragging from that app into MIDI Interchange. "From" means dragging from MIDI Interchange into that app.
 
-| App | macOS drag-in | macOS drag-out | Windows drag-in | Windows drag-out | Notes |
+| App | Into MIDI Interchange (macOS) | From MIDI Interchange (macOS) | Into (Windows) | From (Windows) | Notes |
 |---|---|---|---|---|---|
 | Cubase 16 | ◐ | ✓ | ☐ | ☐ | Cubase drags out one clip at a time (a Cubase limitation; also true when dragging to the Finder). A drag into Cubase doesn't set its tempo (possibly normal for a drag into an open project); opening the saved file does |
-| Reason 14 | ✓ | ◐ | ☐ | ☐ | Drag-out works, whole and by range, but Reason splits a track that mixes MIDI channels into one track per channel, and a drag doesn't set its tempo |
-| RapidComposer 6 | ◐ | ☐ | ☐ | ☐ | Single clip/track only |
+| Reason 14 | — | ◐ | ☐ | ☐ | Reason doesn't drag MIDI out; open the song directly, or export it as MIDI. Dragging into Reason works, whole and by range, but it splits a track that mixes MIDI channels into one track per channel, and a drag doesn't set its tempo |
+| RapidComposer 6 | — | ☐ | ☐ | ☐ | RapidComposer doesn't drag MIDI out; export a MIDI file instead |
 | Scaler 3 | ◐ | ◐ | ☐ | ☐ | Where it applies, e.g. the main page |
 | Staccato.ai | ✓ | ✓ | ☐ | ☐ | Round trips match tracks even when Staccato renames the song |
 | Logic Pro | — | ✓ | ☐ | ☐ | Logic doesn't drag MIDI out. A dragged file imports cleanly, but Logic doesn't take its tempo; a new project made from the file does |
 | Synthesizer V Studio 2 | ☐ | ☐ | ☐ | ☐ | |
 | Finder / Explorer | ✓ | ✓ | ☐ | ☐ | Files and folders in; files out (used throughout testing) |
-
-Yamaha Omnivocal isn't listed: no MIDI is dragged to or from it. It takes its MIDI from Cubase.
 
 **Clipboard:** Cubase, Reason and Logic Pro don't put usable MIDI on the system clipboard, so copy and paste between them and MIDI Interchange isn't possible. Pro Tools and Sibelius use `public.midi-audio`, a possible future route; see the findings page.
 

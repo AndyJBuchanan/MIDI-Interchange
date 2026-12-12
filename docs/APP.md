@@ -125,6 +125,8 @@ Each absence was checked in the code on 2026-12-12. Planned items are in [ROADMA
 
 **Not read from projects:** audio, instruments, plug-ins, device automation, and anything the DAW generates as it plays, such as Cubase pattern parts and MIDI inserts, or Reason pattern and Player devices. From DAWproject files, controllers aren't read either. **Source Info** lists what was left out.
 
+**Lyrics:** those in a MIDI file are kept, including one exported from Cubase. Those in a Cubase project aren't read yet when you open it directly, and Source Info doesn't say so clearly (support is on the [roadmap](ROADMAP.md)).
+
 **In the code, with no control:**
 
 | Name | What it would do |

@@ -2,6 +2,8 @@
 
 Hand-testing results and clipboard investigation after the v0.1.0-pre release. The summary table is the README's [Works with](../../README.md#works-with); this page keeps the detail and the open questions.
 
+**The general rule** (owner, 2026-12-12; a guide, not a test result for any one app): most music apps accept MIDI dragged into them, but far fewer let you drag MIDI out. Virtually all of them import and export standard MIDI files.
+
 ## Drag-and-drop on macOS (tested by hand, 2026-11-09)
 
 What the words mean:
@@ -17,8 +19,8 @@ Not every combination of tracks, clips or selections has been tried.
 | Application | Into MIDI Interchange | From MIDI Interchange | Notes |
 |---|---|---|---|
 | Cubase 16 | Works | Works | Dragging several selected clips out of Cubase brings only one into MIDI Interchange; see below |
-| Reason 14 | Works | Works | Reason splits a multi-channel track by channel; see below |
-| RapidComposer 6 | Works | Not yet confirmed | Single clip/track only |
+| Reason 14 | Doesn't work | Works | Reason doesn't drag MIDI out, but it exports it (owner, 2026-12-12). It splits a multi-channel track by channel; see below |
+| RapidComposer 6 | Doesn't work | Not yet confirmed | RapidComposer doesn't drag MIDI out, but it exports it (owner, 2026-12-12) |
 | Scaler 3 | Works | Works | Where it applies, e.g. the main page |
 | Staccato.ai | Works | Works | Fine in both directions |
 | Logic Pro | Doesn't work | Works | Logic doesn't drag MIDI out |
@@ -35,7 +37,7 @@ Known, non-blocking interoperability issue, accepted by the user. Workaround: de
 
 ### DAWs and their hosted plugins (tested by hand, macOS, reported 2026-11-10)
 
-Dragging MIDI between a DAW and a VST plugin running inside it (for example Scaler 3 or RapidComposer as a plugin):
+Dragging MIDI between a DAW and a VST plugin running inside it (for example Scaler 3 or RapidComposer as a plugin). The plugin-to-host column is assumed still true, and wasn't rechecked on 2026-12-12:
 
 | Host | Plugin → host sequencer | Host sequencer → plugin | Notes |
 |---|---|---|---|
@@ -81,7 +83,7 @@ Captured on macOS with the Clip-Test utility (`../Clip-Test`), by copying clips 
   - **Two fixed words:** `e7 1f de 31` (the same in every capture) and `00 00 40 00`.
   - **Payload:** the rest.
 - The payload is high-entropy: 7.6 to 7.9 bits per byte, and zlib can't shrink it at all. It isn't zlib, raw deflate, gzip, LZMA or bzip2 at any offset tried. That points to encryption, or compression followed by encryption. Reason's song files are known to be obfuscated in a similar way.
-- **Verdict:** the MIDI is probably in there, but getting it out would mean breaking Reason's encryption. That's fragile, could break with any Reason update, and may conflict with its licence terms. Not practical. Reason already drags MIDI into MIDI Interchange, which covers the need.
+- **Verdict:** the MIDI is probably in there, but getting it out would mean breaking Reason's encryption. That's fragile, could break with any Reason update, and may conflict with its licence terms. Not practical. Opening the Reason song directly, or exporting MIDI from Reason, covers the need.
 
 ### Logic Pro: a text listing, no notes
 
