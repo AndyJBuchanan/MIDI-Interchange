@@ -2,13 +2,23 @@
 
 All outstanding features and fixes, agreed or not, are listed here and only here. Each feature gets its own plan in [plans/](plans) and its own branch when it is picked up. When something is finished, remove it from this list; its plan records how it was done.
 
-Updated 2026-12-10.
+Updated 2026-12-12.
 
 ## Agreed, not started
 
 - **Chord track** (agreed 2026-12-06, for 0.6.0): tag a marker/text track of chord names as a chord track (or read Cubase's own), and export or drag it out as block chords. See [the plan](plans/0.6.0/chord-track.md); earlier notes in the [Cubase chord plan](plans/0.4.0/cubase-chord-track.md).
 
 - **Drag handle on the track header** (agreed 2026-12-10, for 0.6.0): a handle on each track header to drag that single track out as MIDI. Today a single track can only be saved to a file. Found while testing the chord track (TEST_CHECKLIST section 8x).
+
+- **Range exports leave out empty tracks** (agreed 2026-12-09; its own branch, agreed 2026-12-12; no version set): a track that a range includes is written today even when it has nothing in that range. Leave it out. The agreed plan is on the abandoned chord branch: `git show 8081677:docs/plans/0.6.0/range-export-empty-tracks.md`. It was built there as `a72160d` and passed the owner's testing, but that code also handles chord tracks, so it can't be taken as it is. One of its decisions has since changed: it left whole exports alone, but a track with only muted clips is now to be left out of those too (see Small behaviour changes below).
+
+- **Track menu on the colour pop-up** (agreed 2026-12-07; its own branch, agreed 2026-12-12; no version set): drop the track right-click menu and put its actions on the colour pop-up, with three small dots on the colour box to show it's a menu. Right-clicking a track header opens the same pop-up. Mute, Move Up and Move Down leave the menu, as the header already does them. The detailed decisions are on the abandoned chord branch, under "Part C: decisions": `git show 8081677:docs/plans/0.6.0/chord-track.md`. It was built there as `321b48a`, and the owner tested and liked it, but that code also moves the chord actions, so use it as a reference. The chord track's actions go on this menu when that feature is built.
+
+- **Small behaviour changes** (agreed 2026-12-12, no version set): found while writing [APP.md](APP.md), which describes what the app does now and needs updating with each one.
+  - **Markers in muted clips:** hide them from the marker row. Today they show there but don't export.
+  - **Muted clips in a whole export:** ignore them fully. Today they still count towards the file's length, and a track with only muted clips exports as an empty track.
+  - **Tempo map of an emptied workspace:** when no clips are left, the next import sets the tempo map, as in a new workspace. Today the old map stays until another is chosen.
+  - **Export mode after undoing the only range:** if adding that range switched the mode from Whole workspace to rebase & concatenate, undoing it switches the mode back. Today only the mode shown is wrong: with no ranges, an export is the whole workspace either way.
 
 - **More direct DAW project readers** (2026-11-16): the investigation and first readers are done: DAWproject, Cubase 15/16 and Reason 13/14 are implemented and checked against each DAW's own MIDI export (see the [DAWproject](plans/0.4.0/dawproject-import.md), [Cubase](plans/0.4.0/cubase-import.md) and [Reason](plans/0.4.0/reason-import.md) plans, TEST_CHECKLIST sections 8n and 8o, and the README). What's left, in the user's order of priority:
   - **Cubase before 15** (agreed, later): fixtures are in `samples/` (a Cubase 13 file, `argontest003`); older versions are rejected cleanly for now.
@@ -17,6 +27,20 @@ Updated 2026-12-10.
 
 
 ## Suggested, not agreed
+
+- **Faults noted while writing APP.md** (2026-12-12): the fixes haven't been discussed. Update [APP.md](APP.md) when one is fixed.
+  - **New Track on a track's only clip:** it looks as if nothing happened, but the track's colour, export channel and mute are reset.
+  - **Empty undo step:** clicking a clip or range edge without moving it adds one.
+  - **Escape doesn't cancel a clip drag** within the timeline.
+  - **Trim silence drops a lyric at the end:** a lyric exactly at the end of the content is left out of the export.
+  - **Restoring a trimmed clip can start it before bar 1:** this happens when the trimmed clip was moved close to bar 1. A whole export then squeezes the early events onto bar 1, some as zero-length notes. To decide: what restoring should do there.
+  - **A lyrics or marker track loses its "meta" label:** dragging a clip with notes or controllers across the track, without dropping it there, is enough.
+
+- **Small fixes noted while testing the chord track** (owner, 2026-12-10 to 2026-12-12): not about chords.
+  - **A key to delete a clip:** only the right-click menu does it today. The Delete key deletes the selected range, so the two need to work together.
+  - **Range header text is too dim:** it should be closer in brightness to the drag handle.
+  - **Track tooltip shows too much on big Cubase projects:** for example, the names of 100 disabled tracks. Show only what's important; Source Info has the rest.
+  - **Separate files, when only one is written:** the file is named after every range ("Range 1 + Range 2.mid") though it holds only one. Suggested: name it after the range it holds. Today this happens when the other ranges include no tracks; leaving out empty tracks (agreed, above) would make it more common.
 
 - **GitHub Actions build for the Windows app** (2026-12-06): build the Windows release on GitHub instead of by hand on the Windows PC. The owner has this working in the `MazieSaver2` project (`../MazieSaver2`), which is the reference. Open points for the plan: how it fits the release skill's "both platforms build one named commit" rule, signing and secrets (kept out of the repository), and whether the workflow also runs the test suite.
 
@@ -45,7 +69,6 @@ Updated 2026-12-10.
 
 - **Editable chord tracks** (noted 2026-12-06, needs more thought): make a chord track's chords editable as clips, for example a one-way "Convert to MIDI track" that turns block chords into ordinary note clips, or a full chord-clip edit mode. Probably needs better clip editing first, such as joining clips. Not part of the [chord track](plans/0.6.0/chord-track.md) feature.
 - **Chord track enhancements** (noted 2026-12-06): voicing options, at least open and closed, as a per-track choice; and parsing clip names into chord tracks, probably together with chord track editing. See [the chord track plan](plans/0.6.0/chord-track.md).
-- **Track menu on the colour pop-up** (noted 2026-12-06, wanted, not yet scheduled): drop the track right-click menu and put its actions on the colour pop-up, with a tiny hamburger or three dots on or beside the colour box to show where the menu is. Right-click opens the same pop-up for compatibility. The chord track's tag action should be built so it can move there.
 
 - **Cubase expression-map articulations as text** (noted 2026-11-16, maybe): Cubase's own MIDI export writes each articulation of an expression map as a text event on its track (BBCSO: "Legato", "Spiccato", "StacSs"...). The native reader could import them the same way, so articulations survive to other DAWs. Needs finding where they're stored in the project. See [the Cubase plan](plans/0.4.0/cubase-import.md).
 - **Reason pattern devices as notes** (agreed 2026-11-15, maybe): render unconverted pattern clips (Redrum, Matrix and similar) from the pattern data stored in the rack device, as Cubase decision 8 does for Pattern Editor parts. Reason's own MIDI export leaves them out, so the first reader reports them as skipped. See [the Reason plan](plans/0.4.0/reason-import.md).

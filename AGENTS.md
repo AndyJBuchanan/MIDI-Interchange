@@ -13,6 +13,9 @@ This file is `AGENTS.md`, the name coding agents look for. `CLAUDE.md` is a one-
    - Items under **Suggested, not agreed** first need discussion and the owner's agreement. A version tag on them (for example "idea for 0.5.0") is not agreement. When offering tasks, say which section each sits in.
 2. **Discuss and plan.**
    - Agree the behaviour with the owner, then write the plan for review in `docs/plans/<feature>.md`, on the **release branch**.
+   - **Before writing the plan, or the design questions for it,** read the code that owns the behaviour, and say what you read.
+   - Go through every operation in the [docs/APP.md](docs/APP.md) tables and say what it does to the new feature. Any operation without an agreed answer is a question for the owner.
+   - The plan includes the filled-in table.
    - "Plan this" means a written plan only. Read code only as far as the plan needs, and make **no code edits** until the owner has agreed the plan and says to implement. If edits were made by mistake, discard them when told.
    - Planning is done with the most capable model. Find the design questions and put them to the owner before any code is written: problems found while coding are expensive.
 3. **Implement and test**, on a feature branch (see below), only when the owner says to build.
