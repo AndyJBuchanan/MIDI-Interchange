@@ -19,6 +19,7 @@ Updated 2026-12-12.
   - **Muted clips in a whole export:** ignore them fully. Today they still count towards the file's length, and a track with only muted clips exports as an empty track.
   - **Tempo map of an emptied workspace:** when no clips are left, the next import sets the tempo map, as in a new workspace. Today the old map stays until another is chosen.
   - **Export mode after undoing the only range:** if adding that range switched the mode from Whole workspace to rebase & concatenate, undoing it switches the mode back. Today only the mode shown is wrong: with no ranges, an export is the whole workspace either way.
+  - **Tempo map of the first file dropped:** move its tempo and time signature changes to where the file lands. Today they stay counted from bar 1, so a file dropped at bar 5 plays against the wrong tempos. Whether choosing another file's map later should also move it is still only suggested (see More sophisticated tempo mapping, below).
 
 - **More direct DAW project readers** (2026-11-16): the investigation and first readers are done: DAWproject, Cubase 15/16 and Reason 13/14 are implemented and checked against each DAW's own MIDI export (see the [DAWproject](plans/0.4.0/dawproject-import.md), [Cubase](plans/0.4.0/cubase-import.md) and [Reason](plans/0.4.0/reason-import.md) plans, TEST_CHECKLIST sections 8n and 8o, and the README). What's left, in the user's order of priority:
   - **Cubase before 15** (agreed, later): fixtures are in `samples/` (a Cubase 13 file, `argontest003`); older versions are rejected cleanly for now.
@@ -35,6 +36,8 @@ Updated 2026-12-12.
   - **Trim silence drops a lyric at the end:** a lyric exactly at the end of the content is left out of the export.
   - **Restoring a trimmed clip can start it before bar 1:** this happens when the trimmed clip was moved close to bar 1. A whole export then squeezes the early events onto bar 1, some as zero-length notes. To decide: what restoring should do there.
   - **A lyrics or marker track loses its "meta" label:** dragging a clip with notes or controllers across the track, without dropping it there, is enough.
+  - **Open… tooltip is out of date:** it mentions only MIDI and DAWproject files, not Cubase or Reason projects.
+  - **File count for separate files is too high:** the export panel and drag tile count every range, even one with no tracks, which writes no file.
 
 - **Small fixes noted while testing the chord track** (owner, 2026-12-10 to 2026-12-12): not about chords.
   - **A key to delete a clip:** only the right-click menu does it today. The Delete key deletes the selected range, so the two need to work together.
@@ -43,6 +46,10 @@ Updated 2026-12-12.
   - **Separate files, when only one is written:** the file is named after every range ("Range 1 + Range 2.mid") though it holds only one. Suggested: name it after the range it holds. Today this happens when the other ranges include no tracks; leaving out empty tracks (agreed, above) would make it more common.
 
 - **GitHub Actions build for the Windows app** (2026-12-06): build the Windows release on GitHub instead of by hand on the Windows PC. The owner has this working in the `MazieSaver2` project (`../MazieSaver2`), which is the reference. Open points for the plan: how it fits the release skill's "both platforms build one named commit" rule, signing and secrets (kept out of the repository), and whether the workflow also runs the test suite.
+
+- **Packaging ideas** (kept from the old design notes, 2026-12-12):
+  - **Smaller app:** leave out the Qt plugins the app doesn't use. The notes put the app at about 100 MB and say this could save a lot.
+  - **Intel Mac version:** an Intel or universal build. The Mac app runs only on Apple silicon today.
 
 - **Export/drag filename decoration** (speculative, 2026-11-16: not sure it's needed):
   - Names are mostly fixed today: a range name, a join of range names such as "Verse + Chorus", or `Range N`.

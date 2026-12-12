@@ -1,8 +1,12 @@
 # How the app behaves
 
-What each operation does now. Checked on 2026-12-12 by reading the code and running it headless, not by hand or in a DAW. Use it when planning: go down the operations and ask what each one does to the new thing.
+What the app does now, not what is planned. Use it when planning: go down the operations and ask what each one does to the new thing.
+
+Checked on 2026-12-12 by reading the code and running parts of it headless, not by hand or in a DAW. Drag results with other apps come from the owner's tests.
 
 If this file and the code disagree, the code shows what happens and the owner decides what should. Report the difference.
+
+Sections: [Operations](#operations) · [Rules these rely on](#rules-these-rely-on) · [Not in the app](#not-in-the-app) · [Features](#features) · [How it fits together](#how-it-fits-together) · [Terms](#terms) · [Reasons worth keeping](#reasons-worth-keeping) · [Upkeep](#upkeep)
 
 ## Operations
 
@@ -89,3 +93,207 @@ Functions are in `core/` unless marked. "Part" means the test covers only what i
 | A new workspace field must also be handled by New and mirror mode | `Workspace.clear`, `mirror.carry_over` | No test |
 | Editing methods refuse while mirroring | `Controller._blocked` (`ui/`) | `test_every_editing_method_is_refused_and_changes_nothing`; new methods must be added to its list |
 | What survives a mirrored save | `mirror.carry_over` docstring | `test_a_matched_track_keeps_its_id_colour_channel_override_and_mute` |
+
+## Not in the app
+
+Each absence was checked in the code on 2026-12-12. Planned items are in [ROADMAP.md](ROADMAP.md).
+
+**It can't do these:**
+
+- Play, record or send live MIDI. Edit, add, transpose or quantise notes. These are deliberate: it isn't a DAW.
+- Select clips. A clip command acts on the clip you right-click, drag or point at, one at a time.
+- Rename, colour or join clips, or delete one from the keyboard.
+- Copy and paste MIDI. Cubase, Reason and Logic put nothing usable on the clipboard ([findings](investigation/INTEROP_FINDINGS.md#clipboard-investigation)).
+- Cancel a clip drag with Escape. Finish the drag, then undo.
+- Make or keep an empty track, or group tracks. Folders in a project are flattened.
+- Drag one track or one clip out. **Save This Track** writes a file.
+- Edit tempo, time signatures, markers or lyrics. You can only choose which file's tempo map to use, and it isn't shifted to where that file was placed.
+- Reorder or colour ranges. Their order is the order they were made, even when that isn't time order.
+- Save or open a workspace file. There is no recent files list and no settings page.
+- Read folders inside a dropped folder.
+- Receive macOS file promises or Windows virtual files.
+- Make or read chord tracks.
+
+**It can't show these:**
+
+- A note's name, pitch, velocity, length or channel. Notes are unlabelled bars, fainter when softer. **Source Info** counts the notes in each clip.
+- A controller's values as numbers, or two controllers on one track.
+- Program changes, SysEx and key signatures. They are kept and exported, but not drawn.
+- Which app a MIDI file came from: it always says "unknown". Project files do record it.
+- The original file. Its name, path and details are kept, not its bytes.
+- A history of what happened. Messages pass through the status bar. Only mirror mode keeps a log.
+
+**Not read from projects:** audio, instruments, plug-ins, device automation, and anything the DAW generates as it plays, such as Cubase pattern parts and MIDI inserts, or Reason pattern and Player devices. From DAWproject files, controllers aren't read either. **Source Info** lists what was left out.
+
+**In the code, with no control:**
+
+| Name | What it would do |
+|---|---|
+| `ExportOptions.partial_notes` | Leave out notes that start before an edge. They are kept today. |
+| `Placement.compare_full_extent` | Compare full lengths, not visible edges, when a drop replaces a clip |
+| `include_disabled` (Cubase reader) | Import disabled tracks, muted. They are left out today. |
+| `session_persistence_enabled` (a stored setting) | Turn the saved session off |
+| `Track.auto_trim` | Nothing. It is saved but never used. |
+
+**Removed on 2026-11-12**, when mute and solo arrived:
+
+| Removed | Use instead |
+|---|---|
+| Export checkbox on each track | **M** and **S** |
+| **Enable All Tracks**, **Disable All Tracks** | **Clear All Mutes**; Option/Alt-click **M** |
+| **Solo for Export**, **Unsolo** | **S**; Option/Alt-click for that track alone |
+| **Reset to Track Toggles** (range menu) | **Unlock** |
+| Option/Alt-click on a track's checkbox, to set it in every range | Nothing. Unlocked ranges follow; change locked ones one by one. |
+
+## Features
+
+Code is in `midi_interchange/`, tests in `tests/`. These are the main files, not all of them.
+
+| Feature | Code | Test |
+|---|---|---|
+| Take in files, folders and dragged MIDI | `interchange/drag_import.py`, `interchange/readers.py` | `test_dawproject.py`, `test_source_metadata.py` |
+| Read MIDI files | `core/import_smf.py` | `test_import.py`, `test_roundtrip.py` |
+| Read Cubase 15 and 16 projects | `core/import_cubase.py`, `core/cpr_format.py` | `test_import_cubase.py`, `test_cpr_inspect.py` |
+| Read Reason 13 and 14 songs | `core/import_reason.py`, `core/reason_format.py` | `test_import_reason.py`, `test_reason_format.py` |
+| Read DAWproject 1.0 files | `core/import_dawproject.py` | `test_dawproject.py` |
+| Place a drop and match track names | `core/placement.py`, `core/names.py` | `test_assembly.py`, `test_song_matching.py` |
+| Preview a drop; scroll at the edges | `ui/main_window.py`, `ui/timeline.py` | `test_ui.py`, `test_drag_autoscroll.py` |
+| Show clips, notes and text; zoom; snap | `ui/timeline.py` | `test_ui.py`, `test_ui_assembly.py` |
+| Choose a tempo map; show the marker row | `ui/main_window.py`, `ui/timeline.py` | `test_timeline_management.py` |
+| Show a controller's curve (display only) | `core/controllers.py`, `ui/timeline.py` | `test_controller_display.py` |
+| Move, copy, butt, delete and merge | `core/document.py`, `ui/controller.py` | `test_assembly.py`, `test_ui_assembly.py` |
+| Trim and restore clips | `core/document.py` | `test_clip_trims.py` |
+| Split clips | `core/document.py` | `test_clip_splitting.py` |
+| Mute a clip | `ui/controller.py` | `test_dawproject.py` |
+| Mute and solo tracks; lock ranges | `core/document.py`, `ui/controller.py` | `test_mute_solo.py` |
+| Name, colour and reorder tracks; set an export channel | `ui/track_panel.py` | `test_track_export_channel.py`, `test_ui.py` |
+| Make, name and edit ranges | `ui/timeline.py`, `ui/export_panel.py` | `test_ui.py` |
+| Choose the tracks in each range | `core/ranges.py`, `ui/timeline.py` | `test_range_exclusion.py` |
+| Export whole or by range; trim silence | `core/export_smf.py` | `test_export.py`, `test_export_assembly.py` |
+| Simplify controller data on export | `core/simplify.py` | `test_simplify.py` |
+| Save MIDI; drag everything or one range out | `ui/export_panel.py`, `interchange/drag_export.py` | `test_range_drag_out.py`, `test_range_exclusion.py` |
+| Source Info and the Sources list | `ui/source_info.py` | `test_source_metadata.py`, `test_session_sources.py` |
+| Undo, redo and **New** | `ui/controller.py` | `test_ui_assembly.py` |
+| Mirror a file while you work | `ui/mirror.py`, `core/mirror.py` | `test_mirror_mode.py` |
+| Restore the last session | `core/session.py`, `ui/session.py` | `test_session.py` |
+| Run one copy; take files from later launches | `single_instance.py` | `test_single_instance.py` |
+| About box | `ui/about_dialog.py` | `test_about.py` |
+
+## How it fits together
+
+| Part | What it holds |
+|---|---|
+| `main.py` | Start-up: one copy of the app, the window, the saved session, files to open |
+| `midi_interchange/core/` | The model and all MIDI work. No Qt, so it can be tested without a window. |
+| `midi_interchange/interchange/` | The edge of the app: what a drop offers, which reader to use, temp files for dragging out |
+| `midi_interchange/ui/` | The window. `ui/controller.py` owns the workspace, undo and the signals that redraw it. |
+
+- **In:** a drop or file becomes a `Payload`. `read_payload` picks a reader, which returns a `Source` and its tracks. `plan_drop` decides where they go, and `place_imports` puts them there.
+- **From a MIDI file,** tempo and time signatures move to the source's tempo map, and a track with nothing else is dropped. A single-track (format 0) file is split into a track for each channel, plus a meta track if needed.
+- **Out:** `build_exports` makes MIDI files from the workspace and `ExportOptions`. `save_exports` writes them. Dragging out uses the same files, written to a temp folder.
+- **Trims, ranges, mutes and export channels apply only on the way out.** The events in the workspace never change.
+
+### Data model
+
+`Workspace` holds sources, tracks, ranges and one tempo map. `Event` is in `core/events.py`, `Range` in `core/ranges.py`, `TempoMap` in `core/timing.py`, and the rest in `core/document.py`.
+
+| Type | What it is |
+|---|---|
+| `Source` | Where an import came from: name, path, format, resolution, warnings and its own tempo map. Never changes. |
+| `Track` | A name, clips, colour, mute, solo, export channel and shown controller |
+| `Clip` | A list of events and a length, with a position (`offset`), two trims, a mute and its source |
+| `Event` | An exact time, the original MIDI message, and its order among events at the same time |
+| `Range` | A start, an end, a name, a lock, and the ids of the tracks it leaves out |
+| `TempoMap` | Tempo and time signature changes. Also does bars, beats and snapping. |
+
+Time is an exact fraction of a quarter note, never ticks or seconds. Ticks are worked out at export.
+
+**Easy to get wrong:**
+
+- `Clip.offset` is where the full clip starts; `Clip.start` is its visible start. Methods with an `offset` argument, such as `move_clip_live` and `duplicate_clip`, mean the **visible** start.
+- `Track.source_id` is only where the track began. Clips move, so use `Clip.source_id` or `Track.source_ids()`.
+- `Range.excluded` lists the tracks left out, so a track it doesn't know is included.
+- After changing a track's clips, call `refresh_channels`.
+- Widgets change the workspace only through `Controller`. Most of its methods add the undo step. `add_range`, `update_range` and the `_live` methods don't: the caller calls `checkpoint()` first.
+- A new reader is one entry in `READERS`. Open, drops and mirror mode then all use it.
+
+### The saved session
+
+- `core/session.py` reads, checks and writes the file. `ui/session.py` decides when, and `main.py` starts it. A `MainWindow` on its own saves nothing.
+- It saves on quit. While you work, it saves changes at most every two minutes, once you have been idle for 15 seconds with no drag or dialog open.
+- `SCHEMA_VERSION` decides whether a file can be read, not the app version. Older versions are upgraded in memory, and the file changes at the next save. A file that can't be read is set aside until a clean quit or the next start, and the app starts empty.
+- **Changing a saved field:** update `RECORDS`, the checks, the upgrade and the tests together. Raise the version if an old file would be read wrongly or refused. First save an old-format file and its exports in `tests/fixtures/`, as for versions 1 and 3.
+- Saving runs on another thread and shares event lists, sources and tempo maps with the live workspace. Replace them; never change them.
+- The session must hold all the music. Original files may be gone, so a reader can't leave anything to fetch later.
+- Files are in Qt's `AppLocalDataLocation`: `session.json`, `session.running` (there while the app runs, and after a crash), `instance.lock`, `session-rejected-<id>.json` and `mirror-log.txt`. Tests must use temp folders instead.
+
+### Mirror mode
+
+- `ui/mirror.py` watches the file and reads it; the top of the file explains how. It checks the file on a timer because Cubase replaces the file when it saves and Reason writes into it. `core/mirror.py` decides what survives a save.
+- Reading runs on another thread. `MirrorWatcher.poll` applies the result on the main thread. It drops a result that a newer save has overtaken, and skips a save that left the file's contents the same.
+- Every editing method must call `Controller._blocked` first. `checkpoint`, undo and redo do nothing while mirroring.
+- The controller remembers each track's mute and solo as the file last saved them. That is how it tells the user's changes from the file's.
+- `mirror-log.txt` records every change seen, every read and every failure. `start_mirror` writes it only when given a `log_path`.
+- `theme.apply(app, mirror=True)` tints the whole app, so a test that uses it must put the normal colours back.
+
+## Terms
+
+| Word | Meaning |
+|---|---|
+| **Workspace** | Everything held in the window now |
+| **Session** | The saved copy of the workspace, with view and export settings. Some labels say "session" for the workspace. |
+| **Project** | A DAW's own saved file. The app has none of its own. |
+| **Source** | One imported file or drop |
+| **Lane** | A track's row on the timeline. Also the strip under it that shows a controller. In Reason, part of a track. |
+| **Visible start, visible end** | A clip's edges after trimming |
+| **Full extent** | The whole clip, ignoring trims |
+| **Trim** | Moving a clip's edge. **Trim silence** is separate: an export setting, `ExportOptions.trim`. |
+| **Butt** | Move a clip back or forward to meet the one before it |
+| **Audible tracks** | The tracks mute and solo leave on: `Workspace.global_tracks()` |
+| **Include, exclude** | Whether a range exports a track: the checkbox in its lane |
+| **Locked range** | Keeps its own track choices. An unlocked range follows mute and solo. |
+| **Whole, keep positions, rebase, separate** | The export modes. In code: `WHOLE`, `PRESERVE`, `REBASE`, `SEPARATE`. |
+| **Meta track** | Has text, markers or SysEx but no notes or controllers. In code: `auxiliary`. |
+| **Conductor track** | The first track of a MIDI file, holding tempo and time signatures. Not shown if that's all it holds. Every export writes one. |
+| **Song title** | The song name at the end of a file's track names, as in "Drums - My Song" |
+| **Follow view** | A track shows the toolbar's controller, not its own |
+
+**Retired words:**
+
+| Old | Now |
+|---|---|
+| Track toggle, enabled or disabled track | Mute and solo. The old words remain in code comments, test names and two messages. A track **disabled in Cubase** is different and current. |
+| Range toggle | The range's track checkbox |
+| Disabled clip | Muted clip |
+| Drag-in, drag-out | "From X into MIDI Interchange", "from MIDI Interchange into X". Code and some documents still use "drag-out". |
+
+## Reasons worth keeping
+
+Many reasons are in the code, at the top of `placement.py`, `names.py`, `export_smf.py`, `import_smf.py`, `events.py`, `timing.py` and `ui/mirror.py`. These aren't there, or are easy to miss.
+
+**Moving MIDI between apps**
+
+- **Plain files work almost everywhere.** No app tested needed more than a dragged file, so file promises were never built. A drop with nothing usable lists the formats it was offered.
+- **Tested by hand, on macOS only:** from Cubase 16, Scaler 3 and Staccato.ai into MIDI Interchange; from MIDI Interchange into Cubase 16, Reason 14, Logic Pro, Scaler 3 and Staccato.ai. Reason and RapidComposer can't drag MIDI out, but both can export (owner, 2026-12-12). Details are in the [findings](investigation/INTEROP_FINDINGS.md).
+- **Where you drop matters** because a dragged clip carries no position: a Cubase part at bar 9 arrives at bar 1. Cubase also drags out one part at a time, so a track is often put together drop by drop.
+- **Names must match, ignoring only case, spacing and a known song title.** Ignoring any ending after " - " was rejected, because "Lead - Verse" would join "Lead - Chorus". The cost is that names Reason has shortened don't match.
+- **Export channel** exists because clips keep their own channels, and Reason splits a track with several channels into one track for each.
+
+**Reading projects**
+
+- **The DAW's own MIDI export of the same project is the reference.** So notes muted in Cubase's editors are left out, and its track transpose is applied. What the app can't read is reported, never invented.
+- **Don't repair or remove duplicates from what a DAW wrote.** Most of the differences found in Cubase's DAWproject files were already in the files.
+- **Notes are cut at clip edges,** though Cubase lets some ring past the end of a part. Changing that is [deferred](ROADMAP.md#later-after-more-real-world-use), as it affects trims, loops and ranges.
+- **Cubase's bar offset is recorded but not applied,** because Cubase's MIDI export doesn't apply it either.
+- **Songs from Reason 12 and earlier are encrypted.** The app refuses them and asks for a re-save. Don't try to break the encryption.
+
+**The app itself**
+
+- **The timeline comes first.** It is where the work happens, so keep it fast, and keep dialogs and set-up steps few.
+- **Simplify controller data** is off after a restart because it changes the data.
+- **Shortcut hints must suit both platforms:** ⌘ and ⌥ on macOS, Ctrl and Alt on Windows, or name both.
+- **The Windows installer doesn't take over MIDI files.** It only adds the app to **Open with**.
+
+## Upkeep
+
+A feature isn't finished until this file is updated, on the same branch. That includes its row in **Features**, every operation it changes, and anything it adds to or removes from **Not in the app**.
