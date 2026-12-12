@@ -612,6 +612,7 @@ The reader only reports "Chord track events are not imported". The rest of this 
 | Drum Track (16) | `MDrumTrackEvent`, same mixer object as an instrument track | Name and flags **VERIFIED**; its pattern part is skipped |
 | Omnivocal lyrics | Per note: `ScAr` with `ScTextAttrib` objects, and a hashed-key `CmString` with syllable and phonemes | **VERIFIED** to exist (Beat003vs, vocalfun); not imported |
 | Cubase 16 score lyrics | `MScoreEvent` with `ScLyricAttrib` in parts (vocalfun: 69) | **VERIFIED** to exist; stepped over |
+| Which Cubase has which lyrics | The final Omnivocal and its lyrics feature are Cubase 16 only; Cubase 15 doesn't support them. Beat003vs (15.0.30) was made with the Omnivocal beta, vocalfun (16.0.5) with the final version | **VERIFIED** (owner, 2026-12-12) |
 | ARA tracks | `AXtProjectTrackEvent`; the notes live inside the plug-in | **INFERRED** (plan, phase 4); not read, and not reported separately |
 | Audio | Audio tracks, events, pool, paths, hit points, fades, warp | Detected and reported as skipped |
 
