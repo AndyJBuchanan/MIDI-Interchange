@@ -10,6 +10,7 @@ import uuid
 from dataclasses import dataclass, field, replace
 from datetime import datetime
 from fractions import Fraction
+from typing import Iterable
 
 from .events import Event, is_channel_msg
 from .ranges import Range
@@ -155,7 +156,7 @@ class Track:
     # None follows the view's choice, "none" shows nothing, otherwise a key ("cc7", "pb", "at").
     controller: str | None = None
     # Chord track (docs/plans/0.6.0/chord-track.md): role "chords" or None; how it exports
-    # ("text": the events as they came, "blocks": block chords, "both": the events and, on a
+    # ("text": the events, as markers, "blocks": block chords, "both": the events and, on a
     # second track, the block chords); and the place it held in the track list before it was
     # tagged, so untagging can put it back.
     role: str | None = None
@@ -217,22 +218,34 @@ class Track:
 
 CLIP_INTO_CHORDS = "A chord track only takes clips from chord tracks. Untag it first to put other clips there"
 CLIP_OUT_OF_CHORDS = "A chord track's clips stay on chord tracks. Untag the track first to move them elsewhere"
-CLIP_TO_NEW_FROM_CHORDS = "A chord track's clips can't go onto a new track. Untag the track first to do that"
+CLIP_OVERLAPS_CHORDS = "Clips on a chord track can't overlap: it holds one chord at a time"
 
 
 def clip_move_problem(src: Track, dest: Track | None) -> str | None:
-    """Why a clip may not go from `src` to `dest` (None: a new, plain track), or None when it may.
+    """Why a clip may not go from `src` to `dest` (None: a new track, which is a chord track for
+    a chord clip), or None when it may.
 
     Clip edits are allowed only within a chord track and between tagged chord tracks:
-    refused when exactly one of the two is a chord track, or a chord clip goes to a new
-    track. The one rule; every path that changes a clip's track asks it."""
-    if dest is src:
-        return None
-    if dest is None:
-        return CLIP_TO_NEW_FROM_CHORDS if src.is_chords else None
-    if src.is_chords == dest.is_chords:
+    refused when exactly one of the two is a chord track. The one rule; every path that
+    changes a clip's track asks it."""
+    if dest is None or src.is_chords == dest.is_chords:
         return None
     return CLIP_INTO_CHORDS if dest.is_chords else CLIP_OUT_OF_CHORDS
+
+
+def clip_overlap_problem(dest: Track, spans: Iterable[tuple[Fraction, Fraction]],
+                         staying: Iterable[Clip] | None = None) -> str | None:
+    """Why clips covering `spans` (start, end) may not be on `dest`, or None when they may.
+
+    Clips on a chord track can't overlap, as only one chord is in force at a time; they may
+    touch. `staying` is the clips they share the track with (default: all it has). The one
+    rule; every path that puts a clip on a track, moves it or lengthens it asks it."""
+    if not dest.is_chords:
+        return None
+    there = [(c.start, c.end) for c in (dest.clips if staying is None else staying)]
+    if any(start < b and a < end for start, end in spans for a, b in there):
+        return CLIP_OVERLAPS_CHORDS
+    return None
 
 
 def chords_first(tracks: list[Track]) -> list[Track]:
@@ -278,13 +291,15 @@ class Workspace:
 
 
     # -- mutation ----------------------------------------------------------
-    def _add_track(self, track: Track, index: int | None = None) -> None:
-        """New tracks always start audible to export, joining an existing solo group."""
+    def _add_track(self, track: Track, index: int | None = None, in_place: bool = False) -> None:
+        """New tracks always start audible to export, joining an existing solo group. `in_place`
+        leaves even a chord track where it was put (the caller calls normalise_order() later)."""
         track.muted = False
         track.soloed = self.has_solos()
         track.color = TRACK_COLORS[next(self._color_cycle) % len(TRACK_COLORS)]
         self.tracks.insert(len(self.tracks) if index is None else index, track)
-        self.normalise_order()
+        if not in_place:
+            self.normalise_order()
         for r in self.ranges:
             r.set_included(track.id, True)
         self.sync_ranges()
@@ -346,6 +361,39 @@ class Workspace:
                 return t, c
         return None
 
+    def place_problem(self, clip_id: str, track_id: str | None, start: Fraction | None = None,
+                      copy: bool = False) -> str | None:
+        """Why a clip, or with `copy` a copy of it, may not go to a track (None: a new one) at
+        `start` (default: where it is), or None when it may."""
+        found = self.find_clip(clip_id)
+        if found is None:
+            return None
+        src, clip = found
+        dest = self.track(track_id) if track_id else None
+        problem = clip_move_problem(src, dest)
+        if problem or dest is None:
+            return problem
+        start = clip.start if start is None else max(start, ZERO)
+        return clip_overlap_problem(dest, [(start, start + clip.end - clip.start)],
+                                    [c for c in dest.clips if copy or c is not clip])
+
+    def merge_problem(self, from_id: str, into_id: str) -> str | None:
+        """Why one track may not be merged into another, or None when it may."""
+        src, dest = self.track(from_id), self.track(into_id)
+        if src is None or dest is None or src is dest:
+            return None
+        return clip_move_problem(src, dest) or clip_overlap_problem(dest, [(c.start, c.end) for c in src.clips])
+
+    def extent_problem(self, clip_id: str, start: Fraction, end: Fraction) -> str | None:
+        """Why a clip's visible edges may not move out to `start` and `end` (un-trimming), or None."""
+        found = self.find_clip(clip_id)
+        if found is None:
+            return None
+        track, clip = found
+        if start >= clip.start and end <= clip.end:
+            return None                          # only ever gets shorter
+        return clip_overlap_problem(track, [(start, end)], [c for c in track.clips if c is not clip])
+
     def move_clip_to_track(self, clip_id: str, track_id: str, offset: Fraction | None = None) -> None:
         """Move a clip to another track (and optionally a new position). Empty
         tracks are left in place; call remove_empty_tracks() when the gesture ends."""
@@ -366,8 +414,10 @@ class Workspace:
         dest.sort_clips()
 
     def new_track_for_clip(self, clip_id: str, index: int | None = None,
-                           like: Track | None = None) -> Track | None:
-        """Move a clip onto a new track named after `like` (default: the clip's current track)."""
+                           like: Track | None = None, in_place: bool = False) -> Track | None:
+        """Move a clip onto a new track named after `like` (default: the clip's current track). A
+        chord clip's new track is a chord track that exports as `like` does; it sorts to the other
+        chord tracks, unless `in_place` (see _add_track)."""
         found = self.find_clip(clip_id)
         if found is None:
             return None
@@ -375,7 +425,9 @@ class Workspace:
         like = like or src
         t = Track(id=new_id(), name=like.name, source_id=clip.source_id or src.source_id, clips=[],
                   original_name=like.original_name)
-        self._add_track(t, index)
+        if like.is_chords:
+            t.role, t.chord_export, t.auxiliary = like.role, like.chord_export, like.auxiliary
+        self._add_track(t, index, in_place)
         self.move_clip_to_track(clip_id, t.id)
         return t
 
@@ -427,17 +479,22 @@ class Workspace:
         track.sort_clips()
         return right
 
+    def previous_end(self, clip_id: str) -> Fraction | None:
+        """Where the clips before this one on its track end, or None when there are none."""
+        found = self.find_clip(clip_id)
+        if found is None:
+            return None
+        t, clip = found
+        return max((c.end for c in t.clips if c is not clip and c.start < clip.start), default=None)
+
     def snap_clip_to_previous(self, clip_id: str) -> bool:
         """Move a clip so it starts where the previous clip on its track ends.
         Returns False when there is no previous clip."""
-        found = self.find_clip(clip_id)
-        if found is None:
+        start = self.previous_end(clip_id)
+        if start is None:
             return False
-        t, clip = found
-        prev = [c for c in t.clips if c is not clip and c.start < clip.start]
-        if not prev:
-            return False
-        clip.set_start(max(c.end for c in prev))
+        t, clip = self.find_clip(clip_id)
+        clip.set_start(start)
         t.sort_clips()
         return True
 
@@ -465,6 +522,18 @@ class Workspace:
             return clip.trim_end > clip.trim_start + min_length
         raise ValueError(edge)
 
+    def trimmed_edges(self, clip: Clip, edge: str, time: Fraction,
+                      min_length: Fraction | None = None) -> tuple[Fraction, Fraction]:
+        """The (trim_start, trim_end) that trim_clip() would give a clip. Changes nothing."""
+        if min_length is None:
+            min_length = self._default_min_trim(clip)
+        t = time - clip.offset                      # clip time
+        if edge == "start":
+            return min(max(t, ZERO), max(clip.trim_end - min_length, clip.trim_start)), clip.trim_end
+        if edge == "end":
+            return clip.trim_start, max(min(t, clip.length), min(clip.trim_start + min_length, clip.trim_end))
+        raise ValueError(edge)
+
     def trim_clip(self, clip_id: str, edge: str, time: Fraction, min_length: Fraction | None = None) -> bool:
         """Move a clip's visible ``edge`` ("start" or "end") to workspace
         ``time``. The edge stays within the clip's full extent, and the two
@@ -474,20 +543,12 @@ class Workspace:
         if found is None:
             return False
         track, clip = found
-        if min_length is None:
-            min_length = self._default_min_trim(clip)
-        t = time - clip.offset                      # clip time
-        if edge == "start":
-            new = min(max(t, ZERO), max(clip.trim_end - min_length, clip.trim_start))
-            changed, clip.trim_start = new != clip.trim_start, new
-        elif edge == "end":
-            new = max(min(t, clip.length), min(clip.trim_start + min_length, clip.trim_end))
-            changed, clip.trim_end = new != clip.trim_end, new
-        else:
-            raise ValueError(edge)
-        if changed:
-            track.refresh_channels()
-        return changed
+        new = self.trimmed_edges(clip, edge, time, min_length)
+        if new == (clip.trim_start, clip.trim_end):
+            return False
+        clip.trim_start, clip.trim_end = new
+        track.refresh_channels()
+        return True
 
     def restore_clip(self, clip_id: str) -> bool:
         """Put both edges back to the clip's full extent."""

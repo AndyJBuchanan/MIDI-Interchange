@@ -242,11 +242,12 @@ def test_text_mode_is_the_default_and_round_trips_unchanged():
     assert kinds == [('marker', text) for _b, text in items]
 
 
-def test_text_events_keep_their_original_type():
+def test_text_events_are_written_as_markers():
     ws, t = workspace((0, 'C'), (4, 'G'), kind='text')
     tag(ws, t)
     mf = build_exports(ws, ExportOptions())[0].midi
-    assert {m.type for m in mf.tracks[1]} >= {'text'} and not any(m.type == 'marker' for m in mf.tracks[1])
+    assert [(m.type, m.text) for m in mf.tracks[1] if m.type in ('text', 'marker')] == [
+        ('marker', 'C'), ('marker', 'G')]
 
 
 def test_block_chords_each_held_to_the_next_with_x_and_the_end_silent():
@@ -390,13 +391,13 @@ def _blocks_copy(items, end=12):
     return ws
 
 
-def test_both_keeps_the_text_type_and_puts_the_export_channel_on_the_notes_only():
+def test_both_writes_markers_and_puts_the_export_channel_on_the_notes_only():
     ws, t = workspace((0, 'C'), (4, 'G'), kind='text', end=8)
     tag(ws, t, 'both')
     t.export_channel = 5
     mf = build_exports(ws, ExportOptions())[0].midi
     assert [(m.type, m.text) for m in track_by_name(mf, 'Chords') if m.type in ('text', 'marker')] == [
-        ('text', 'C'), ('text', 'G')]
+        ('marker', 'C'), ('marker', 'G')]
     assert {m.channel for m in track_by_name(mf, 'Chords (notes)') if m.type == 'note_on'} == {4}
 
 

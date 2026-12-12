@@ -18,6 +18,8 @@ Updated 2026-12-05.
 
 ## Suggested, not agreed
 
+- **Small fixes noted while testing the chord track** (owner, 2026-12-12; need the owner's agreement): a key to delete a clip; the range header text too dim; the track-name tooltip on big Cubase projects shows too much (only high-importance information); the file name of a single-file separate export ("Range 1 + Range 2.mid" though it holds only Range 2). Detail in the "Open items" section of [the chord track plan](plans/0.6.0/chord-track.md).
+
 - **GitHub Actions build for the Windows app** (2026-12-06): build the Windows release on GitHub instead of by hand on the Windows PC. The owner has this working in the `MazieSaver2` project (`../MazieSaver2`), which is the reference. Open points for the plan: how it fits the release skill's "both platforms build one named commit" rule, signing and secrets (kept out of the repository), and whether the workflow also runs the test suite.
 
 - **Export/drag filename decoration** (speculative, 2026-11-16: not sure it's needed):
@@ -42,6 +44,8 @@ Updated 2026-12-05.
   - **Before choosing:** search for existing products and trademarks with the name, and check the GitHub repository name is free. No domain or web page is planned.
 
 ## Later, after more real-world use
+
+- **Splitting chord events can lose chords** (bug, owner's observation 2026-12-10 while testing the chord track; to look at later, not yet reproduced or investigated).
 
 - **Editable chord tracks** (noted 2026-12-06, needs more thought): make a chord track's chords editable as clips, for example a one-way "Convert to MIDI track" that turns block chords into ordinary note clips, or a full chord-clip edit mode. Probably needs better clip editing first, such as joining clips. Not part of the [chord track](plans/0.6.0/chord-track.md) feature.
 - **Chord track enhancements** (noted 2026-12-06): voicing options, at least open and closed, as a per-track choice; and parsing clip names into chord tracks, probably together with chord track editing. See [the chord track plan](plans/0.6.0/chord-track.md).

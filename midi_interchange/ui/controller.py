@@ -7,14 +7,14 @@ from PySide6.QtCore import QObject, Signal
 
 from ..core import controllers as ctlr
 from ..core import chords
-from ..core.document import Track, Workspace, clip_move_problem
+from ..core.document import Track, Workspace
 from ..core.export_smf import (ExportMode, ExportOptions, ExportResult, build_exports, export_name,
                                export_tracks, written_tracks)
 from ..core.import_smf import ImportError_
 from ..interchange.readers import read_payload
 from ..core.mirror import carry_over
 from ..core.names import quoted, range_label
-from ..core.placement import Placement, place_imports
+from ..core.placement import Placement, place_imports, plan_drop
 from ..core.ranges import Range
 from ..core.timing import SnapSetting, ZERO
 from ..interchange.payload import Payload
@@ -84,6 +84,8 @@ class Controller(QObject):
     def abandon_gesture(self, mark: tuple[list, list]) -> None:
         """Cancel a gesture that has made its checkpoint: put the workspace back as it was,
         with no undo step or redo entry left behind and the earlier history intact."""
+        if not self._undo or (mark[0] and self._undo[-1] is mark[0][-1]):
+            return                       # its step was undone while it went on: already back
         snap, sel = self._undo[-1]
         self._undo, self._redo = list(mark[0]), list(mark[1])
         self._apply(snap, sel)
@@ -204,6 +206,8 @@ class Controller(QObject):
         if self._blocked("import"):
             return []
         parsed, errors = self.parse_payloads(payloads)
+        if parsed and self._refused(plan_drop(self.ws, parsed, placement or Placement()).refused):
+            return errors
         if parsed:
             self.checkpoint()
             had_tempo = self.ws.tempo_source_id
@@ -248,13 +252,12 @@ class Controller(QObject):
         self.message.emit("New workspace (Undo brings the previous one back)")
 
     # -- clips -------------------------------------------------------------
-    def _clip_refused(self, src: Track, dest: Track | None) -> bool:
-        """True (with the reason in the status bar) when clips may not go from src to dest
-        (None: a new track). Nothing has changed and no undo step has been made."""
-        problem = clip_move_problem(src, dest)
+    def _refused(self, problem: str | None) -> bool:
+        """True (with the reason in the status bar) when there is a reason an edit may not be made
+        (the workspace's ``*_problem`` methods). Call it before changing anything or checkpointing."""
         if problem:
             self.message.emit(problem)
-        return problem is not None
+        return bool(problem)
 
     def move_clip_live(self, clip_id: str, offset: Fraction, track_id: str | None = None) -> None:
         """Live clip move during a drag (caller checkpoints once at drag start)."""
@@ -266,26 +269,33 @@ class Controller(QObject):
         src, clip = found
         offset = max(offset, ZERO)
         dest = track_id or src.id
-        if dest != src.id and self._clip_refused(src, self.ws.track(dest)):
-            return
         if offset != clip.start or dest != src.id:
+            if self._refused(self.ws.place_problem(clip_id, dest, offset)):
+                return
             self.ws.move_clip_to_track(clip_id, dest, offset)
             self.tracksChanged.emit()
 
-    def trim_clip_live(self, clip_id: str, edge: str, time: Fraction, bypass_snap: bool = False) -> None:
+    def trim_clip_live(self, clip_id: str, edge: str, time: Fraction, bypass_snap: bool = False) -> str | None:
         """Live edge trim during a drag (caller checkpoints once at drag start).
         The edge snaps like a clip move; Shift bypasses. It stays within the
         clip's full extent and keeps a minimum length of one snap step (one
-        tick when the snap is bypassed or off)."""
+        tick when the snap is bypassed or off). Returns why the edge may not go
+        there (onto a neighbour on a chord track), having changed nothing; the
+        caller says so if the drag ends there."""
         if self._blocked():
-            return
+            return None
         found = self.ws.find_clip(clip_id)
         if found is None:
-            return
+            return None
         _track, clip = found
-        time = self.snap_time(time, bypass_snap)
-        if self.ws.trim_clip(clip_id, edge, time, self._min_trim(clip, bypass_snap)):
+        time, least = self.snap_time(time, bypass_snap), self._min_trim(clip, bypass_snap)
+        start, end = self.ws.trimmed_edges(clip, edge, time, least)
+        problem = self.ws.extent_problem(clip_id, clip.offset + start, clip.offset + end)
+        if problem:
+            return problem
+        if self.ws.trim_clip(clip_id, edge, time, least):
             self.tracksChanged.emit()
+        return None
 
     def trim_can_move(self, clip_id: str, edge: str, direction: int, bypass_snap: bool = False) -> bool:
         """Whether a trim drag's edge can still move that way (the workspace owns the limits)."""
@@ -341,12 +351,19 @@ class Controller(QObject):
         found = self.ws.find_clip(clip_id)
         if found is None or not found[1].is_trimmed:
             return
+        if self._refused(self.ws.extent_problem(clip_id, found[1].full_start, found[1].full_end)):
+            return
         self.checkpoint()
         self.ws.restore_clip(clip_id)
         self.tracksChanged.emit()
 
     def end_clip_gesture(self) -> None:
-        if self.ws.remove_empty_tracks():
+        """Tidy up after a clip drag: emptied tracks go, and a chord track the drag made at the
+        bottom, under the mouse, joins the other chord tracks at the top."""
+        before = [t.id for t in self.ws.tracks]
+        self.ws.remove_empty_tracks()
+        self.ws.normalise_order()
+        if before != [t.id for t in self.ws.tracks]:
             self.tracksChanged.emit()
 
     def move_clip_to_track(self, clip_id: str, track_id: str | None) -> None:
@@ -356,7 +373,7 @@ class Controller(QObject):
         found = self.ws.find_clip(clip_id)
         if found is None:
             return
-        if self._clip_refused(found[0], self.ws.track(track_id) if track_id else None):
+        if self._refused(self.ws.place_problem(clip_id, track_id)):
             return
         self.checkpoint()
         if track_id is None:
@@ -382,7 +399,9 @@ class Controller(QObject):
         found = self.ws.find_clip(clip_id)
         if not found:
             return None
-        if track_id and self._clip_refused(found[0], self.ws.track(track_id)):
+        track, clip = found
+        if self._refused(self.ws.place_problem(clip_id, track_id or track.id,
+                                               clip.end if offset is None else offset, copy=True)):
             return None
         if checkpoint:
             self.checkpoint()
@@ -395,6 +414,9 @@ class Controller(QObject):
             return
         found = self.ws.find_clip(clip_id)
         if found is None:
+            return
+        start = self.ws.previous_end(clip_id)
+        if start is not None and self._refused(self.ws.place_problem(clip_id, found[0].id, start)):
             return
         snap = self.ws.snapshot()
         if self.ws.snap_clip_to_previous(clip_id):
@@ -410,7 +432,7 @@ class Controller(QObject):
         if self._blocked():
             return
         if self.ws.track(from_id) and self.ws.track(into_id) and from_id != into_id:
-            if self._clip_refused(self.ws.track(from_id), self.ws.track(into_id)):
+            if self._refused(self.ws.merge_problem(from_id, into_id)):
                 return
             self.checkpoint()
             self.ws.merge_tracks(from_id, into_id)
@@ -591,7 +613,7 @@ class Controller(QObject):
         return True
 
     def set_chord_export(self, track_id: str, mode: str) -> None:
-        """How a chord track exports: "text" (its events as they came), "blocks" (block chords) or
+        """How a chord track exports: "text" (its events, as markers), "blocks" (block chords) or
         "both" (the events, and the block chords on a note track beside them)."""
         if mode not in chords.EXPORT_MODES:
             raise ValueError("Chord export must be 'text', 'blocks' or 'both'")

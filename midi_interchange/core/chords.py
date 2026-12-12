@@ -2,7 +2,9 @@
 
 Design: docs/plans/0.6.0/chord-track.md. A chord track is a track whose events
 are all markers or text and (at least 75% of them) chord names. It exports as
-those events (default) or as block chords made from the names.
+those events, always written as markers (default), or as block chords made from
+the names. It holds one chord at a time, so its clips can't overlap
+(document.clip_overlap_problem).
 
 Parsing accepts the notations people use in markers and text, not only one
 DAW's spelling. Text that is not recognised returns None: it is skipped, never
@@ -298,20 +300,29 @@ def unparsed_count(tracks: Iterable[Track]) -> int:
 def clip_chords(clip: Clip) -> list[tuple[Fraction, Fraction, Chord, Event]]:
     """A clip's chords as (start, end, chord, event) in workspace time, inside its trims.
     Each chord is held to the next chord name (X included: it ends the one before and sounds
-    nothing), the last to the clip's visible end. Names that don't parse are skipped.
+    nothing), the last to the clip's visible end. A clip trimmed at the left starts with the
+    chord in force at its new edge: that entry starts at the edge, its event (which is before
+    it) unchanged. Names that don't parse are skipped.
     No-chord entries are returned so callers can tell silence from a gap; they have no notes."""
     lo, hi = clip.start, clip.end
     parsed: list[tuple[Fraction, Chord, Event]] = []
+    held: tuple[Chord, Event] | None = None          # in force at the trimmed edge
     for e in clip.events:
         text = event_text(e)
         if text is None:
             continue
         t = e.time + clip.offset
-        if t < lo or t >= hi:
+        if t >= hi:
             continue
         chord = parse_chord(text)
-        if chord is not None:
+        if chord is None:
+            continue
+        if t < lo:
+            held = (chord, e)
+        else:
             parsed.append((t, chord, e))
+    if held is not None and (not parsed or parsed[0][0] > lo):
+        parsed.insert(0, (lo, *held))
     out = []
     for i, (t, chord, e) in enumerate(parsed):
         end = parsed[i + 1][0] if i + 1 < len(parsed) else hi
@@ -322,10 +333,11 @@ def clip_chords(clip: Clip) -> list[tuple[Fraction, Fraction, Chord, Event]]:
 def sounding_chords(clip: Clip, lo: Fraction, hi: Fraction | None
                     ) -> Iterator[tuple[Fraction, Fraction, Chord, Event, Fraction]]:
     """Chords with notes that sound in [lo, hi) (hi None: unbounded), cut to it:
-    (start, end, chord, event, uncut start)."""
+    (start, end, chord, event, uncut start). The uncut start is the event's own time, so a chord
+    cut by a left trim counts as cut, as a note does."""
     for a, b, chord, e in clip_chords(clip):
         if chord.is_none:
             continue
         a2, b2 = max(a, lo), (b if hi is None else min(b, hi))
         if b2 > a2:
-            yield a2, b2, chord, e, a
+            yield a2, b2, chord, e, min(a, e.time + clip.offset)

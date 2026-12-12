@@ -21,7 +21,7 @@ Chords are useful MIDI material that most DAWs keep outside their MIDI parts: Cu
 
 ### Export mode, per track
 
-- **Text events** (default): each event is written back as it arrived, marker as marker and text as text. A round trip is unchanged.
+- **Marker events** (default; first called "Text events"): the events are written as markers, even those that arrived as text (owner, 2026-12-12, [plan](chord-track-clip-behaviour.md)). The clips keep their own event type.
 - **Block chords:** each chord is written as notes held from its start until the next chord. The last chord lasts to the end of its clip or range. "X" and gaps are silence.
 - **Voicing:** one fixed rule, no options. Close position from the root around C3 (C3 is MIDI 60, middle C), tensions added above, and always one bass note an octave below the root: the root itself, or the slash bass note for a slash chord (owner, 2026-12-06), so plain and slash chords move alike.
 - **Channel and velocity** (assumed): the track's export channel, a fixed velocity of 80.
@@ -30,8 +30,9 @@ Chords are useful MIDI material that most DAWs keep outside their MIDI parts: Cu
 ### Clips and a chord track (owner, 2026-12-09; [plan](chord-track-refuses-non-chord-clips.md))
 
 - **A tagged chord track is closed to ordinary clips, in all export modes.** Clip edits are allowed only within a chord track and between tagged chord tracks.
-- **In:** a clip from a non-chord track can't go into a chord track (Merge Into, Move Clip to Track, lane drag, copy-drag). **Within:** a chord track's clips can be moved, trimmed, split, copied, deleted and muted in it. **Between chord tracks:** moving, copying and merging are allowed, and a clip keeps its own event type. **Out:** a chord clip can't go to a normal track or a new track.
-- A refused drag leaves the clip on its lane (only its time follows) and the status bar gives the reason on release. Refused menu items are greyed out with the reason as the tooltip. Untag the track to put anything else there.
+- **In:** a clip from a non-chord track can't go into a chord track (Merge Into, Move Clip to Track, lane drag, copy-drag). **Within:** a chord track's clips can be moved, trimmed, split, copied, deleted and muted in it. **Between chord tracks:** moving, copying and merging are allowed, and a clip keeps its own event type. **Out:** a chord clip can't go to a normal track. On a new track it makes a new chord track (owner, 2026-12-12).
+- **No overlaps** (owner, 2026-12-12, [plan](chord-track-clip-behaviour.md)): clips on a chord track may touch but not overlap; an edit that would overlap them is refused. Trimming a clip's left edge keeps the chord in force there.
+- A refused drag leaves the clip on the lane the drag started on (only its time follows) and the status bar gives the reason on release. Refused menu items are greyed out with the reason as the tooltip. Untag the track to put anything else there.
 - A dropped file's track joins a same-named chord track only if it passes the tagging rules (markers or text, at least 75% chord names); otherwise it becomes a new track.
 - Mirror mode and old sessions are unchanged (a session that already holds notes in a chord track loads as it was).
 
@@ -234,3 +235,27 @@ All saved from Cubase 16, each with a screenshot of the chord track:
    - Block chords play the same notes either way.
 
 Ditty, GA and Beat003vs are real-world checks.
+
+## Open items from the owner's testing (2026-12-10 to 2026-12-12)
+
+Recorded from the notes the owner wrote in `TEST_CHECKLIST.md` (sections 8x to 8aa). Overlap, the left trim, the refused drag, the new chord track and marker export were agreed and **built on 2026-12-12** ([plan](chord-track-clip-behaviour.md)). The rest is not agreed or built: each needs the owner's decision before work starts.
+
+**Design gap: overlapping chord clips.** A chord track has at most one chord in force at any moment. Today clips on a chord track can overlap (Duplicate, copy-drag, a drop on top of a clip, Merge Into between chord tracks), and both clips' chords are exported: text mode writes both clips' names interleaved, block mode sounds both chords at once. Gaps between clips are silence. Overlap has no meaning for a chord track.
+- **Decided (owner, 2026-12-12): refuse it.** An edit that would put a chord clip on top of another clip on the same chord track (move, copy-drag, Duplicate, drop, Merge Into between chord tracks) is refused with a reason in the status bar, like the other chord-track refusals, and changes nothing. Merge Into between chord tracks is refused if any clips would overlap. Not built yet. Open: what happens to a session that already holds overlapping chord clips (D7 left old sessions alone on load), and whether a drop that lands on a clip exactly (same start and end) still replaces it, as drops do elsewhere.
+
+**Related: trimming a chord clip's left edge removes the chord that was in force there** (owner, 8aa.3, all three export modes). The chord should keep sounding from the new edge, as the range export already carries the chord in force at a range start. The right edge is fine.
+
+**Bugs and changes noted**
+- **8aa.1, untagged marker track dragged onto the chord lane (owner):** the clip lands on the track below the chord track. Confirmed 2026-12-12: while dragging, the clip passes over an allowed lane (Melody) and moves there live, and a later refused lane then "stays put" on that lane, not on the lane it started from. D5 says it stays on its previous lane: it should return to where the drag began.
+- **8aa.2, a chord clip dragged to empty space (owner: "this is wrong, dragging to an empty area should create a new tagged chord clip"):** it should create a new tagged chord track, not be refused. This contradicts D3 above, which refused New Track for a chord clip. Likely the same for the clip menu's **New Track**.
+- **Chord events are ALWAYS exported as markers (owner, 2026-12-12, explicit: "text/marker chords should always be exported as markers").** Cubase does not load text events as markers or anything useful, so a chord track whose events came in as text must still write markers. This supersedes "Text events (as imported)" and the "known and accepted" note in 8w group 4. Applies to every chord track export that writes the events (text/marker mode and the events half of Both), whole or range. Plan: see `chord-track-clip-behaviour.md`.
+- **8z.3, file name (owner asked "did we discuss this?"):** no. With **separate files**, when only one range has anything, the file is named "Range 1 + Range 2.mid" (the joined name of all ranges) though it holds only Range 2. A side effect of leaving empty ranges out. Proposal: name it after the range it holds ("Range 2.mid").
+- **8aa.1, deleting a clip (owner):** only the right-click menu deletes a clip; improve (a key).
+- **8z.2, range header text (owner):** too dim; should be closer to the drag handle's brightness.
+- **8y.3, track name tooltip (owner):** on `BBCSO_Woodwinds101-App01-MacBook.cpr` it holds too much (the names of 100 disabled tracks). Show only high-importance information; Source Info has the rest.
+- **8y.1, splitting chord clips can lose chords (owner):** also in `ROADMAP.md`. Not reproduced.
+
+**Owner's answers recorded**
+- 8x.6: Cubase turned the exported chord events into a marker track with the right chord at each bar (the owner's answer to "markers or text?" was "whatever just happened there is fine"). The 2026-12-12 rule above (always markers) is the firm decision.
+- 8x.4: Cubase also fails to recreate Cdim from our block chords, so the cause is not on our side.
+- 8z.4: Cubase imports the Lyrics track as lyrics; Reason ignores it, as expected.

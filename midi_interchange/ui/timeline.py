@@ -807,7 +807,10 @@ class Timeline(QAbstractScrollArea):
                     label = fm.elidedText(text.strip(), Qt.ElideRight, max(int(x1 - x0 - 6), 0))
                     p.drawText(QPointF(x0 + 3, top + fm.ascent()), label)
             return
-        events = [(off + t, text) for t, kind, text in render.texts if kind in chords.TAGGABLE_KINDS]
+        # a clip trimmed at the left starts with the chord in force at its edge, as its export does
+        events = [(float(a), display_text(e.msg)) for a, _b, _c, e in chords.clip_chords(clip)[:1]
+                  if e.time < clip.trim_start]
+        events += [(off + t, text) for t, kind, text in render.texts if kind in chords.TAGGABLE_KINDS]
         for k, (ta, text) in enumerate(events):
             tb = events[k + 1][0] if k + 1 < len(events) else end
             if tb < t0 or ta > t1:
@@ -1273,12 +1276,14 @@ class Timeline(QAbstractScrollArea):
                           "checkpointed": False}
             self.viewport().setCursor(Qt.ClosedHandCursor)
         elif hit[0] == "clip_edge":
+            clip = self.ctl.ws.find_clip(hit[2])[1]
+            self._drag = {"kind": "trim", "cid": hit[2], "edge": hit[3], "history": self.ctl.history_mark(),
+                          "from": clip.start if hit[3] == "start" else clip.end, "refused": None}
             self.ctl.checkpoint()
-            self._drag = {"kind": "trim", "cid": hit[2], "edge": hit[3]}
         elif hit[0] == "clip" and self._clip_action(e.modifiers()) in ("move", "copy"):
             track = self.ctl.ws.track(hit[1])
             clip = next(c for c in track.clips if c.id == hit[2])
-            self._drag = {"kind": "clip", "cid": hit[2], "orig_off": clip.start, "origin": track.copy(),
+            self._drag = {"kind": "clip", "cid": hit[2], "orig_cid": hit[2], "orig_off": clip.start, "origin": track.copy(),
                           "copy": self._clip_action(e.modifiers()) == "copy",
                           "grab": quantize(self.t_of(pos.x())) - clip.start, "checkpointed": False}
             self.viewport().setCursor(self._copy_cursor if self._drag["copy"] else Qt.SizeAllCursor)
@@ -1327,7 +1332,9 @@ class Timeline(QAbstractScrollArea):
             self._drag_clip(x, y, bypass)
             return
         if d["kind"] == "trim":
-            self.ctl.trim_clip_live(d["cid"], d["edge"], quantize(max(self.t_of(x), 0.0)), bypass)
+            d["refused"] = self.ctl.trim_clip_live(d["cid"], d["edge"], quantize(max(self.t_of(x), 0.0)), bypass)
+            if d["refused"]:                     # back to where the drag began, as a refused move goes
+                self.ctl.trim_clip_live(d["cid"], d["edge"], d["from"], True)
             return
         t = self.time_at(x, bypass)
         if d["kind"] == "create":
@@ -1367,13 +1374,20 @@ class Timeline(QAbstractScrollArea):
                 self.ctl.update_range(r.id, start=new_start, end=new_start + r.length)
 
     def _drag_clip(self, x: float, y: float | None, shift: bool) -> None:
-        """Shift bypasses snap on the source track and locks time on other tracks."""
+        """Shift bypasses snap on the source track and locks time on other tracks.
+
+        A lane that refuses the clip puts it back on the lane the drag started on, where only its
+        time follows the mouse. A place that refuses it (onto another clip on a chord track) puts
+        the workspace back as it was before the drag. Either may be only passed over: the reason is
+        said once, if the drag ends there."""
         d = self._drag
         ws = self.ctl.ws
         found = ws.find_clip(d["cid"])
         if found is None:
             return
         cur_track, clip = found
+        origin = ws.track(d["origin"].id)            # an emptied track stays until the drag ends
+        pending_copy = d["copy"] and not d["checkpointed"]   # the copy isn't made yet
         dest_id: str | None = cur_track.id
         to_new = False
         if y is not None and y >= self.header_h():
@@ -1384,40 +1398,51 @@ class Timeline(QAbstractScrollArea):
                 # below the last lane: a new track, unless the clip already sits alone on the
                 # last one (a new track there would look identical once the old one is removed)
                 last = ws.tracks[-1] if ws.tracks else None
-                pending_copy = d["copy"] and not d["checkpointed"]   # the copy isn't made yet
                 to_new = not (last is cur_track and len(cur_track.clips) == 1 and not pending_copy)
                 dest_id = None if to_new else cur_track.id
-        # D5: a lane or new track that refuses the clip counts as the current track; the reason
-        # is given once, on release
-        d["refused"] = None                  # only a refusal still in force at release is reported
-        problem = clip_move_problem(cur_track, None if to_new else ws.track(dest_id))
+        # only a refusal still in force at release is reported
+        problem = d["refused"] = clip_move_problem(origin, None if to_new else ws.track(dest_id))
         if problem:
-            d["refused"] = problem
-            to_new, dest_id = False, cur_track.id
-        if shift and (to_new or dest_id != d["origin"].id):
+            to_new, dest_id = False, origin.id
+        if shift and (to_new or dest_id != origin.id):
             new_off = d["orig_off"]
         else:
             raw = quantize(max(self.t_of(x), 0.0)) - d["grab"]
             new_off = max(self.ctl.snap_time(max(raw, ZERO), shift), ZERO)
         if new_off == clip.start and dest_id == cur_track.id and not to_new:
             return
-        if not d["checkpointed"]:
-            if d["copy"] and problem:        # a refused copy-drag makes no copy
+        if pending_copy and problem:         # a refused copy-drag makes no copy
+            return
+        if not to_new:
+            overlap = ws.place_problem(d["cid"], dest_id, new_off, copy=pending_copy)
+            if overlap:
+                d["refused"] = problem or overlap
+                self._take_back(d)
                 return
+        if not d["checkpointed"]:
             d["history"] = self.ctl.history_mark()
             self.ctl.checkpoint()
             d["checkpointed"] = True
-            if d["copy"]:
-                dup = self.ctl.duplicate_clip(d["cid"], offset=clip.start, checkpoint=False)
-                if dup is None:
-                    return
-                d["cid"] = dup
+            if d["copy"]:                    # made on top of the original; placed below, before it shows
+                d["cid"] = ws.duplicate_clip(d["cid"], clip.start).id
         if to_new:
-            ws.new_track_for_clip(d["cid"], like=d["origin"])
+            # A new chord track stays down here, under the mouse, until the drag ends (end_clip_gesture)
+            ws.new_track_for_clip(d["cid"], like=d["origin"], in_place=True)
             self.ctl.move_clip_live(d["cid"], new_off)
             self.ctl.tracksChanged.emit()
         else:
             self.ctl.move_clip_live(d["cid"], new_off, dest_id)
+
+    def _take_back(self, d: dict) -> None:
+        """Undo what a clip drag has done so far, leaving no undo step; the drag itself goes on."""
+        if d["checkpointed"]:
+            self.ctl.abandon_gesture(d["history"])
+            d["checkpointed"], d["cid"] = False, d["orig_cid"]
+
+    def _back_at_start(self, d: dict) -> bool:
+        """Whether a dragged clip is where the drag began."""
+        found = self.ctl.ws.find_clip(d["cid"])
+        return found is not None and found[0].id == d["origin"].id and found[1].start == d["orig_off"]
 
     def mouseReleaseEvent(self, e: QMouseEvent) -> None:
         rid, self._arrow_press = self._arrow_press, None
@@ -1432,11 +1457,14 @@ class Timeline(QAbstractScrollArea):
         if d is None:
             return
         if d["kind"] == "clip" and d["checkpointed"]:
-            if d["copy"] and d.get("refused"):   # released refused after the copy was made: take it back
-                self.ctl.abandon_gesture(d["history"])
+            # released refused: a copy is taken back, and a move that changed nothing leaves no undo step
+            if d["refused"] and (d["copy"] or self._back_at_start(d)):
+                self._take_back(d)
             else:
                 self.ctl.end_clip_gesture()
-        if d["kind"] == "clip" and d.get("refused"):
+        if d["kind"] == "trim" and d["refused"]:
+            self.ctl.abandon_gesture(d["history"])
+        if d["kind"] in ("clip", "trim") and d.get("refused"):
             self.ctl.message.emit(d["refused"])
         if d["kind"] == "create":
             if d["rid"] is None:

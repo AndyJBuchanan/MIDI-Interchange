@@ -13,7 +13,6 @@ from PySide6.QtWidgets import (QApplication, QComboBox, QFileDialog, QHBoxLayout
                                QVBoxLayout, QWidget)
 
 from ..core import chords
-from ..core.document import clip_move_problem
 from ..core import controllers as ctlr
 
 from ..core.import_smf import ImportError_
@@ -601,7 +600,9 @@ class MainWindow(QMainWindow):
             label = f"Onto “{tgt.name}” (and other tracks) at {bbt} if the names match, else new track(s)"
         else:
             plan = plan_drop(self.ctl.ws, self._drag_parsed or [], pl)
-            if plan.matching:
+            if plan.refused:
+                label = plan.refused
+            elif plan.matching:
                 label = f"Onto {quoted(t.name for t in plan.onto())} at {bbt}"
                 if plan.new_names:
                     label += f", {len(plan.new_names)} new track(s)"
@@ -982,21 +983,25 @@ class MainWindow(QMainWindow):
         if self.ctl.mirroring:          # clips are read-only: the track's actions are on its colour box
             return
         m.addAction("Unmute Clip\tM" if clip.muted else "Mute Clip\tM", lambda: self.ctl.toggle_clip_mute(clip_id))
-        m.addAction("Duplicate Clip (after it)", lambda: self.ctl.duplicate_clip(clip_id))
+        a = m.addAction("Duplicate Clip (after it)", lambda: self.ctl.duplicate_clip(clip_id))
+        self._grey_if(m, a, ws.place_problem(clip_id, track.id, clip.end, copy=True))
         a = m.addAction("Butt Against Previous Clip", lambda: self.ctl.snap_clip_to_previous(clip_id))
-        a.setEnabled(any(c is not clip and c.start < clip.start for c in track.clips))
+        previous = ws.previous_end(clip_id)
+        a.setEnabled(previous is not None)
+        if previous is not None:
+            self._grey_if(m, a, ws.place_problem(clip_id, track.id, previous))
         if clip.is_trimmed:
-            m.addAction("Restore Full Clip", lambda: self.ctl.restore_clip(clip_id))
+            a = m.addAction("Restore Full Clip", lambda: self.ctl.restore_clip(clip_id))
+            self._grey_if(m, a, ws.extent_problem(clip_id, clip.full_start, clip.full_end))
         mv = m.addMenu("Move Clip to Track")
         mv.setToolTipsVisible(True)
         for t in ws.tracks:
             if t.id != track.id:
                 a = mv.addAction(t.name, lambda tid=t.id: self.ctl.move_clip_to_track(clip_id, tid))
-                self._grey_if(a, clip_move_problem(track, t))
+                self._grey_if(mv, a, ws.place_problem(clip_id, t.id))
         if len(ws.tracks) > 1:
             mv.addSeparator()
-        a = mv.addAction("New Track", lambda: self.ctl.move_clip_to_track(clip_id, None))
-        self._grey_if(a, clip_move_problem(track, None))
+        mv.addAction("New Track", lambda: self.ctl.move_clip_to_track(clip_id, None))
         m.addAction("Delete Clip", lambda: self.ctl.delete_clip(clip_id))
         m.exec(global_pos)
 
@@ -1020,7 +1025,7 @@ class MainWindow(QMainWindow):
         for o in ws.tracks:
             if o.id != track_id:
                 a = mg.addAction(o.name, lambda oid=o.id: self.ctl.merge_tracks(track_id, oid))
-                self._grey_if(a, clip_move_problem(t, o))
+                self._grey_if(mg, a, ws.merge_problem(track_id, o.id))
         mg.setEnabled(len(ws.tracks) > 1)
         m.addSeparator()
         self._add_chord_actions(m, t)
@@ -1037,9 +1042,10 @@ class MainWindow(QMainWindow):
         return True
 
     @staticmethod
-    def _grey_if(action, problem: str | None) -> None:
+    def _grey_if(menu: QMenu, action, problem: str | None) -> None:
         """Grey a menu item out with the reason as its tooltip."""
         if problem:
+            menu.setToolTipsVisible(True)
             action.setEnabled(False)
             action.setToolTip(problem)
             action.setStatusTip(problem)
@@ -1057,7 +1063,7 @@ class MainWindow(QMainWindow):
             m.setToolTipsVisible(True)
         sub = m.addMenu("Export Chords As")
         sub.setEnabled(t.is_chords)
-        for text, mode in (("Text events (as imported)", "text"), ("Block chords (notes)", "blocks"),
+        for text, mode in (("Marker events", "text"), ("Block chords (notes)", "blocks"),
                            ("Both: events and block chords", "both")):
             a = sub.addAction(text, lambda checked=False, v=mode: self.ctl.set_chord_export(t.id, v))
             a.setCheckable(True)

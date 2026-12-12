@@ -101,7 +101,7 @@ def test_export_mode_choice_is_in_the_menu(win):
     win.ctl.set_chord_track(t.id, True)
     sub = action(track_menu(win, t.id), 'Export Chords As').menu()
     assert [(a.text(), a.isChecked()) for a in sub.actions()] == [
-        ('Text events (as imported)', True), ('Block chords (notes)', False),
+        ('Marker events', True), ('Block chords (notes)', False),
         ('Both: events and block chords', False)]
     sub.actions()[1].trigger()
     assert win.ctl.ws.track(t.id).chord_export == 'blocks'

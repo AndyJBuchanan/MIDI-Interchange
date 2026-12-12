@@ -13,7 +13,7 @@ Range boundary policy (half-open ranges [s, e)):
   bank select precedes program change and RPN/NRPN sequences stay intact).
   The latest key signature is carried too. Polyphonic aftertouch and SysEx
   are not carried (their state is note- or device-specific).
-* On a chord track exported as text events, the chord in force at s (the latest
+* On a chord track exported as marker events, the chord in force at s (the latest
   chord name before it, X included) is written at s too, unless a chord name
   starts exactly at s. That keeps the events matching the block chords, which
   are cut to the range and so sound from s.
@@ -43,8 +43,10 @@ Clip trims (edge trims) use these same rules, from the same code
 to the clip's visible edges, where a trim is set. A note that started before
 the trimmed start follows ``partial_notes``, a note running past the trimmed
 end is released there, the settings in force are written at the window's
-start, and lyrics, text and markers outside the trims are dropped. A whole
-export writes untrimmed clips exactly as imported and sends only trimmed
+start, and lyrics, text and markers outside the trims are dropped. A chord
+track's clip starts with the chord in force at its trimmed edge, as names and
+as block chords, held to the next chord. A whole export writes untrimmed clips
+exactly as imported (but see chord tracks below) and sends only trimmed
 clips through this code (over an open-ended segment).
 
 Track selection: a whole export takes the enabled tracks (the track toggles).
@@ -58,9 +60,10 @@ when no range that includes it gives it content (above).
 Chord tracks (core/chords.py) sort to the top of every export. One set to export as block
 chords writes each chord as notes, held to the next chord name (the last to the end of its clip
 or range; X and gaps are silence), through the same edge rules as notes; the text events
-themselves are not written. A track set to export both is written twice: as an ordinary
-track with its events as they came, and, right after it, a note track named "<name> (notes)"
-holding the block chords. A track set to export text is exported as any other track.
+themselves are not written. A track set to export both is written twice: as a track with its
+events, and, right after it, a note track named "<name> (notes)" holding the block chords. A
+chord track's events are always written as markers, even those that came in as text: DAWs read
+markers and ignore text events. Only the file differs; the clips keep their own event type.
 
 Trim: content is defined as notes and lyrics. "Trim" removes leading and
 trailing time without content from the assembled output as a whole: all tracks
@@ -400,8 +403,13 @@ def _whole(ws: Workspace, tracks: list[Track], partial_notes: bool = True) -> mi
                 continue
             for ev in clip.events:
                 items.append(_Item(clip.offset + ev.time, (0, ci, ev.seq), ev.msg))
-        items.extend(_extract_clips([c for c in track.clips if c.is_trimmed], whole, 0, partial_notes,
+        # On a chord track trimmed clips sort last, so that a chord held from a trimmed edge follows a
+        # name at the very end of the clip before.
+        items.extend(_extract_clips([c for c in track.clips if c.is_trimmed], whole,
+                                    len(track.clips) if track.is_chords else 0, partial_notes,
                                     carry_chord=track.is_chords))
+        if track.is_chords:
+            items = _as_markers(items)
         out_tracks.append((track, items, track.end))
         if writes_both(track):
             out_tracks.append((_notes_twin(track), _chord_items(track.clips, whole, 0, partial_notes), track.end))
@@ -486,7 +494,14 @@ def _state_key(msg: Msg) -> tuple | None:
 def _extract(track: Track, seg: _Segment, si: int, partial_notes: bool) -> list[_Item]:
     if is_block_track(track):
         return _chord_items(track.clips, seg, si, partial_notes)
-    return _extract_clips(track.clips, seg, si, partial_notes, carry_chord=track.is_chords)
+    items = _extract_clips(track.clips, seg, si, partial_notes, carry_chord=track.is_chords)
+    return _as_markers(items) if track.is_chords else items
+
+
+def _as_markers(items: list[_Item]) -> list[_Item]:
+    """A chord track's events as they are written: its text and cue events become markers."""
+    return [replace(it, msg=mido.MetaMessage("marker", text=it.msg.text))
+            if it.msg.type in chords.TAGGABLE_KINDS and it.msg.type != "marker" else it for it in items]
 
 
 def _notes_twin(track: Track) -> Track:
@@ -524,7 +539,8 @@ def _extract_clips(clips: list[Clip], seg: _Segment, si: int, partial_notes: boo
     """The edge rules (module docstring). Each clip is cut to its own window
     (the segment within the clip's trims); settings are carried to the start
     of that window, merged across clips that share it. ``carry_chord`` (a chord track
-    exporting its events) carries the chord name in force there too."""
+    exporting its events) carries the chord name in force there too: that of the clip the
+    window starts in, before any left over from a clip that has ended."""
     s, dst = seg.start, seg.dst
 
     def out_time(t: Fraction) -> Fraction:
@@ -532,7 +548,8 @@ def _extract_clips(clips: list[Clip], seg: _Segment, si: int, partial_notes: boo
 
     items: list[_Item] = []
     state: dict[tuple, tuple[Fraction, int, Event]] = {}     # (window start, key) -> latest event before it
-    chord_starts: set[Fraction] = set()                      # window starts where a chord name begins
+    chord_starts: dict[Fraction, bool] = {}                  # window starts where a chord name begins -> in a clip covering it
+    held: dict[Fraction, tuple[bool, Fraction, int, Event]] = {}     # window start -> (from a clip covering it, the chord)
     for clip in clips:
         if clip.muted:
             continue
@@ -541,6 +558,7 @@ def _extract_clips(clips: list[Clip], seg: _Segment, si: int, partial_notes: boo
         if seg.end is not None and lo >= seg.end:
             continue
         cut_end = clip.end if clip.trim_end < clip.length else None   # settings after a trimmed end are gone
+        covers = clip.start <= lo < clip.end
         notes, orphans = pair_notes(clip.events, clip.length)
         orphan_ids = {id(o) for o in orphans}
         for n, ns, ne in _sounding(clip, lo, hi, notes):
@@ -563,19 +581,26 @@ def _extract_clips(clips: list[Clip], seg: _Segment, si: int, partial_notes: boo
             if t >= lo and (hi is None or t < hi):
                 items.append(_Item(out_time(t), (si, 1, ev.seq), m))
                 if carry_chord and t == lo and _is_chord_name(ev):
-                    chord_starts.add(lo)
+                    chord_starts[lo] = covers or chord_starts.get(lo, False)
             elif t < lo and (cut_end is None or t < cut_end):
-                k = ("chord",) if carry_chord and _is_chord_name(ev) else _state_key(m)
+                if carry_chord and _is_chord_name(ev):
+                    if lo not in held or (covers, t, ev.seq) >= held[lo][:3]:
+                        held[lo] = (covers, t, ev.seq, ev)
+                    continue
+                k = _state_key(m)
                 if k is not None:
                     key = (lo, k)
                     cur = state.get(key)
                     if cur is None or (t, ev.seq) >= (cur[0], cur[1]):
                         state[key] = (t, ev.seq, ev)
-    for (lo, k), (_t, seq, ev) in sorted(state.items(), key=lambda kv: (kv[0][0], kv[1][0], kv[1][1])):
-        if k == ("chord",) and lo in chord_starts:
+    for (lo, _k), (_t, seq, ev) in sorted(state.items(), key=lambda kv: (kv[0][0], kv[1][0], kv[1][1])):
+        items.append(_Item(out_time(lo), (si, 0, seq), ev.msg, carried=True))
+    for lo, (covers, _t, seq, ev) in held.items():
+        if lo in chord_starts and chord_starts[lo] >= covers:
             continue
-        # The chord name in force is what a text-mode chord track writes there, so it is content.
-        items.append(_Item(out_time(lo), (si, 0, seq), ev.msg, carried=k != ("chord",)))
+        # The chord name in force is what a chord track writes there, so it is content. It comes after
+        # a name at the very end of the clip before, which is over.
+        items.append(_Item(out_time(lo), (si, 2 if lo in chord_starts else 0, seq), ev.msg))
     return items
 
 

@@ -23,6 +23,8 @@ Rules (agreed 2026-11-09, modelled on Cubase/Reason):
   exactly the same start and end (a like-for-like round trip). A trimmed clip
   counts by its visible edges (``Placement.compare_full_extent`` compares the
   full extents instead). Partial overlaps are kept and tinted. Clips added by the same drop are never replaced.
+* On a chord track clips can't overlap (document.clip_overlap_problem), so a drop that would leave
+  a partial overlap there is refused as a whole: ``DropPlan.refused`` says why.
 * Dropped anywhere else: every imported track becomes a new track (the way to
   avoid matching).
 * Several *files* may be laid end to end (revised 2026-11-10): each file starts
@@ -38,11 +40,11 @@ says is what happens. Name rules live in names.py.
 """
 from __future__ import annotations
 
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from fractions import Fraction
 
 from . import chords
-from .document import Source, Track, Workspace
+from .document import Clip, Source, Track, Workspace, clip_overlap_problem
 from .names import norm_name, quoted, without_song
 from .timing import ZERO
 
@@ -91,6 +93,7 @@ class DropPlan:
     new_names: list[str] = field(default_factory=list)          # tracks the drop makes, in order
     songs_ignored: list[str] = field(default_factory=list)
     no_match: str = ""                              # dropped on a track that nothing matched: why
+    refused: str = ""                               # the drop may not be made at all: why
 
     def onto(self) -> list[Track]:
         """The existing tracks that receive clips, in order, each once."""
@@ -197,7 +200,35 @@ def plan_drop(ws: Workspace, files: list[tuple[Source, list[Track]]], placement:
         tsongs = sorted(song_of(target))
         detail.append(f"the track's song title is {quoted(tsongs)}" if tsongs else "the track has no song title")
         plan.no_match = f"nothing matches “{target.name}” ({'; '.join(detail)})"
+    plan.refused = _overlap_refusal(files, plan.dests, placement)
     return plan
+
+
+def _extent(clip: Clip, placement: Placement) -> tuple[Fraction, Fraction]:
+    """The start and end a dropped clip must share with a clip to replace it."""
+    return (clip.full_start, clip.full_end) if placement.compare_full_extent else (clip.start, clip.end)
+
+
+def _overlap_refusal(files: list[tuple[Source, list[Track]]], dests: list[list[Dest]],
+                     placement: Placement) -> str:
+    """Why this drop would leave clips overlapping on an existing chord track, or "". Follows
+    place_imports: a clip with exactly the same start and end is replaced, so it isn't in the way."""
+    at = max(placement.time, ZERO)
+    there: dict[str, list[Clip]] = {}           # chord track id -> its clips as the drop goes on
+    for (_source, tracks), ds in zip(files, dests):
+        for t, dest in zip(tracks, ds):
+            if not isinstance(dest, Track) or not dest.is_chords:
+                continue
+            old = {c.id for c in dest.clips}
+            clips = there.setdefault(dest.id, list(dest.clips))
+            for c in t.clips:
+                new = replace(c, offset=c.offset + at)
+                clips[:] = [o for o in clips if o.id not in old or _extent(o, placement) != _extent(new, placement)]
+                problem = clip_overlap_problem(dest, [(new.start, new.end)], clips)
+                if problem:
+                    return problem
+                clips.append(new)
+    return ""
 
 
 def source_length(tracks: list[Track]) -> Fraction:
@@ -206,7 +237,8 @@ def source_length(tracks: list[Track]) -> Fraction:
 
 def place_imports(ws: Workspace, parsed: list[tuple[Source, list[Track]]],
                   placement: Placement) -> tuple[list[str], dict]:
-    """Add parsed imports to the workspace: carry out plan_drop().
+    """Add parsed imports to the workspace: carry out plan_drop() (the caller has checked that it
+    is not ``refused``).
 
     Returns (notes, stats). stats: {"new_tracks": n, "onto_existing": n,
     "onto_names": [names of the existing tracks that received clips],
@@ -233,9 +265,8 @@ def place_imports(ws: Workspace, parsed: list[tuple[Source, list[Track]]],
         for t, dest in zip(tracks, dests):
             if isinstance(dest, Track):
                 for c in t.clips:
-                    edges = ((lambda x: (x.full_start, x.full_end)) if placement.compare_full_extent
-                             else (lambda x: (x.start, x.end)))
-                    same = [o for o in dest.clips if o.id in old_clips and edges(o) == edges(c)]
+                    same = [o for o in dest.clips if o.id in old_clips
+                            and _extent(o, placement) == _extent(c, placement)]
                     for o in same:
                         dest.clips.remove(o)
                         old_clips.discard(o.id)

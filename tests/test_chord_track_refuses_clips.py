@@ -1,8 +1,9 @@
 """A chord track refuses clips from other tracks (docs/plans/0.6.0/chord-track-refuses-non-chord-clips.md).
 
 The rule: clip edits are allowed only within a chord track and between tagged chord tracks. Nothing from a
-non-chord track enters a chord track; a chord clip goes to no normal or new track. A refusal changes
-nothing, makes no undo step and says why in the status bar.
+non-chord track enters a chord track; a chord clip goes to no normal track, and on a new track it makes a
+chord track (see test_chord_track_clip_behaviour.py, which also covers overlap). A refusal changes nothing,
+makes no undo step and says why in the status bar.
 
 The shared window holds Bass and Keys (see test_ui_assembly); each test adds its chord tracks."""
 from fractions import Fraction as F
@@ -20,8 +21,7 @@ from test_chord_track_ui import CHANGES, action, add_chords, track_menu  # noqa:
 from test_ui_assembly import _alt_drag, app, part, win  # noqa: E402,F401
 
 from midi_interchange.core import chords  # noqa: E402
-from midi_interchange.core.document import (CLIP_INTO_CHORDS, CLIP_OUT_OF_CHORDS,  # noqa: E402
-                                            CLIP_TO_NEW_FROM_CHORDS, clip_move_problem)
+from midi_interchange.core.document import CLIP_INTO_CHORDS, CLIP_OUT_OF_CHORDS, clip_move_problem  # noqa: E402
 from midi_interchange.core.placement import Placement  # noqa: E402
 from midi_interchange.interchange.payload import Payload  # noqa: E402
 from midi_interchange.ui import main_window  # noqa: E402
@@ -69,7 +69,7 @@ def test_helper_refuses_when_exactly_one_is_a_chord_track(win):
     bass = named(win, 'Bass')
     assert clip_move_problem(bass, t) == CLIP_INTO_CHORDS
     assert clip_move_problem(t, bass) == CLIP_OUT_OF_CHORDS
-    assert clip_move_problem(t, None) == CLIP_TO_NEW_FROM_CHORDS
+    assert clip_move_problem(t, None) is None                         # a new track: it becomes a chord track
 
 
 def test_untagging_makes_the_track_accept_clips_again(win):
@@ -107,6 +107,7 @@ def test_merge_between_chord_tracks_works_and_keeps_each_clips_event_type(win):
     a = tagged(win)
     b = add_chords(win, *PROG, name='Prog', kind='text')
     assert win.ctl.set_chord_track(b.id, True)
+    win.ctl.move_clip_live(b.clips[0].id, F(16))                      # clear of the other: they can't overlap
     clean(win)
     win.ctl.merge_tracks(b.id, a.id)
     assert [t.name for t in win.ctl.ws.tracks] == ['Changes', 'Bass', 'Keys']
@@ -140,7 +141,7 @@ def test_move_clip_to_track_into_a_chord_track_is_refused(win):
     assert state(win) == before and len(win.ctl._undo) == depth and say(win) == CLIP_INTO_CHORDS
 
 
-def test_move_clip_to_track_from_a_chord_track_to_a_normal_or_new_track_is_refused(win):
+def test_move_clip_to_track_from_a_chord_track_to_a_normal_track_is_refused_but_to_a_new_one_works(win):
     t, bass = tagged(win), named(win, 'Bass')
     cid = t.clips[0].id
     before, depth = state(win), clean(win)
@@ -148,12 +149,15 @@ def test_move_clip_to_track_from_a_chord_track_to_a_normal_or_new_track_is_refus
     assert state(win) == before and len(win.ctl._undo) == depth and say(win) == CLIP_OUT_OF_CHORDS
     win.statusBar().clearMessage()
     win.ctl.move_clip_to_track(cid, None)
-    assert state(win) == before and len(win.ctl._undo) == depth and say(win) == CLIP_TO_NEW_FROM_CHORDS
+    new = named(win, 'Changes')                                       # the emptied track has gone
+    assert new.is_chords and new.id != t.id and [c.id for c in new.clips] == [cid]
+    assert len(win.ctl._undo) == depth + 1 and not say(win)
 
 
 def test_move_clip_to_track_between_chord_tracks_and_between_normal_tracks_works(win):
     a, b = tagged(win), tagged(win, 'Prog', PROG)
     cid = b.clips[0].id
+    win.ctl.move_clip_live(cid, F(16))                                # clear of the other: they can't overlap
     win.ctl.move_clip_to_track(cid, a.id)
     assert any(c.id == cid for c in a.clips) and 'Prog' not in [t.name for t in win.ctl.ws.tracks]
     keys = named(win, 'Keys')
@@ -237,7 +241,7 @@ def test_copy_dragging_a_notes_clip_onto_the_chord_lane_makes_no_copy(win):
     assert len(t.clips) == 1 and len(bass.clips) == 1 and say(win) == CLIP_INTO_CHORDS
 
 
-def test_dragging_a_chord_clip_to_a_normal_lane_or_below_the_last_lane_is_refused(win):
+def test_dragging_a_chord_clip_to_a_normal_lane_is_refused_but_below_the_last_lane_works(win):
     t = tagged(win)
     names = [x.name for x in win.ctl.ws.tracks]
     _alt_drag(win.timeline, lane_pt(win, 0), lane_pt(win, 1), Qt.AltModifier)
@@ -245,8 +249,9 @@ def test_dragging_a_chord_clip_to_a_normal_lane_or_below_the_last_lane_is_refuse
     assert say(win) == CLIP_OUT_OF_CHORDS
     win.statusBar().clearMessage()
     _alt_drag(win.timeline, lane_pt(win, 0), lane_pt(win, 3), Qt.AltModifier)
-    assert [x.name for x in win.ctl.ws.tracks] == names and len(t.clips) == 1
-    assert say(win) == CLIP_TO_NEW_FROM_CHORDS
+    new = named(win, 'Changes')                                       # the emptied track has gone
+    assert [x.name for x in win.ctl.ws.tracks] == names and len(new.clips) == 1
+    assert new.is_chords and new.id != t.id and not say(win)
 
 
 def test_dragging_a_chord_clip_within_its_track_and_to_another_chord_track_works(win):
@@ -254,7 +259,8 @@ def test_dragging_a_chord_clip_within_its_track_and_to_another_chord_track_works
     _alt_drag(win.timeline, lane_pt(win, 0), lane_pt(win, 0, 3.0), Qt.AltModifier)
     assert a.clips[0].start == 2
     cid = b.clips[0].id
-    _alt_drag(win.timeline, lane_pt(win, 1), lane_pt(win, 0), Qt.AltModifier)
+    win.ctl.move_clip_live(cid, F(20))                                # clear of the other: they can't overlap
+    _alt_drag(win.timeline, lane_pt(win, 1, 21.0), lane_pt(win, 0, 21.0), Qt.AltModifier)
     assert any(c.id == cid for c in a.clips) and not say(win).startswith('A chord track')
 
 
@@ -284,7 +290,6 @@ def with_redo_entry(w):
 @pytest.mark.parametrize('from_lane, to_lane, reason', [
     (1, 0, CLIP_INTO_CHORDS),              # notes clip onto the chord lane
     (0, 1, CLIP_OUT_OF_CHORDS),            # chord clip onto a normal lane
-    (0, 3, CLIP_TO_NEW_FROM_CHORDS),       # chord clip below the last lane
 ])
 def test_a_sideways_copy_drag_onto_a_refusing_lane_makes_no_copy(win, from_lane, to_lane, reason):
     tagged(win)                                                       # lanes: Changes, Bass, Keys
@@ -298,7 +303,7 @@ def test_a_sideways_copy_drag_onto_a_refusing_lane_makes_no_copy(win, from_lane,
 @pytest.mark.parametrize('from_lane, allowed_lane, refused_lane, reason', [
     (1, 2, 0, CLIP_INTO_CHORDS),
     (0, 0, 1, CLIP_OUT_OF_CHORDS),
-    (0, 0, 3, CLIP_TO_NEW_FROM_CHORDS),
+    (0, 3, 1, CLIP_OUT_OF_CHORDS),         # the copy had gone onto a new chord track
     (1, 3, 0, CLIP_INTO_CHORDS),           # the copy had gone onto a new track
 ])
 def test_a_copy_drag_that_ends_refused_after_the_copy_was_made_takes_it_back(
@@ -346,14 +351,15 @@ def test_the_move_clip_menu_greys_refused_destinations_with_the_reason(win, monk
     sub = action(clip_menu_of(win, t, monkeypatch), 'Move Clip to Track').menu()
     items = {a.text(): a for a in sub.actions() if a.text()}
     assert not items['Bass'].isEnabled() and items['Bass'].toolTip() == CLIP_OUT_OF_CHORDS
-    assert not items['New Track'].isEnabled() and items['New Track'].toolTip() == CLIP_TO_NEW_FROM_CHORDS
+    assert items['New Track'].isEnabled()                             # it makes a new chord track
     items['Bass'].trigger()                                           # a greyed-out item does nothing
     assert len(t.clips) == 1 and len(named(win, 'Bass').clips) == 1
 
 
 def test_the_move_clip_menu_allows_another_chord_track(win, monkeypatch):
     a = tagged(win)
-    tagged(win, 'Prog', PROG)
+    prog = tagged(win, 'Prog', PROG)
+    win.ctl.move_clip_live(prog.clips[0].id, F(16))                   # clear of the other: they can't overlap
     sub = action(clip_menu_of(win, a, monkeypatch), 'Move Clip to Track').menu()
     items = {x.text(): x for x in sub.actions() if x.text()}
     assert items['Prog'].isEnabled() and not items['Bass'].isEnabled()
