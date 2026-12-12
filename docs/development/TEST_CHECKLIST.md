@@ -436,7 +436,7 @@ Plan: [chord-track](../plans/0.6.0/chord-track.md). Part A: tag a marker/text tr
 **3. Order** (open `chords-as-markers.mid` and `chords-75-percent.mid`, so there are two meta tracks and two Melody tracks; tag **Chords** and **Sections**)
 - [x] Both chord tracks sit at the top of the list, above every other track.
 - [x] Drag a normal track upward above the chord tracks: it stops just below them.
-- [ ] Drag the top chord track by its ⋮⋮ handle down below the other chord track: they swap. Now drag the top chord track down below a **Melody** track: it won't go there. It ends up second, still above both Melody tracks.
+- [x] Drag the top chord track by its ⋮⋮ handle down below the other chord track: they swap. Now drag the top chord track down below a **Melody** track: it won't go there. It ends up second, still above both Melody tracks.
 - [x] Untag one chord track: it goes back to the place it had before it was tagged, not to the top or bottom.
 
 **4. Export as marker events** (`chords-as-markers.mid`, Chords tagged, **Export Chords As** shows **Marker events** ticked, which is the default)
@@ -626,14 +626,15 @@ Plan: [chord-track-refuses-non-chord-clips](../plans/0.6.0/chord-track-refuses-n
 - Comment: same drag behaviour as above, but yes, no copy is made  
 OBSERVATION - the only way to delete a clip at the moment is from the right-click menu - this could be improved
 - [x] Click **Chords**' colour box ▸ **Export Chords As** ▸ **Block chords (notes)** and repeat the Option-drag. Then do the same with **Both: events and block chords**. **Expect:** refused both times. Press ⌘Z after each drag.
-- [ ] **Fixed, retest** (comment below: the clip ended up on the track under the chord track). File ▸ Open `samples/chord-track/chords-as-text.mid`. It adds a second, plain **Chords** track. Option-drag that track's clip straight up, across Melody, onto the violet Chords lane. **Expect:** it's back on its own lane, not on Melody, and the status bar says why.  
+- [x] **Fixed, retest** (comment below: the clip ended up on the track under the chord track). File ▸ Open `samples/chord-track/chords-as-text.mid`. It adds a second, plain **Chords** track. Option-drag that track's clip straight up, across Melody, onto the violet Chords lane. **Expect:** it's back on its own lane, not on Melody, and the status bar says why.  
 - Comment: on true if the chord track is under the tagged chord track, otherwise the option-dragged clip ends up on the track below the chord tagged track - clearly a result of not being allowed to enter the tagged chord track drag zone
 
 **2. A chord clip can't go onto a normal track** (do the setup again)
-- [ ] *Changed 2026-12-12.* Right-click the clip on the Chords lane ▸ **Move Clip to Track**. **Expect:** Melody is greyed out, and hovering it shows why. **New Track** is not greyed out.
+- [x] *Changed 2026-12-12.* Right-click the clip on the Chords lane ▸ **Move Clip to Track**. **Expect:** Melody is greyed out, and hovering it shows why. **New Track** is not greyed out.  
+Comment: new track is available, but does not move the clip to a new track
 - [x] Click **Chords**' colour box ▸ **Merge Into**. **Expect:** Melody is greyed out.
 - [x] Option-drag the chord clip down onto the Melody lane and let go. **Expect:** it stays on the Chords lane, and the status bar says why.
-- [ ] *Changed 2026-12-12.* Right-click the chord clip ▸ **Duplicate Clip (after it)**, then Option-drag the second clip into the empty space below the last track and let go. **Expect:** a second violet **Chords** track with the CHORDS tag, under the first one, holding that clip. Press ⌘Z twice.  
+- [x] *Changed 2026-12-12.* Right-click the chord clip ▸ **Duplicate Clip (after it)**, then Option-drag the second clip into the empty space below the last track and let go. **Expect:** a second violet **Chords** track with the CHORDS tag, under the first one, holding that clip. Press ⌘Z twice.  
 - Comment: this is wrong, dragging to an empty area show create a new tagged chord clip
 
 **3. Within and between chord tracks** (File ▸ New, open `chords-as-markers.mid` and `chords-as-text.mid`, tick **Chord Track** on both **Chords** tracks. They're the top two.)
@@ -644,7 +645,10 @@ Option dragging the right edge is fine
 - [ ] *Changed 2026-12-12.* Right-click the top chord clip ▸ **Move Clip to Track** ▸ **Chords**. **Expect:** it moves to the other chord track. Press ⌘Z.
 - [ ] *Changed 2026-12-12.* Option-⌘-drag the top chord clip straight down onto the second chord lane. **Expect:** a copy appears there and the original stays. Press ⌘Z.
 - [ ] *Changed 2026-12-12.* Click the top chord track's colour box ▸ **Merge Into** ▸ **Chords**. **Expect:** one chord track is left, holding both clips, in bars 1 to 8 and 9 to 16. Press ⌘Z.
-- [x] Click the second chord track's colour box and untick **Chord Track**. Option-drag a Melody clip onto that now-plain Chords lane. **Expect:** it moves there. Open that track's colour box: **Chord Track** is greyed out.
+- [ ] Click the second chord track's colour box and untick **Chord Track**. Option-drag a Melody clip onto that now-plain Chords lane. **Expect:** it moves there. Open that track's colour box: **Chord Track** is greyed out.
+  
+  
+COMMENT: Doing gneral resziing moving, trimming moving, it simply breaks all over the place, clips do not trim out as far as needed when nextto a clip.  
 
 **4. Dropping a file onto a chord track** (File ▸ New, open `samples/chord-track/checklist/drop-base.mid`, which has **Chords** and **Bass**, and tick **Chord Track** on Chords. For each step, drag the file from `samples/chord-track/checklist/` in Finder and drop it on the Chords lane at bar 9. Press ⌘Z after each.)
 - [ ] Drop `drop-notes-named-chords.mid` (notes, on a track called Chords). **Expect:** it becomes a new track, a second **Chords** below Bass.
