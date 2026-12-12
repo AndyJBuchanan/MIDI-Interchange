@@ -77,7 +77,7 @@ The default export mode is now **Ranges · rebase & concatenate** (2026-11-10). 
 - [x] Use **Save MIDI…** and **Drag MIDI out** into Cubase and Staccato. Clips from several sources arrive on one track, in the right places.
 - [x] Overlapping clips export with both clips' notes merged, and there are no stuck notes.
 - [x] Combine sources with **different PPQ** (e.g. Cubase + Reason): the timing is still correct.
-- [x] A clip moved to a track with **another MIDI channel** keeps its own channel. This is expected for now (DESIGN_NOTES Risk 9); just note how the DAW handles it. *Reason 14 splits such a track into one track per channel (2026-11-10).*
+- [x] A clip moved to a track with **another MIDI channel** keeps its own channel. This is expected for now; just note how the DAW handles it. *Reason 14 splits such a track into one track per channel (2026-11-10).*
 - [x] Range export across clip joins: notes at the edges are cut cleanly, and a rebased range lands at the drop position.
 
 ## 8a. Per-range track exclusion (`feature/range-track-exclusion`)

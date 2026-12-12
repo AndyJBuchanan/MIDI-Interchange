@@ -2,7 +2,7 @@
 
 How to set up, run, test and build MIDI Interchange on a new machine, from the terminal or from Visual Studio Code.
 
-For what the app is and why it's built this way, see [DESIGN_BRIEF.md](../design/DESIGN_BRIEF.md) (the original spec) and [DESIGN_NOTES.md](../design/DESIGN_NOTES.md) (decisions, status and gaps).
+For how the app behaves, how the code fits together and why, see [APP.md](../APP.md).
 
 ## Prerequisites
 
@@ -325,7 +325,7 @@ tools/make_demo_midi.py        regenerates samples/
 scripts/                       build scripts; installer.iss (Windows installer); entitlements.plist; signing.env.example (copy to git-ignored signing.local.env)
 midi_interchange.spec          PyInstaller spec (bundle metadata, version, signing identity from env)
 .vscode/                       VS Code extensions, launch configs, tasks, settings
-docs/design/                   brief, design notes (DESIGN_BRIEF, DESIGN_NOTES)
+docs/APP.md                    how the app behaves and how the code fits together
 docs/investigation/            interop findings, DAW file-format notes, desk research
 docs/development/              this guide, test checklist, release history
 docs/plans/<release>/          feature plans, grouped by the release that shipped them
@@ -348,7 +348,7 @@ AGENTS.md                      working rules for every session (CLAUDE.md import
   - `theme.apply(app, mirror=True)` tints the chrome app-wide, so a test that mirrors must restore the application palette afterwards. It calls `setStyle("Fusion")` only when the style isn't already Fusion, because setting it every time is very slow.
   - Tests use an injected clock and an inline or manual executor, never real waits. `QMenu.exec` can't be monkeypatched in PySide6: subclass `QMenu` and patch `main_window.QMenu`.
   - Anything that installs an application-wide event filter must remove it when it is hidden or closed: every event passes through every installed filter, and leaked ones once made the test suite take 11 minutes instead of 40 seconds (`Timeline` does this in `showEvent` and `hideEvent`).
-- Record decisions or changes of direction in `docs/design/DESIGN_NOTES.md`. Don't edit `docs/design/DESIGN_BRIEF.md`.
+- Record decisions in the feature's plan. When a feature is finished, update [APP.md](../APP.md), including any reason worth keeping.
 - Record DAW interop results in the README checklist. Only tick a box once that drag has actually been tested.
 - A feature's plan links to its section of [TEST_CHECKLIST.md](TEST_CHECKLIST.md) (see AGENTS.md, step 4) and doesn't keep its own copy of the checklist.
 

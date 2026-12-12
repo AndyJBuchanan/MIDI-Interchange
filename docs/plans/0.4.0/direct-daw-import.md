@@ -175,7 +175,7 @@ Everything below is from web sources and unverified until your fixtures confirm 
 
 - **Plain text.** The Python parser [`rpp`](https://pypi.org/project/rpp/) (Perlence) exists, and so does [`rppxml`](https://pypi.org/project/rppxml/) (C++ core, Python 3.10+). I didn't check their licences.
 - **MIDI storage:** from general knowledge, MIDI items are stored inline as `E` lines (delta ticks, status, data bytes) under a `HASDATA` header, or as references to `.mid` files. Items have `MUTE` and tracks have `MUTESOLO`. **Unverified;** one fixture settles it.
-- Included in the agreed target DAWs; Reaper hasn't been tested with this app (DESIGN_NOTES risk 3).
+- Included in the agreed target DAWs; Reaper hasn't been tested with this app.
 
 ## Converters and other references
 

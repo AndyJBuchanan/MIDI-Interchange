@@ -79,7 +79,7 @@ What it does and doesn't tell us:
   - A REAPER MCP server and a note-clip exporter ([toneflix PR](https://github.com/toneflix/studio/pull/40)) exist and write the same `<SOURCE MIDI` / `HASDATA 1 960 QN` form; the exporter says ticks follow the tempo map.
   - [DawVert](https://github.com/SatyrDiamond/DawVert) lists Reaper only as an *output*.
   - **DAWbro lists Reaper**, so a commercial reader exists.
-- **Reference:** Reaper exports MIDI itself (item or project), which gives the usual comparison; Reaper is also free to evaluate, so fixtures are cheap. The plan already notes Reaper hasn't been tested with this app (DESIGN_NOTES risk 3).
+- **Reference:** Reaper exports MIDI itself (item or project), which gives the usual comparison; Reaper is also free to evaluate, so fixtures are cheap. The plan already notes Reaper hasn't been tested with this app.
 - **Reaper can also import and export other formats** (DAWproject only through third-party tools per the existing plan).
 - **Hard parts to expect:** media items that reference `.mid` files on disk; takes and comping (the active take); tempo envelopes; items with `LOOP` and `SOFFS`.
 

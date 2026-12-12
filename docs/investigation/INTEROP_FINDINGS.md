@@ -42,7 +42,7 @@ Dragging MIDI between a DAW and a VST plugin running inside it (for example Scal
 | Cubase 16 | Works | Works | From the Project window only **one** MIDI part goes, however many are selected, the same as dragging to the desktop or to MIDI Interchange (see the Cubase section below) |
 | Reason 14 | Works | Doesn't work | Reason takes MIDI dragged out of a hosted VST into its sequencer, but can't drag sequencer MIDI into the plugin |
 
-These aren't MIDI Interchange bugs or feature requests. They are more evidence that MIDI drag-and-drop between music apps is inconsistent and often one-way, even inside a single host. See DESIGN_NOTES "Why MIDI Interchange".
+These aren't MIDI Interchange bugs or feature requests. They are more evidence that MIDI drag-and-drop between music apps is inconsistent and often one-way, even inside a single host. See [Reasons worth keeping](../APP.md#reasons-worth-keeping).
 
 ### Esc during incoming drags (studio report, 2026-11-12)
 
@@ -134,11 +134,11 @@ No app showed an extra empty track named after the song. The exported file used 
 
 **Confirmed 2026-11-10 on the studio Mac.** Dragging from MIDI Interchange into Reason 14 works, for the whole workspace and by range. But a track whose clips use more than one MIDI channel arrives in Reason as **one track per channel**, all with the same name, and Reason adds the channel to each track's name. It went unnoticed before because most files use only channel 1 or 10.
 
-- How it shows up in clip assembly: clips keep their own channel when moved (DESIGN_NOTES Risk 9). Staccato.ai files, for example, put same-named tracks on different channels, so assembling them gives a multi-channel track.
+- How it shows up in clip assembly: clips keep their own channel when moved. Staccato.ai files, for example, put same-named tracks on different channels, so assembling them gives a multi-channel track.
 - MIDI Interchange's export is not at fault: `tests/test_export_assembly.py` proves an assembled track is written as one track holding every note, and `samples/reason-check/` has a one-channel and a two-channel assembled file that show the difference in Reason.
 - Reason's own export confirms its model (`samples/non-synthetic/Nov01-01-000-Reason.mid`, exported from the Staccato song after a drag-in): every track is written on **channel 1**, the original channel is kept only in the track name ("… Ch4", "… Ch8", "… Ch10"), it writes at **15360 PPQ**, and adds note-less "Transport" and "Master Section" tracks. MIDI Interchange imports it cleanly.
 - Other importers may do the same. Workaround for now: assemble clips that share a channel, or set channels in the source DAW first.
-- Decision deferred (back burner): an export option to put each track on one channel, and/or per-clip channel changes. See DESIGN_NOTES Risk 9 and the to-do list.
+- Since built (0.3.0): a track's **Export MIDI channel** puts everything on it on one channel. Channel changes for single clips aren't built.
 
 
 ### Cubase: several selected clips drag in as one — Cubase limitation

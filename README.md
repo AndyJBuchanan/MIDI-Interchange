@@ -370,49 +370,11 @@ For Windows commands, a new machine, VS Code setup or troubleshooting, see [docs
 
 ## Documentation
 
-- [docs/design/DESIGN_BRIEF.md](docs/design/DESIGN_BRIEF.md) is the original project spec, kept verbatim.
-- [docs/design/DESIGN_NOTES.md](docs/design/DESIGN_NOTES.md) covers how the spec was interpreted: status, decisions, risks, known gaps and the to-do list.
+- [docs/APP.md](docs/APP.md) describes how the app behaves and how the code fits together: what each operation does, what isn't in the app, the data model, the terms, and the reasons worth keeping.
 - [docs/development/DEVELOPMENT.md](docs/development/DEVELOPMENT.md) explains how to set up on a new machine (macOS or Windows), run, test, debug and build, including in VS Code. **Before committing from a new clone**, read its section on setting each clone's commit identity and GitHub login.
 - [docs/investigation/INTEROP_FINDINGS.md](docs/investigation/INTEROP_FINDINGS.md) has the app-by-app drag test results, the clipboard investigation and open interop issues.
 - [docs/development/TEST_CHECKLIST.md](docs/development/TEST_CHECKLIST.md) is the manual test checklist, one section per feature plus a regression pass.
 - [.claude/skills/release/SKILL.md](.claude/skills/release/SKILL.md) explains the version number, tag naming, and building and publishing a release. [docs/development/RELEASE_HISTORY.md](docs/development/RELEASE_HISTORY.md) lists past releases, and release notes are in [docs/releases/](docs/releases).
-
-## Architecture
-
-```
-main.py                         entry point (also handles macOS FileOpen events)
-midi_interchange/core/          pure Python, no Qt dependency
-  timing.py     Fraction-of-quarter canonical time, TempoMap, BBT, snapping
-  events.py     Event(time, mido msg, seq), FIFO note pairing
-  document.py   Workspace → Source → Track → Clip → Event, undo snapshots
-  ranges.py     half-open [start, end) ranges, merging
-  import_smf.py SMF → canonical model
-  placement.py  where a drop lands: plan_drop() decides, place_imports() carries it out
-  names.py      every naming rule: name matching, song titles, range labels, file names
-  export_smf.py canonical model → SMF (whole / preserve / rebase / separate, trim)
-midi_interchange/interchange/   transport boundary (drop payload extraction, temp files for drag-out)
-midi_interchange/ui/            PySide6: controller (undo + signals), timeline, track panel, export panel
-```
-
-The main design decisions:
-
-- **Time** is an exact `Fraction` of quarter notes, so mixing 96/480/960/1000 PPQ sources loses nothing. On export the PPQ is the LCM of the source PPQs and every output time's denominator. If that would exceed the 15-bit SMF limit, it falls back to the largest source PPQ (minimum 480) and rounds.
-- **Events** keep the original mido message object. SysEx, unknown metas, sequencer-specific data and text bytes (decoded as latin-1, so the round trip is byte-exact) survive untouched. Text is re-decoded as UTF-8 for display only.
-- **Import policy**: tempo and time-signature events move into the source's `TempoMap`. The first `track_name` at tick 0 becomes the editable track name; a pure conductor track's name is kept as the source's song title when the track names end in it. `end_of_track` sets the clip length. Format 0 files are split per channel, plus a `· Meta` track for non-channel events. A pure conductor track is dropped, and a track with only meta events becomes an *auxiliary* track.
-- **Tempo policy**: the first source that has a tempo map becomes authoritative. Later conflicting maps stay on their source, are reported, and can be adopted from the menu. They are never merged.
-- **Track names**: an unchanged name is written back with its original bytes; an edited name is written as UTF-8. The conductor track is named after the song when every exported clip comes from one song, otherwise it's unnamed.
-
-### Export boundary policy (`core/export_smf.py`)
-
-- Notes are paired FIFO per (channel, pitch). A note that sounds inside `[s, e)` is exported. If it started before `s` it is clipped to start at `s` (or omitted when `partial_notes=False`). If it runs past `e` it gets a note-off synthesized at `e`. **Every note-on gets a note-off.**
-- At `s`, the exporter re-emits the last program change, CCs (except 120–127), pitch bend, channel pressure and key signature that came before `s`, **in their original order**. That keeps bank-select→program and RPN/NRPN sequences valid. SysEx and poly aftertouch are not carried.
-- The tempo and time signature in effect at `s` are written at the start of each segment.
-- Lyrics, text, markers and SysEx are included when their time falls in `[s, e)`.
-- **Preserve** mode merges overlapping or adjacent ranges and keeps positions. **Rebase** concatenates ranges in list order; it's the default. With no ranges, the whole workspace is exported. **Separate** writes one rebased file per range. End-of-track is placed at the range end so loop lengths survive.
-- **Tracks per range:** range exports use each range's own track checkboxes, not the track toggles. A track excluded from a range is silent there (the range still takes its time); a track no exported range includes is left out of the file. Whole export uses the track toggles.
-- **File names:** a one-track export is named after the track; otherwise after the range names ("Verse + Chorus"). Separate files dragged out are named by their range alone ("Verse.mid", a repeat gets " (2)"); Save MIDI… adds the range name to the name you choose.
-- **Clip trims** use the same edge rules as ranges: a note that started before a trimmed start sounds from the edge, a note running past a trimmed end is released at it, and the program, controllers and pitch bend in force are written at the start. A whole export writes untrimmed clips exactly as imported.
-- **Trim** applies to the whole output only. It cuts to the first and last note or lyric and moves every track by the same amount, so alignment is never broken.
 
 ## Packaging
 
