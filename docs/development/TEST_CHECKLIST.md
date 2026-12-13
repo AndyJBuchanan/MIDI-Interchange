@@ -13,16 +13,7 @@ Sample files are in `samples/`. Start each section with **File ▸ New**. On Win
 
 ## Being tested now
 
-### `feature/track-menu`: the track menu on the colour box
-
-Passed by the owner on the Mac, 2026-12-13. Open `assembly/seven_tracks_A-G.mid` for steps 1 to 5.
-
-- [x] The three dots are easy to see on colour boxes of a light colour, a dark colour, white and black (the last two swatches), with and without a channel number (set one with **Export MIDI channel**). *(Windows: at release time, with a two-digit channel.)*
-- [x] Click a colour box and use each action once: a swatch, **More colours…**, **Export MIDI channel**, **Rename**, **Merge Into**, **Use This Track's Tempo Map**, **Save This Track…**, **Source Info…**, **Remove Track**. Each does what it says, and ⌘Z undoes each change in one step.
-- [x] Right-click a track's header, then its name: the same pop-up both times. With the pointer over a clip, press **M**: it mutes, so the keyboard is back with the timeline. Click a name to edit it, then right-click: cut, copy and paste. Close that menu: you can carry on typing.
-- [x] Right-click an empty part of a lane: nothing. Right-click a clip: clip actions only, with no **Track:** submenu.
-- [x] ⌥-scroll over the timeline to make the lanes as short as they go: the colour box and its dots are clear, and the file name line is gone. Make them tall again: the line comes back, not cut off at the end.
-- [x] Mirror a project, open a track's pop-up, then save in the DAW: the timeline updates and the pop-up still works.
+Nothing at the moment.
 
 ## 1. Dropping files
 
@@ -43,6 +34,7 @@ Open `assembly/seven_tracks_A-G.mid`: seven tracks of 12 bars. Do these with a m
 - [ ] ⌘-click the middle of a clip: it splits there.
 - [ ] Press ⌘Z once for each of those changes, until you're back where you started.
 - [ ] Zoom with ⌘ and the wheel, and by pinching. Change lane height with ⌥ and the wheel. Scroll both ways. All are smooth, with no jumps. **Z** fits everything in view.
+- [ ] Right-click a track's header, then its name: the track menu opens both times. With the pointer over a clip, press **M**: the clip mutes. Click a name to edit it, then right-click: cut, copy and paste. Close that menu: you can carry on typing.
 
 ## 3. Ranges and export to Finder
 
@@ -79,6 +71,7 @@ Use a recent project of your own for each DAW, and leave it open in the DAW. Thi
 
 - [ ] **File ▸ Open & Mirror MIDI/Project File…** and choose a copy of a Cubase project. Open the same copy in Cubase. Here, the window has a cyan frame and a banner naming the file.
 - [ ] Make a range, lock it and untick a track. Mute another track. In Cubase, move a part and save. Within about two seconds the part moves here, and the range, the lock and the mute are unchanged.
+- [ ] Click a track's colour box to open its menu. In Cubase, move a part and save. The part moves here, and the menu still works.
 - [ ] Drag the range out into another Cubase project.
 - [ ] Press **Unmirror**. You can edit again, and saving in Cubase changes nothing here.
 - [ ] Do the same with a Reason song.
@@ -116,6 +109,7 @@ Windows is tested only at release time.
 - [ ] Run the Setup program over the previous version. Your last session is there, and **About** shows the new version.
 - [ ] The app in the portable zip runs.
 - [ ] Do sections 1 to 3, using Explorer.
+- [ ] Click a track's colour box ▸ **Export MIDI channel** ▸ **16**. The number and the three dots below it are both clear.
 - [ ] Select several MIDI files in Explorer ▸ **Open with** ▸ MIDI Interchange: one window, with each file added once. Try it again while the app is still starting.
 - [ ] Make a change, leave the app alone for three minutes, then end it in Task Manager and reopen it. The change is there, and a message says the last run didn't close cleanly.
 - [ ] Uninstall, then install again. Your last session is still there.
