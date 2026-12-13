@@ -1,6 +1,8 @@
 # Interoperability Findings
 
-Hand-testing results and clipboard investigation after the v0.1.0-pre release. The summary table lives in the README checklist; this page keeps the detail and the open questions.
+Hand-testing results and clipboard investigation after the v0.1.0-pre release. The summary table is the README's [Works with](../../README.md#works-with); this page keeps the detail and the open questions.
+
+**The general rule** (owner, 2026-12-12; a guide, not a test result for any one app): most music apps accept MIDI dragged into them, but far fewer let you drag MIDI out. Virtually all of them import and export standard MIDI files.
 
 ## Drag-and-drop on macOS (tested by hand, 2026-11-09)
 
@@ -17,8 +19,8 @@ Not every combination of tracks, clips or selections has been tried.
 | Application | Into MIDI Interchange | From MIDI Interchange | Notes |
 |---|---|---|---|
 | Cubase 16 | Works | Works | Dragging several selected clips out of Cubase brings only one into MIDI Interchange; see below |
-| Reason 14 | Works | Works | Reason splits a multi-channel track by channel; see below |
-| RapidComposer 6 | Works | Not yet confirmed | Single clip/track only |
+| Reason 14 | Doesn't work | Works | Reason doesn't drag MIDI out, but it exports it (owner, 2026-12-12). It splits a multi-channel track by channel; see below |
+| RapidComposer 6 | Doesn't work | Not yet confirmed | RapidComposer doesn't drag MIDI out, but it exports it (owner, 2026-12-12) |
 | Scaler 3 | Works | Works | Where it applies, e.g. the main page |
 | Staccato.ai | Works | Works | Fine in both directions |
 | Logic Pro | Doesn't work | Works | Logic doesn't drag MIDI out |
@@ -33,16 +35,31 @@ The matching original-channel and overridden drag files were inspected: the lead
 
 Known, non-blocking interoperability issue, accepted by the user. Workaround: delete the unwanted automation lane in Reason. No MIDI filtering or further investigation is planned in this feature.
 
+### Controller data in an imported MIDI file (tested by hand, 2026-11-18)
+
+Found while testing **Simplify controller data**, which worked in both. The versions weren't noted.
+
+| Application | What it does with controller data |
+|---|---|
+| Cubase | Imports it as steps. The lane can be switched to ramp mode, where the simplified data matches the original curves very well |
+| Reason | Imports it as steps, with no known way to turn them into curves. Simplified data gives far fewer points |
+
+Reason's own **Automation Cleanup** preference also removes points. Whether it applies to controller data imported from MIDI hasn't been tested.
+
+### One range dragged out by its arrow (tested by hand, 2026-12-05)
+
+With several ranges set, one was dragged into Cubase and into Reason. In both, only that range arrived, at the drop point, with the right name and tracks. A locked range brought its own choice of tracks.
+
 ### DAWs and their hosted plugins (tested by hand, macOS, reported 2026-11-10)
 
-Dragging MIDI between a DAW and a VST plugin running inside it (for example Scaler 3 or RapidComposer as a plugin):
+Dragging MIDI between a DAW and a VST plugin running inside it (for example Scaler 3 or RapidComposer as a plugin). The plugin-to-host column is assumed still true, and wasn't rechecked on 2026-12-12:
 
 | Host | Plugin → host sequencer | Host sequencer → plugin | Notes |
 |---|---|---|---|
 | Cubase 16 | Works | Works | From the Project window only **one** MIDI part goes, however many are selected, the same as dragging to the desktop or to MIDI Interchange (see the Cubase section below) |
 | Reason 14 | Works | Doesn't work | Reason takes MIDI dragged out of a hosted VST into its sequencer, but can't drag sequencer MIDI into the plugin |
 
-These aren't MIDI Interchange bugs or feature requests. They are more evidence that MIDI drag-and-drop between music apps is inconsistent and often one-way, even inside a single host. See DESIGN_NOTES "Why MIDI Interchange".
+These aren't MIDI Interchange bugs or feature requests. They are more evidence that MIDI drag-and-drop between music apps is inconsistent and often one-way, even inside a single host. See [Reasons worth keeping](../APP.md#reasons-worth-keeping).
 
 ### Esc during incoming drags (studio report, 2026-11-12)
 
@@ -81,7 +98,7 @@ Captured on macOS with the Clip-Test utility (`../Clip-Test`), by copying clips 
   - **Two fixed words:** `e7 1f de 31` (the same in every capture) and `00 00 40 00`.
   - **Payload:** the rest.
 - The payload is high-entropy: 7.6 to 7.9 bits per byte, and zlib can't shrink it at all. It isn't zlib, raw deflate, gzip, LZMA or bzip2 at any offset tried. That points to encryption, or compression followed by encryption. Reason's song files are known to be obfuscated in a similar way.
-- **Verdict:** the MIDI is probably in there, but getting it out would mean breaking Reason's encryption. That's fragile, could break with any Reason update, and may conflict with its licence terms. Not practical. Reason already drags MIDI into MIDI Interchange, which covers the need.
+- **Verdict:** the MIDI is probably in there, but getting it out would mean breaking Reason's encryption. That's fragile, could break with any Reason update, and may conflict with its licence terms. Not practical. Opening the Reason song directly, or exporting MIDI from Reason, covers the need.
 
 ### Logic Pro: a text listing, no notes
 
@@ -134,11 +151,11 @@ No app showed an extra empty track named after the song. The exported file used 
 
 **Confirmed 2026-11-10 on the studio Mac.** Dragging from MIDI Interchange into Reason 14 works, for the whole workspace and by range. But a track whose clips use more than one MIDI channel arrives in Reason as **one track per channel**, all with the same name, and Reason adds the channel to each track's name. It went unnoticed before because most files use only channel 1 or 10.
 
-- How it shows up in clip assembly: clips keep their own channel when moved (DESIGN_NOTES Risk 9). Staccato.ai files, for example, put same-named tracks on different channels, so assembling them gives a multi-channel track.
+- How it shows up in clip assembly: clips keep their own channel when moved. Staccato.ai files, for example, put same-named tracks on different channels, so assembling them gives a multi-channel track.
 - MIDI Interchange's export is not at fault: `tests/test_export_assembly.py` proves an assembled track is written as one track holding every note, and `samples/reason-check/` has a one-channel and a two-channel assembled file that show the difference in Reason.
 - Reason's own export confirms its model (`samples/non-synthetic/Nov01-01-000-Reason.mid`, exported from the Staccato song after a drag-in): every track is written on **channel 1**, the original channel is kept only in the track name ("… Ch4", "… Ch8", "… Ch10"), it writes at **15360 PPQ**, and adds note-less "Transport" and "Master Section" tracks. MIDI Interchange imports it cleanly.
 - Other importers may do the same. Workaround for now: assemble clips that share a channel, or set channels in the source DAW first.
-- Decision deferred (back burner): an export option to put each track on one channel, and/or per-clip channel changes. See DESIGN_NOTES Risk 9 and the to-do list.
+- Since built (0.3.0): a track's **Export MIDI channel** puts everything on it on one channel. Channel changes for single clips aren't built.
 
 
 ### Cubase: several selected clips drag in as one — Cubase limitation

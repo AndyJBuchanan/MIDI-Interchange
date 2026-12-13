@@ -2,9 +2,9 @@
 
 Pure format decoding, no workspace model: import_cubase maps it onto the
 model, and tools/cpr_inspect.py is the research CLI. Findings and evidence:
-docs/plans/0.4.0/cubase-import.md. Input files are only read.
+docs/investigation/formats/CUBASE_FILE_FORMAT.md. Input files are only read.
 
-Format notes (phase 1 findings; details in the plan):
+Format notes (details in that document):
 
 Container: big-endian. 'RIFF' + u32 size + 'NUND', or 'RIF2' + u64 size +
 'NUND'. Then ROOT/ARCH chunk pairs (4-byte id, u32/u64 size). A ROOT body is

@@ -1,4 +1,4 @@
-"""Per-range drag-out (docs/plans/0.6.0/per-range-drag-out.md): the arrow in each range header drags that
+"""Per-range drag-out: the arrow in each range header drags that
 range alone out as one MIDI file from bar 1. The native drag is stubbed; the files are read back.
 
 The shared window holds Bass (pitches 40-43) and Keys (70-73): one note on each of beats 0-3, half a beat

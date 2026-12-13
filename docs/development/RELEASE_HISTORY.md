@@ -10,3 +10,7 @@ One row per published release, newest first. The release skill (`.claude/skills/
 | `v0.2.2-pre` | 0.2.2 | `8a6ddbf` (published 2026-11-12) | Both platforms built from the tagged commit. Clip trims, About box, drag-in auto-scroll, mute/solo with range locks, range file names. 0.2.1 was never released. |
 | `v0.2.0-pre` | 0.2.0 | `7145b12` (published 2026-11-10) | Both platforms built from the tagged commit. The Windows tests were fixed on main first (PR #3, test helper only). |
 | `v0.1.0-pre` | 0.1.0 | `9092edb` (published 2026-11-09) | First public pre-release. The Windows files were built from the Windows working copy before the commit authors were rewritten. Their code is identical to the tagged commit apart from the macOS-only "⌥-drag" hint text. |
+
+## Old plans
+
+Plans are deleted once their feature is built. Commit `99008ef` is the last one that has them all, for 0.2.2 to 0.6.0. List them with `git ls-tree -r --name-only 99008ef docs/plans/`, and read one with `git show 99008ef:docs/plans/0.2.2/mute-solo.md`. They are history: [APP.md](../APP.md) says what the app does now.

@@ -22,10 +22,11 @@ Byte offsets are from the start of the structure named. All integers are **big-e
 | `midi_interchange/core/import_reason.py` | How a decoded song becomes MIDI clips |
 | `tools/reason_inspect.py` | Research CLI: `copies`, `tree`, `tracks`, `diff` (run as `PYTHONPATH=. .venv/bin/python tools/reason_inspect.py ...`) |
 | `tests/test_reason_format.py`, `tests/test_import_reason.py` | Synthetic-file tests, plus every fixture with a Reason MIDI export checked against it |
-| `docs/plans/0.4.0/reason-import.md` | The investigation record: phases 0 to 2, decisions, evidence |
-| `docs/plans/0.5.0/mirror-mode.md` | Step 0: how Reason writes a file on save |
+| The first investigation, 2026-11-15 and 2026-11-16 | The work that decoded the format and built the reader. Its findings are in this document |
+| Reason 13 manual: [Song File Handling](https://docs.reasonstudios.com/reason13/song-file-handling), [Sequencer Functions](https://docs.reasonstudios.com/reason13/sequencer-functions) | What a song holds, and what the MIDI export contains |
+| The owner's save log, 2026-11-22 ("step 0") | How Reason writes a file on save (section 6) |
 | `docs/investigation/INTEROP_FINDINGS.md`, `docs/ROADMAP.md` | Clipboard capture; open Reason items |
-| `samples/reason-probe/` | The r-series (r01 to r27, one change per file) and `mute-tests`, `rampy`, mostly with Reason MIDI exports |
+| `samples/reason-probe/` | The r-series (r01 to r27, one change per file; [what each one is](../../../samples/reason-probe/README.md)) and `mute-tests`, `rampy`, mostly with Reason MIDI exports |
 | `samples/reason-check/` | Real songs with Reason MIDI exports. **`Aug01-01-03.reason` is live** (the owner's Reason saves to it) and was not used: scratch copies were used instead |
 | `samples/_archive/reason-probe-songs/` | Songs saved by Reason 6, 9, 10, 11, 12, 13 and 14, several songs in more than one version |
 | `samples/local/reason/` | `Oct08-01-13-instr-rarity-sd4` (58 MB, with export) |
@@ -53,11 +54,11 @@ The `BODY` begins with a 128-byte plain header. Its first six bytes name the for
 
 - **VERIFIED** (the generation and Hash tally above; a scan of every song stream named by any index page in the 104 files): `RSN600` to `RS1200` payloads are not IFF, and those copies have no `Hash` chunk; `RS1250` and `RS1300` copies have one and it verifies.
 - **VERIFIED, new in this study** (`samples/_archive/reason-probe-songs/Reason12/T004-3.2(A hundred Steps)-3(11)(Self).reason`, index page 21): the `RS1250` body is **plain**. Bytes 128 on read `CAT … RS10 APPV`. In-process, with the generation check relaxed, the existing decoder parsed 21 `RS10` children, 12 tracks and 542 notes. There is no Reason export of this song, so the decode is not checked against ground truth.
-  - This contradicts `docs/plans/0.4.0/reason-import.md` (Phase 0 and decision 6), which group `RS1250` with the encrypted generations. It agrees with the Reason Studios statement quoted there, that songs were encrypted from Reason 6 to 12.5 and are not from 12.6 (**INFERRED**: 12.6 is when encryption ended and the `Hash` chunk arrived).
-  - Whether to read `RS1250` songs is a decision for the owner. Only one song is available.
+  - The first investigation grouped `RS1250` with the encrypted generations, and the reader's refusal message still says such a song is encrypted. Checked again on 2026-12-13: the body is plain and its `Hash` verifies. That agrees with a Reason Studios statement quoted in [a KVR thread](https://www.kvraudio.com/forum/viewtopic.php?t=597632&start=15), that songs were encrypted from Reason 6 to 12.5 and are not from 12.6 (**INFERRED**: 12.6 is when encryption ended and the `Hash` chunk arrived).
+  - The owner decided (2026-12-13) to keep refusing `RS1250` songs and to correct the message ([roadmap](../../ROADMAP.md#agreed-not-started)). Only one song is available.
 - **VERIFIED** (`reason_format.read_song`, `import_reason.import_reason`): the reader parses `CAT RS10` only for `RS1300`. For other generations it reads the metadata (`CAT WWWI`) and refuses with the version, taken from `PROGRAMVERSION` or, failing that, from the magic (`generation_version`: `RS1200` → 12, `RSN999` → 9.5).
-- **VERIFIED** (Phase 0 of the plan; the `Grandfathered/` fixtures): opening an old song in Reason 14 and saving it again produces `RS1300`.
-- **VERIFIED** (Phase 0): `.rns` files (Reason 5) are a different format, uniformly high-entropy from the first byte. Out of scope.
+- **VERIFIED** (the `Grandfathered/` fixtures): opening an old song in Reason 14 and saving it again produces `RS1300`.
+- **VERIFIED** (first investigation): `.rns` files (Reason 5) are a different format, uniformly high-entropy from the first byte. Out of scope.
 - **INFERRED** (`docs/investigation/INTEROP_FINDINGS.md`, "Reason 14: proprietary, compressed or encrypted"; the `REMB` chunk, section 3): Reason's **clipboard** payload and the song file's `REMB` chunk share a layout: the text `Propellerheads Reason …` then `0x1A`, zeros to offset `0x78`, then the words `e7 1f de 31` and `00 00 40 00`, then high-entropy bytes. The clipboard is not readable; the song body (from 12.6) is.
 
 **Confidence and evidence:** high for the generation split and for `RS1300` (113 copies, every Reason export matches). Medium for `RS1250`: one song, structurally decoded, no ground truth.
@@ -150,7 +151,7 @@ Each entry:
 ### 2.5 Streams
 
 - **Stream 1** is the song: `FORM X15S` then `Hash` (section 3). **VERIFIED** (every index that names stream 1 and verifies).
-- **Streams 2 and up** are embedded samples (self-contained songs). Ids need not be contiguous (`s2, s5, s6, s7, s8` in DumDum). **VERIFIED** that they exist and are listed. Their content is **UNKNOWN** beyond a common prefix: the ones looked at in `Day01-0-3(14)` start `05 13 a9 97 bc 01 03 00 00 00 00 00 01 00 00 ac 44`, and `0xAC44` = 44100 suggests a sample rate (**INFERRED**). The plan records that samples are losslessly compressed (from Reason's manual).
+- **Streams 2 and up** are embedded samples (self-contained songs). Ids need not be contiguous (`s2, s5, s6, s7, s8` in DumDum). **VERIFIED** that they exist and are listed. Their content is **UNKNOWN** beyond a common prefix: the ones looked at in `Day01-0-3(14)` start `05 13 a9 97 bc 01 03 00 00 00 00 00 01 00 00 ac 44`, and `0xAC44` = 44100 suggests a sample rate (**INFERRED**). Samples are losslessly compressed, according to Reason's manual.
 - Files reach about 106 MB with samples (`PianoGuitarDrums-v02f(14)-NoEZ`, 405 pages). **VERIFIED**.
 
 ### 2.6 How a save changes the file
@@ -168,7 +169,7 @@ What is established:
 
 **The current copy is the one named by the header slot with the higher generation.** This is section 7's result, with the evidence and its limits. In short:
 
-- It matches every ordering known from ground truth, including the Aug01 bar 16 file, where the rule the reader uses today (the verified copy on the highest index page) picks the wrong copy.
+- It matches every ordering known from ground truth, including the Aug01 bar 16 file, where the reader's old rule (the verified copy on the highest index page) picked the wrong copy. The reader has used the header since 2026-11-22.
 - It has not yet been confirmed by opening a crafted file in Reason (section 7.6).
 
 **Confidence and evidence (section 2):** layout and index: very high. Allocation and alternation: high for Aug01; inferred in general. Truncation: observed, rule unknown.
@@ -224,7 +225,7 @@ Order as seen in every `RS1300` song examined (r02, r24, dec2024-27-02, dec2024-
 | `RACK` | Rack layout | No | UNKNOWN |
 | `PEAK` | 18 bytes | No | UNKNOWN |
 | `CAT RCTL`, `FORM PLCL`/`PLNC`, `PLAN` | Not examined | No | UNKNOWN |
-| `CAT CCTL` | One `CNCT` (26 bytes) per cable: device and socket numbers | No | INFERRED (plan Phase 0; device ids such as `0x0fee`, `0x0fef` appear in them) |
+| `CAT CCTL` | One `CNCT` (26 bytes) per cable: device and socket numbers | No | INFERRED (device ids such as `0x0fee`, `0x0fef` appear in them) |
 | `MRBC`, `CAT SLKL`, `LIST SOVL` | Not examined | No | UNKNOWN |
 | `CAT SQCT` | **The sequencer** (section 4) | Yes | VERIFIED |
 | `CAT SMGC` | Per-placement Block lane mutes. Found inside `SQCT` after the track list (DumDum, dec2024-27-02) | Yes | VERIFIED (section 4.8) |
@@ -261,7 +262,7 @@ Order as seen in every `RS1300` song examined (r02, r24, dec2024-27-02, dec2024-
 
 - **Reason 14:** `CAT TTCT` → `FORM TFFM` (a folder; `TFDC` holds str32 name at 5; the top one is named `Root`) → `CAT TFCT` → `FORM TRFM` (a track) or a nested `FORM TFFM` (a **track folder**). **VERIFIED** (`tracks`; DumDum folders: `MAIN GROOVE` in folder `Drums`).
 - **Reason 13:** `CAT TSCT` → `FORM TRFM` …, no folders. **VERIFIED**.
-- Track 0 is the **Transport** track (named after the hardware interface device; Reason's export calls it `Transport`). Track 1 is often the master section, with no lanes. **VERIFIED** (plan; r02, r24).
+- Track 0 is the **Transport** track (named after the hardware interface device; Reason's export calls it `Transport`). Track 1 is often the master section, with no lanes. **VERIFIED** (r02, r24).
 
 `FORM TRFM` (a track):
 
@@ -282,7 +283,7 @@ Order as seen in every `RS1300` song examined (r02, r24, dec2024-27-02, dec2024-
 | `0x59` | Note lane | VERIFIED |
 | `0x5A` | Pattern lane (Redrum, Matrix …) | VERIFIED (r21, DumDum) |
 | `0x5B` | Parameter automation lane (also the Transport's tempo and signature lanes) | VERIFIED (r24's Transport has `5b, 5b, 5d`; DumDum's Maximizer and Filter 1) |
-| `0x5C` | Audio lane | INFERRED (code comment and plan; no fixture checked here) |
+| `0x5C` | Audio lane | INFERRED (code comment; no fixture checked here) |
 | `0x5D` | Blocks lane (on the Transport track) | VERIFIED (r24, block tests) |
 
 ### 4.4 Clips
@@ -321,7 +322,7 @@ A controller lane inside `SNTE`: 3 bytes with the lane id in the middle, i32 min
 | Lane id | Controller | Status |
 |---|---|---|
 | `0x01` | Mod wheel | VERIFIED (r16) |
-| `0x0B` | Expression | VERIFIED (plan; Oct08) |
+| `0x0B` | Expression | VERIFIED (Oct08) |
 | `0x40` | Sustain | VERIFIED (mute-tests, Day 15) |
 | `0xFF` | Pitch bend (-8192 to 8191; plays as -8191 to 8191) | VERIFIED (r16, r27) |
 | `0xFD` | Channel pressure (aftertouch) | INFERRED (recorded pressure data; Reason's export resets it as aftertouch) |
@@ -329,7 +330,12 @@ A controller lane inside `SNTE`: 3 bytes with the lane id in the middle, i32 min
 
 A point is: varint position delta (running, as for notes), i32 value, then **10 bytes: an 80-bit extended float** (sign and 15-bit exponent, 64-bit mantissa with an explicit integer bit): the curve toward the next point. 0 = straight. Reason's handle spans about -12 to 12; positive bends fast-first. **VERIFIED** (`curvature`; r26: 0.5, 12, -1, -12; Day 15's Swell).
 
-How Reason's export draws curves (12 straight pieces, stepped every 1/32 beat) is in `reason_format.curved` and the plan. **VERIFIED** except an accepted gap at the strongest curves (plan, "Accepted gap").
+How Reason's export draws curves (12 straight pieces, stepped every 1/32 beat) is in `reason_format.curved`. **VERIFIED** except at the strongest curves (k about 12), where two small differences remain:
+
+- The last piece of a fast-first curve runs about 6% steeper than the line between its joins. It reaches the end value after 47,184 of its 49,948 ticks (r27; r26 agrees) and stays there. At k = 2.1 (Day 15) the effect is under 0.7%, so it depends on k.
+- A few pitch-bend joins round toward zero where rounding half up predicts otherwise (r27: -459.73 becomes -459).
+
+The result is within one mod-wheel step, or 64 of 16383 of pitch bend (`test_strong_curves_are_close`). The owner accepted that as close enough (2026-11-15). Question 8.11 says what would settle it.
 
 ### 4.7 Automation clips, tempo and signature
 
@@ -337,7 +343,7 @@ How Reason's export draws curves (12 straight pieces, stepped every 1/32 beat) i
 
 - On the **Transport** track, parameter 0 is tempo (milli-BPM) and parameter 2 the time signature (value = denominator << 8 | numerator; `0x0403` = 3/4). **VERIFIED** (r17 to r20; the r20 test).
 - On **device automation tracks** the same byte is a parameter of that track's device: DumDum's Maximizer and Filter 1 automation clips both have parameter 0. **VERIFIED** (this study). So the byte is per track, not a global "kind": 0 means tempo only on the Transport track.
-- Tempo and signature live **in clips**. Outside any clip the **static** value applies: the Transport `TRSC` value when the parameter is automated, else the sequencer `TRDC` tempo at 23, else the metadata. `SONGTEMPO` is not the static tempo (Day 15: metadata 109000, export 104000). **VERIFIED** (plan, Phase 2; the owner confirmed with r17 and r19).
+- Tempo and signature live **in clips**. Outside any clip the **static** value applies: the Transport `TRSC` value when the parameter is automated, else the sequencer `TRDC` tempo at 23, else the metadata. `SONGTEMPO` is not the static tempo (Day 15: metadata 109000, export 104000). **VERIFIED** (the owner confirmed with r17 and r19).
 - Tempo clips cannot be curved (the owner). **VERIFIED** by the owner.
 
 ### 4.8 Blocks
@@ -354,7 +360,7 @@ A looping clip repeats its first `loop` ticks, starting `loop offset` from the c
 
 ### 4.10 Pattern clips
 
-`SPTN` (11 bytes). Seen: `bc 01 01 00 00 | 00 00 | ff fe 20 00` and `… | 00 00 | ff fc 40 00`. **INFERRED**, by analogy with `SBLK`: a u16 at 5 (pattern number?) and an i32 at 7 (an offset in ticks: -122880 = -8 beats, -245760 = -16 beats). The plan's "bank/pattern" description is not confirmed. The notes of a pattern live in the **pattern device** in the rack, not in the sequencer. **VERIFIED** (r21: the export has no notes for the pattern track; r22, converted to notes, does). Where and how the device stores its patterns is **UNKNOWN**.
+`SPTN` (11 bytes). Seen: `bc 01 01 00 00 | 00 00 | ff fe 20 00` and `… | 00 00 | ff fc 40 00`. **INFERRED**, by analogy with `SBLK`: a u16 at 5 (pattern number?) and an i32 at 7 (an offset in ticks: -122880 = -8 beats, -245760 = -16 beats). That they are a bank and pattern number is not confirmed. The notes of a pattern live in the **pattern device** in the rack, not in the sequencer. **VERIFIED** (r21: the export has no notes for the pattern track; r22, converted to notes, does). Where and how the device stores its patterns is **UNKNOWN**.
 
 ### 4.11 Mute and solo: what is stored where
 
@@ -370,7 +376,7 @@ A looping clip repeats its first `loop` ticks, starting `loop offset` from the c
 | Mixer channel solo | `PARM` of the track's `X15 Main Mixer Mix Channel` device: parameter 2 goes 0 → 1 | VERIFIED (r20x); the pair layout INFERRED |
 | Mixer channel mute | Probably another parameter of the same device's `PARM` | UNKNOWN (no fixture; see 8.2) |
 
-The reader imports note, clip, lane, placement and track mutes. It ignores the mixer by the owner's decision (plan, decision 2): a sequencer track drives a rack device and doesn't own a mixer channel one-to-one.
+The reader imports note, clip, lane, placement and track mutes. It ignores the mixer by the owner's decision (2026-11-15): a sequencer track drives a rack device and doesn't own a mixer channel one-to-one.
 
 ### 4.12 Time base and song length
 
@@ -383,7 +389,7 @@ The reader imports note, clip, lane, placement and track mutes. It ignores the m
 
 ## 5. Mapping to MIDI, and how it differs from Reason's export
 
-The reader turns each visible stretch of a note clip into a MIDI clip holding what Reason plays there. The rules are in `reason_format.pieces` and the plan:
+The reader turns each visible stretch of a note clip into a MIDI clip holding what Reason plays there. The rules are in `reason_format.pieces`, in full:
 
 - loops written out;
 - hidden notes and covered parts left out;
@@ -400,29 +406,29 @@ Known differences from Reason's own MIDI export (**VERIFIED** unless marked):
 
 | Difference | Evidence |
 |---|---|
-| The reader keeps muted clips, lanes and placements as muted clips; the export leaves them out | Plan, decision 2 |
-| The reader keeps track mute; the export ignores track mute and solo | Plan |
+| The reader keeps muted clips, lanes and placements as muted clips; the export leaves them out | `test_import_reason.py` |
+| The reader keeps track mute; the export ignores track mute and solo | r14: the muted track is in the export |
 | The export leaves out controllers the device doesn't accept (aftertouch on pianos, expression on the Seq Trigger player); the reader keeps them | Day01, Oct08 |
-| The export writes **device parameter automation as CCs**; the reader skips it | ChanEQ CC 29, Gain CC 40, Day 15's PAD as CC 64 (plan); **DumDum: Maximizer → CC 7 (515 events), Filter 1 → CC 74 (391 events)**, from 2-point `SAUT` clips at beat 288 to 312, stepped every 1/32 beat, with the static value at beat 0 and again at the clip end (this study) |
+| The export writes **device parameter automation as CCs**; the reader skips it | ChanEQ CC 29, Gain CC 40, Day 15's PAD as CC 64; **DumDum: Maximizer → CC 7 (515 events), Filter 1 → CC 74 (391 events)**, from 2-point `SAUT` clips at beat 288 to 312, stepped every 1/32 beat, with the static value at beat 0 and again at the clip end (this study) |
 | The export writes **CC 3 at each pattern clip start** on pattern tracks, plus one at the song end, all value 0 in DumDum; the reader writes nothing for pattern lanes | DumDum: `MAIN GROOVE` 24 events = 23 song-level pattern clips + 1 at beat 312; `GROOVE +` 22 = 21 + 1 (this study). What the value means is INFERRED (a pattern select) |
-| The export leaves out values equal to the current one; the reader keeps them so each clip stands alone | Plan |
-| The strongest curves (k about 12) differ by up to one mod-wheel step or 64 of 16383 bend | Plan, "Accepted gap"; `test_strong_curves_are_close` |
-| The export truncates tempo to whole microseconds per beat; the reader does the same | Plan |
+| The export leaves out values equal to the current one; the reader keeps them so each clip stands alone | `reason_format.pieces` |
+| The strongest curves (k about 12) differ by up to one mod-wheel step or 64 of 16383 bend | Section 4.6; `test_strong_curves_are_close` |
+| The export truncates tempo to whole microseconds per beat; the reader does the same | 90 BPM is written as 666666 |
 | The export adds note-less `Transport` and `Master Section` tracks | INTEROP_FINDINGS |
-| Hidden notes and loop structure can't be recovered after import | Plan, decision 1 |
+| Hidden notes and loop structure can't be recovered after import | By design: see [APP.md](../../APP.md#reasons-worth-keeping) |
 
 ---
 
 ## 6. How Reason writes the file on save
 
-From `docs/plans/0.5.0/mirror-mode.md`, step 0 (owner-run on the development MacBook, 2026-11-22; Reason version not recorded; files `Aug01-01-03.reason` 3.1 MB and `DumDum001-9_mix2(14)-folders.reason` 9.4 MB; folder polled every 50 ms):
+From a log the owner ran (called "step 0" in this document; on the development MacBook, 2026-11-22; Reason version not recorded; files `Aug01-01-03.reason` 3.1 MB and `DumDum001-9_mix2(14)-folders.reason` 9.4 MB; folder polled every 50 ms):
 
 - **In place.** The inode never changed, and no temp, backup or extra files appeared. **VERIFIED** (step 0 log).
 - **Fast.** Each write showed as a single change within one 50 ms poll at these sizes. Because it is in place, a reader could in principle catch a write half-done. **VERIFIED** observation; the risk is INFERRED.
 - **mtime-only changes happen:** Aug01 changed its mtime four times with the size unchanged; DumDum once, then once more with a size change (9,437,236 → 8,650,804 bytes, about five seconds later). **VERIFIED**. Whether Reason rewrote identical bytes or only touched the file is **UNKNOWN**.
 - **Combined with section 2** (**INFERRED**): a save writes new song pages and a new index page into free pages, rewrites one header slot, and sometimes shortens the file. **UNKNOWN**: the order of these writes (the safe order would be data, then index, then slot) and whether a reader racing a save can see a slot that names an index not yet written. A torn song stream would fail its `Hash`.
 
-**A consequence worth knowing** (**INFERRED**): a reader that picks the highest index page, as `current_song` does today, gets the **previous** save whenever the new one lands on the lower page set. In Aug01 that is every other save. Whether this accounts for all of the misses reported in the mirror-mode studio run (`docs/plans/0.5.0/mirror-mode.md`, "Diagnostics") is not established here.
+**A consequence worth knowing** (**INFERRED**): a reader that picks the highest index page gets the **previous** save whenever the new one lands on the lower page set. In Aug01 that is every other save. `current_song` did this until 2026-11-22, when the first studio run of mirror mode missed about nine in ten clip moves in that song. It now follows the header (section 7), and the owner's Reason checks of mirror mode then passed. Whether the old rule explains every miss wasn't established.
 
 ---
 
@@ -430,7 +436,7 @@ From `docs/plans/0.5.0/mirror-mode.md`, step 0 (owner-run on the development Mac
 
 ### 7.1 The question
 
-A file often holds two complete, hash-verified songs. Reason opens the right one, so the information must be in the file. The reader takes "the verified copy whose index is on the highest page" (`reason_format.current_song`). That rule was adopted because it fitted every case known at the time (plan, Phase 1).
+A file often holds two complete, hash-verified songs. Reason opens the right one, so the information must be in the file. Until 2026-11-22 the reader took "the verified copy whose index is on the highest page", because that fitted every case known at the time. `reason_format.current_song` now uses the answer below, and falls back to the old rule only when the header names no intact copy.
 
 ### 7.2 Answer found: the header's two slots, higher generation wins
 
@@ -464,7 +470,7 @@ The owner moved one muted clip on track `Ambient Piano - Upliftin Ch5` and saved
 | H1 | The verified copy on the highest index page is current | **Refuted** | Aug01 bar 16 file (and bar 12 as reported): the newest copy is on page 6, below page 11 |
 | H2 | The u64 at offset 24 (`index_hint`) names the current index | **Refuted** | It is slot 0's page. It stayed at 6 throughout Aug01 while the newest alternated between 6 and 11 |
 | H3 | The u64 at offset 16 (`a`) alone orders the copies | **Refuted** as a standalone rule; **explained** | It is slot 0's generation (2, 4, 6, 6, 8 in Aug01). It increases only when slot 0 is written; it means something only when compared with slot 1's generation at offset 34 |
-| H4 | The header holds two `{generation, page, check}` slots; the higher generation is current | **Survives every test** | (a) CRC-16/XMODEM matches all 208 slots. (b) The generations differ by exactly 1 in all 104 files, with slot 0 even and slot 1 odd. (c) The higher slot always names a valid index with stream 1, hash-verified in every `RS1250`/`RS1300` file. (d) Aug01: matches bar 10, 12, 14 and 16. (e) r13 and r22, the two-copy fixtures where only one copy matches Reason's export: the higher slot names that copy (r13 page 7, r22 page 9). (f) Save As chains (2.6): the higher slot names the edited copy, not the one identical to the previous file. (g) Files mixing versions: the higher slot names the newer program version every time (Day 1, Day 15 and T004 Self in `Reason13/`, an `RS1200` or `RS1250` copy → `RS1300`; `Grandfathered/2011/vocoder-test-007d(14)` 14.0.0 → 14.1.0; Jun14 14.0.1 → 14.1.0; `Reason9/T004…-3` 9.2.0 → 10.2.0; `Reason11/Day 15` 11.1.0 → 11.2.1; PianoGuitarDrums `Reason13/` `RS1200` → `RS1300`). (h) The owner's note that r04 opens with velocity 64 (plan, question 4): the higher slot names page 7, velocity 64. (i) Pianoteq timestamp in Aug01 bar 16 |
+| H4 | The header holds two `{generation, page, check}` slots; the higher generation is current | **Survives every test** | (a) CRC-16/XMODEM matches all 208 slots. (b) The generations differ by exactly 1 in all 104 files, with slot 0 even and slot 1 odd. (c) The higher slot always names a valid index with stream 1, hash-verified in every `RS1250`/`RS1300` file. (d) Aug01: matches bar 10, 12, 14 and 16. (e) r13 and r22, the two-copy fixtures where only one copy matches Reason's export: the higher slot names that copy (r13 page 7, r22 page 9). (f) Save As chains (2.6): the higher slot names the edited copy, not the one identical to the previous file. (g) Files mixing versions: the higher slot names the newer program version every time (Day 1, Day 15 and T004 Self in `Reason13/`, an `RS1200` or `RS1250` copy → `RS1300`; `Grandfathered/2011/vocoder-test-007d(14)` 14.0.0 → 14.1.0; Jun14 14.0.1 → 14.1.0; `Reason9/T004…-3` 9.2.0 → 10.2.0; `Reason11/Day 15` 11.1.0 → 11.2.1; PianoGuitarDrums `Reason13/` `RS1200` → `RS1300`). (h) The owner's note that r04 opens with velocity 64 (2026-11-15): the higher slot names page 7, velocity 64. (i) Pianoteq timestamp in Aug01 bar 16 |
 | H5 | The index page carries a sequence number | **Refuted** | Aug01's two index pages are identical apart from their page lists (2.4) |
 | H6 | A Reason-level save timestamp or counter in the song stream decides it | **Refuted for Aug01** (no such field differs) | The only differences between the bar 14 and bar 16 copies are the clip, a Pianoteq-specific timestamp and the Hash. r08 and r09 song streams are byte-identical |
 | H7 | Something in the `0xFF`/`0xFE` regions or the end markers | **Refuted** | The markers are constant (`c0cac01a`, `b0bafe77`); page tails hold leftover bytes that don't correlate with order (2.3) |
@@ -510,7 +516,7 @@ The rule Reason uses is almost certainly **"the header slot with the higher gene
 
 | # | Question | What would settle it |
 |---|---|---|
-| 8.1 | **`RS1250` (Reason 12.6) is plain and hash-verified** but refused by the reader | An `RS1250` song with a Reason 12.6 MIDI export, compared with the decode; then the owner's decision whether to accept 12.6 |
+| 8.1 | **`RS1250` (Reason 12.6) is plain and hash-verified** but refused by the reader | An `RS1250` song with a Reason 12.6 MIDI export, compared with the decode. Only needed if 12.6 is ever to be read: the owner decided to keep refusing it (2026-12-13) |
 | 8.2 | **Mixer mute and solo.** Solo is parameter 2 in the mix channel device's `PARM` (r20x); mute is not located. The reader ignores the mixer by decision | Two saves of one song differing only in a mixer channel's mute, run through `reason_inspect diff`; and the `PARM` layout decoded |
 | 8.3 | **DumDum's extra CC data** (ROADMAP, 2026-11-21) | **Largely explained** (section 5): CC 7 and CC 74 come from device parameter automation clips (`0x5B` lanes, `SAUT`) on the Maximizer and Filter 1 tracks; CC 3 marks pattern clip starts on pattern tracks. Still unknown: where Reason gets the CC number for a device parameter (probably each device's fixed MIDI implementation, not the song), and what the CC 3 value means. Settle by comparing a few devices' automation exports and a pattern track whose clips use different patterns |
 | 8.4 | **Pattern devices:** how Redrum, Matrix and similar devices store their patterns in `DEVI`, and the `SPTN` layout | Fixtures with one pattern device whose patterns differ by one step each, plus converted-to-notes exports (as r21/r22) |
@@ -520,9 +526,9 @@ The rule Reason uses is almost certainly **"the header slot with the higher gene
 | 8.8 | **Audio lanes** (`0x5C`, `FORM SASF`) are inferred, not checked on a fixture | A song with one audio clip |
 | 8.9 | **Lane ids other than the five known** (`0xFD` is inferred) | A clip with each performance controller recorded |
 | 8.10 | **Embedded sample streams:** layout beyond the first bytes | Not needed for MIDI; only if samples are ever wanted |
-| 8.11 | **The strongest-curve gap** (k ≈ 12) | Plan's proposed r28 fixture |
+| 8.11 | **The strongest-curve gap** (k ≈ 12) | A file r28, which is r27 with five 4-beat pitch-bend falls (+100% to -100%), at about quarter, half, three-quarter and full fast-first strength, plus a full-strength fall over 8 beats, with Reason's MIDI export. Then fit how the last piece steepens with k and length |
 | 8.12 | **Controller #254 lane** that Reason adds when importing a channel-overridden file (INTEROP_FINDINGS) | About Reason's MIDI import, not this format; deferred by agreement |
-| 8.13 | **Test fixtures don't model the slots.** The synthetic builder in `tests/test_reason_format.py` (`container`) writes slot 0 with a zero CRC and slot 1 as zeros. A future reader that checks slots will need the builder updated | Noted for whoever implements a change; not a format question |
+| 8.13 | **Test fixtures and the header slots.** Closed: `container` in `tests/test_reason_format.py` now takes `slots`, and the tests cover both slots, a bad CRC and a slot naming no intact copy | Nothing left to settle |
 
 ---
 

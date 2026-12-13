@@ -1,8 +1,8 @@
 """Read the MIDI arrangement of a Reason song (.reason saved by Reason 13 or
 later), read-only.
 
-Decoding and playback rules: reason_format. Format findings, evidence and
-decisions: docs/plans/0.4.0/reason-import.md. Returns the same (Source, tracks)
+Decoding and playback rules: reason_format. Format findings and
+evidence: docs/investigation/formats/REASON_FILE_FORMAT.md. Returns the same (Source, tracks)
 result as the other readers.
 
 Each note clip becomes one workspace clip per visible stretch (a clip

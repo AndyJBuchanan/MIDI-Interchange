@@ -44,7 +44,7 @@ class Source:
     input_format: str = 'smf'   # 'smf', 'dawproject', 'cubase' or 'reason'
     format_version: str | None = None
     # Bars the source DAW displays before its bar 1 (Cubase: -1 = one blank bar).
-    # Recorded only; imports keep the absolute timeline (Cubase plan, decision 7).
+    # Recorded only; imports keep the absolute timeline (as Cubase's own MIDI export does).
     display_bar_offset: int | None = None
 
     @property
@@ -151,7 +151,7 @@ class Track:
     # import (Cubase MIDI Modifiers). Already applied to the events, as the
     # DAW's own MIDI export does; kept so it can be shown or undone later.
     source_transpose: int = 0
-    # Controller this track displays (display only; docs/plans/0.5.0/controller-display.md):
+    # Controller this track displays (display only):
     # None follows the view's choice, "none" shows nothing, otherwise a key ("cc7", "pb", "at").
     controller: str | None = None
 

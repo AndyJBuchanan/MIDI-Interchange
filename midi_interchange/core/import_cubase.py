@@ -1,7 +1,7 @@
 """Read the MIDI arrangement of a Cubase 15/16 project (.cpr), read-only.
 
-Decoding: cpr_format. Format findings, evidence and decisions:
-docs/plans/0.4.0/cubase-import.md. Returns the same (Source, tracks) result as the
+Decoding: cpr_format. Format findings and evidence:
+docs/investigation/formats/CUBASE_FILE_FORMAT.md. Returns the same (Source, tracks) result as the
 other readers. Material the reader cannot represent is reported in the
 source warnings; malformed or unsupported projects fail before the workspace
 changes.
@@ -177,7 +177,7 @@ def _clip_events(wk: cf.Walker, part: cf.Obj, label: str, warn, counter, transpo
 def _markers(wk: cf.Walker) -> list[Event]:
     """Plain markers at their positions; cycle markers as a marker at the
     start and a closing 'name |' marker at the end, unless another marker
-    or range starts there (decision 4)."""
+    or range starts there."""
     ms = cf.markers(wk)
     starts = {_ticks(m.start) for m in ms}
     out: list[tuple[F, str]] = []

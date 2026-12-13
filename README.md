@@ -93,9 +93,9 @@ Drop a saved **Cubase** or **Reason** project (or open it) and MIDI Interchange 
 |---|---|
 | **Cubase 15 and 16** (`.cpr`) | MIDI parts with their trims and names, part and track mute and solo, shared copies, notes, controllers, pitch bend and program changes, tempo and time signatures, and markers. Notes muted in Cubase's editors are left out and the track transpose (MIDI Modifiers) is applied, as Cubase's own MIDI export does. |
 | **Reason 13 and 14** (`.reason`) | Each track's note lanes as one track, each clip holding exactly what Reason plays there: loops written out, overlapped parts left out, **Blocks** written out at each placement. Notes, mod wheel, pitch bend (curves too), sustain, expression and aftertouch, tempo and time signatures. Muted clips, lanes and Block placements arrive as muted clips. |
-| **DAWproject 1.0** (`.dawproject`) | Arrangement MIDI, clip positions and mute states, loops, stepped tempo changes, time signatures and markers, from Bitwig, Studio One, Cubase and others that export it. |
+| **DAWproject 1.0** (`.dawproject`) | Arrangement MIDI, clip positions and mute states, loops, stepped tempo changes, time signatures and markers, from Bitwig, Studio One, Cubase and others that export it. Only files from Cubase have been tested. |
 
-The Cubase and Reason readers are checked against each DAW's own MIDI export of the same projects. On the real projects checked, they reproduce that export note for note, tempo map included; the few known differences are listed in the plans below.
+The Cubase and Reason readers are checked against each DAW's own MIDI export of the same projects. On the real projects checked, they reproduce that export note for note, tempo map included; the few known differences are listed in the notes below.
 
 **Muted clips** from a project stay on the timeline, drawn with thin crosses, and are left out of exports. Right-click a clip ▸ **Mute Clip** / **Unmute Clip**, or press **M** with the pointer over it, to change that. This works on any clip, not just imported ones.
 
@@ -105,6 +105,7 @@ The Cubase and Reason readers are checked against each DAW's own MIDI export of 
 
 - **Versions:** Cubase 15 and 16, and Reason 13 and 14. Other Cubase versions are refused with a clear message. Songs saved by Reason 12 and earlier are encrypted: open them in Reason 13 or later and save them again first. A future DAW update could change the format; if a project won't open, or something looks wrong, a copy of the project helps a lot in a bug report.
 - **MIDI only:** audio, instruments, plug-ins and device automation aren't imported, nor is anything a DAW generates at playback: Cubase Pattern Editor parts, the chord track and MIDI inserts, and Reason pattern devices and Player devices. They're listed in Source Info.
+- **Lyrics:** those in a MIDI file are kept, including one exported from Cubase. Those in a Cubase project aren't read yet when you open it directly.
 - **Disabled tracks:** a Cubase track switched off with Disable Track isn't imported, as Cubase plays nothing from it and leaves it out of its own MIDI export; a note in Source Info says which. Muted and hidden tracks still come in (hidden ones are noted).
 - **Linear time base:** a Cubase track set to the linear (seconds) time base comes in as an ordinary track, its positions converted to ticks at the project's tempo as saved, as Cubase's own MIDI export does; a note in Source Info says which tracks. It is not rescaled if you change the project's tempo later, but mirror mode converts again on each save.
 - **Approximations:** Cubase tempo ramps become a tempo step every beat, as Cubase's own MIDI export does. Folders are flattened, Reason's mixer mute and solo aren't read, and a Reason clip's hidden notes and loop structure can't be brought back once written out.
@@ -113,7 +114,7 @@ The Cubase and Reason readers are checked against each DAW's own MIDI export of 
 
 The pictures show real projects opened straight from their files. A direct import brings in the song as the DAW plays it: every clip in place and named, muted clips marked as muted, and the project's tempo. The bottom strip is the same Reason song as Reason's own MIDI export, which is why opening the project is better: the export is one long clip per track, with the names and mutes gone and extra tracks for Reason's devices.
 
-Details, evidence and decisions: the [Cubase](docs/plans/0.4.0/cubase-import.md), [Reason](docs/plans/0.4.0/reason-import.md) and [DAWproject](docs/plans/0.4.0/dawproject-import.md) plans.
+Details and evidence: the [Cubase](docs/investigation/formats/CUBASE_FILE_FORMAT.md) and [Reason](docs/investigation/formats/REASON_FILE_FORMAT.md) format notes, and the [DAWproject comparison](docs/investigation/DAWPROJECT_OTHER_PAIRS_FINDINGS.md).
 
 #### See controller data
 
@@ -322,20 +323,18 @@ Tested by hand on macOS (2026-11-09 and 2026-11-10). Drag and drop works as far 
 
 Key: ✓ works · ◐ works within limits (see notes) · — the app doesn't support it · ☐ not tested or not yet confirmed
 
-"Drag-in" means dragging from the app into MIDI Interchange; "drag-out" means dragging from MIDI Interchange into the app.
+"Into" means dragging from that app into MIDI Interchange. "From" means dragging from MIDI Interchange into that app.
 
-| App | macOS drag-in | macOS drag-out | Windows drag-in | Windows drag-out | Notes |
+| App | Into MIDI Interchange (macOS) | From MIDI Interchange (macOS) | Into (Windows) | From (Windows) | Notes |
 |---|---|---|---|---|---|
 | Cubase 16 | ◐ | ✓ | ☐ | ☐ | Cubase drags out one clip at a time (a Cubase limitation; also true when dragging to the Finder). A drag into Cubase doesn't set its tempo (possibly normal for a drag into an open project); opening the saved file does |
-| Reason 14 | ✓ | ◐ | ☐ | ☐ | Drag-out works, whole and by range, but Reason splits a track that mixes MIDI channels into one track per channel, and a drag doesn't set its tempo |
-| RapidComposer 6 | ◐ | ☐ | ☐ | ☐ | Single clip/track only |
+| Reason 14 | — | ◐ | ☐ | ☐ | Reason doesn't drag MIDI out; open the song directly, or export it as MIDI. Dragging into Reason works, whole and by range, but it splits a track that mixes MIDI channels into one track per channel, and a drag doesn't set its tempo |
+| RapidComposer 6 | — | ☐ | ☐ | ☐ | RapidComposer doesn't drag MIDI out; export a MIDI file instead |
 | Scaler 3 | ◐ | ◐ | ☐ | ☐ | Where it applies, e.g. the main page |
 | Staccato.ai | ✓ | ✓ | ☐ | ☐ | Round trips match tracks even when Staccato renames the song |
 | Logic Pro | — | ✓ | ☐ | ☐ | Logic doesn't drag MIDI out. A dragged file imports cleanly, but Logic doesn't take its tempo; a new project made from the file does |
 | Synthesizer V Studio 2 | ☐ | ☐ | ☐ | ☐ | |
 | Finder / Explorer | ✓ | ✓ | ☐ | ☐ | Files and folders in; files out (used throughout testing) |
-
-Yamaha Omnivocal isn't listed: no MIDI is dragged to or from it. It takes its MIDI from Cubase.
 
 **Clipboard:** Cubase, Reason and Logic Pro don't put usable MIDI on the system clipboard, so copy and paste between them and MIDI Interchange isn't possible. Pro Tools and Sibelius use `public.midi-audio`, a possible future route; see the findings page.
 
@@ -370,49 +369,11 @@ For Windows commands, a new machine, VS Code setup or troubleshooting, see [docs
 
 ## Documentation
 
-- [docs/design/DESIGN_BRIEF.md](docs/design/DESIGN_BRIEF.md) is the original project spec, kept verbatim.
-- [docs/design/DESIGN_NOTES.md](docs/design/DESIGN_NOTES.md) covers how the spec was interpreted: status, decisions, risks, known gaps and the to-do list.
+- [docs/APP.md](docs/APP.md) describes how the app behaves and how the code fits together: what each operation does, what isn't in the app, the data model, the terms, and the reasons worth keeping.
 - [docs/development/DEVELOPMENT.md](docs/development/DEVELOPMENT.md) explains how to set up on a new machine (macOS or Windows), run, test, debug and build, including in VS Code. **Before committing from a new clone**, read its section on setting each clone's commit identity and GitHub login.
 - [docs/investigation/INTEROP_FINDINGS.md](docs/investigation/INTEROP_FINDINGS.md) has the app-by-app drag test results, the clipboard investigation and open interop issues.
-- [docs/development/TEST_CHECKLIST.md](docs/development/TEST_CHECKLIST.md) is the manual test checklist, one section per feature plus a regression pass.
+- [docs/development/TEST_CHECKLIST.md](docs/development/TEST_CHECKLIST.md) is the manual test checklist: the feature being tested now, and the checks to run before each release.
 - [.claude/skills/release/SKILL.md](.claude/skills/release/SKILL.md) explains the version number, tag naming, and building and publishing a release. [docs/development/RELEASE_HISTORY.md](docs/development/RELEASE_HISTORY.md) lists past releases, and release notes are in [docs/releases/](docs/releases).
-
-## Architecture
-
-```
-main.py                         entry point (also handles macOS FileOpen events)
-midi_interchange/core/          pure Python, no Qt dependency
-  timing.py     Fraction-of-quarter canonical time, TempoMap, BBT, snapping
-  events.py     Event(time, mido msg, seq), FIFO note pairing
-  document.py   Workspace → Source → Track → Clip → Event, undo snapshots
-  ranges.py     half-open [start, end) ranges, merging
-  import_smf.py SMF → canonical model
-  placement.py  where a drop lands: plan_drop() decides, place_imports() carries it out
-  names.py      every naming rule: name matching, song titles, range labels, file names
-  export_smf.py canonical model → SMF (whole / preserve / rebase / separate, trim)
-midi_interchange/interchange/   transport boundary (drop payload extraction, temp files for drag-out)
-midi_interchange/ui/            PySide6: controller (undo + signals), timeline, track panel, export panel
-```
-
-The main design decisions:
-
-- **Time** is an exact `Fraction` of quarter notes, so mixing 96/480/960/1000 PPQ sources loses nothing. On export the PPQ is the LCM of the source PPQs and every output time's denominator. If that would exceed the 15-bit SMF limit, it falls back to the largest source PPQ (minimum 480) and rounds.
-- **Events** keep the original mido message object. SysEx, unknown metas, sequencer-specific data and text bytes (decoded as latin-1, so the round trip is byte-exact) survive untouched. Text is re-decoded as UTF-8 for display only.
-- **Import policy**: tempo and time-signature events move into the source's `TempoMap`. The first `track_name` at tick 0 becomes the editable track name; a pure conductor track's name is kept as the source's song title when the track names end in it. `end_of_track` sets the clip length. Format 0 files are split per channel, plus a `· Meta` track for non-channel events. A pure conductor track is dropped, and a track with only meta events becomes an *auxiliary* track.
-- **Tempo policy**: the first source that has a tempo map becomes authoritative. Later conflicting maps stay on their source, are reported, and can be adopted from the menu. They are never merged.
-- **Track names**: an unchanged name is written back with its original bytes; an edited name is written as UTF-8. The conductor track is named after the song when every exported clip comes from one song, otherwise it's unnamed.
-
-### Export boundary policy (`core/export_smf.py`)
-
-- Notes are paired FIFO per (channel, pitch). A note that sounds inside `[s, e)` is exported. If it started before `s` it is clipped to start at `s` (or omitted when `partial_notes=False`). If it runs past `e` it gets a note-off synthesized at `e`. **Every note-on gets a note-off.**
-- At `s`, the exporter re-emits the last program change, CCs (except 120–127), pitch bend, channel pressure and key signature that came before `s`, **in their original order**. That keeps bank-select→program and RPN/NRPN sequences valid. SysEx and poly aftertouch are not carried.
-- The tempo and time signature in effect at `s` are written at the start of each segment.
-- Lyrics, text, markers and SysEx are included when their time falls in `[s, e)`.
-- **Preserve** mode merges overlapping or adjacent ranges and keeps positions. **Rebase** concatenates ranges in list order; it's the default. With no ranges, the whole workspace is exported. **Separate** writes one rebased file per range. End-of-track is placed at the range end so loop lengths survive.
-- **Tracks per range:** range exports use each range's own track checkboxes, not the track toggles. A track excluded from a range is silent there (the range still takes its time); a track no exported range includes is left out of the file. Whole export uses the track toggles.
-- **File names:** a one-track export is named after the track; otherwise after the range names ("Verse + Chorus"). Separate files dragged out are named by their range alone ("Verse.mid", a repeat gets " (2)"); Save MIDI… adds the range name to the name you choose.
-- **Clip trims** use the same edge rules as ranges: a note that started before a trimmed start sounds from the edge, a note running past a trimmed end is released at it, and the program, controllers and pitch bend in force are written at the start. A whole export writes untrimmed clips exactly as imported.
-- **Trim** applies to the whole output only. It cuts to the first and last note or lyric and moves every track by the same amount, so alignment is never broken.
 
 ## Packaging
 

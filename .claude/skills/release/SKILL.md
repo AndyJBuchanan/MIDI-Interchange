@@ -63,8 +63,9 @@ Do this when the owner asks for a new release branch (for example "create the 0.
 
 1. Switch to the release branch (`git switch release/<ver>`) and pull. Make sure every feature PR for the release is merged into it, the tree is clean and the tests pass: `.venv/bin/python -m pytest -q`
 2. Check `__version__` in `midi_interchange/__init__.py` is `<ver>`. It's set when the release branch is created; if it isn't, set it, commit with a message like `Bump version to 0.3.0`, and push.
-3. Write the release notes in `docs/releases/v<ver>[-label].md` (copy the previous one), then commit and push.
-4. Note the commit hash (`git rev-parse --short HEAD`). Both platforms must build **this exact commit**. From now until the release is published, commit nothing to the release branch: moving it after naming a build commit once broke a Windows build. The checksums wait in the notes on disk until step 6.
+3. The owner runs sections 1 to 8 of [TEST_CHECKLIST.md](../../../docs/development/TEST_CHECKLIST.md), starting with the ticks cleared. Do this before naming the build commit, so a fix can still go in.
+4. Write the release notes in `docs/releases/v<ver>[-label].md` (copy the previous one), then commit and push.
+5. Note the commit hash (`git rev-parse --short HEAD`). Both platforms must build **this exact commit**. From now until the release is published, commit nothing to the release branch: moving it after naming a build commit once broke a Windows build. The checksums wait in the notes on disk until step 6.
 
 ### 2. Build on macOS
 
@@ -77,7 +78,7 @@ scripts/build_macos.sh
 
 This section assumes you've set up signing and notarisation ([DEVELOPMENT.md](../../../docs/development/DEVELOPMENT.md#macos-signing-and-notarisation)). Without it the script still builds, with ad-hoc signing and a warning; that's fine for your own machine but Gatekeeper warns other users, so skip the notarisation checks below. For a release you ship, the build is only usable if the output shows the notary JSON with `"status":"Accepted"`, the stapling and validation lines, and `source=Notarized Developer ID` for both the DMG and the app. Run without `SKIP_NOTARIZE`. Copy the printed SHA-256 into the release notes.
 
-Quick check: mount the DMG, drag the app to a scratch folder and launch it. Finder ▸ Get Info should show the new version.
+Quick check: mount the DMG, drag the app to a scratch folder and launch it. Finder ▸ Get Info should show the new version. Then the owner does section 9 of [TEST_CHECKLIST.md](../../../docs/development/TEST_CHECKLIST.md).
 
 ### 3. Build on Windows
 
@@ -90,7 +91,7 @@ powershell -ExecutionPolicy Bypass -File scripts\build_windows.ps1
 
 The output must include the zip, the `Installer:` line and two SHA-256 lines. `exe version` must show the new version. Install from the Setup exe and launch it from the Start menu. Then check *Settings ▸ Apps* shows the new version, and that the zip's exe runs after you extract it.
 
-Windows is only tested at release time, so do the hand tests now: section 11 of [TEST_CHECKLIST.md](../../../docs/development/TEST_CHECKLIST.md) (Alt for Option, Ctrl for ⌘), plus a quick drag in and out with the DAWs you use on Windows. Record results in the README interop table.
+Windows is only tested at release time, so do the hand tests now: section 10 of [TEST_CHECKLIST.md](../../../docs/development/TEST_CHECKLIST.md) (Alt for Option, Ctrl for ⌘), plus a quick drag in and out with the DAWs you use on Windows. Record results in the README interop table.
 
 ### 4. Collect the files on one machine
 

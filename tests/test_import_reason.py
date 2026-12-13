@@ -1,7 +1,7 @@
 """Native Reason song (.reason) reader: synthetic songs through the reader and
 registry, failure handling and sessions; the local probe songs through the
 app's exporter against Reason's own MIDI exports when present. Decoding:
-test_reason_format.py; findings: docs/plans/0.4.0/reason-import.md."""
+test_reason_format.py; findings: docs/investigation/formats/REASON_FILE_FORMAT.md."""
 import glob
 import hashlib
 import io
@@ -237,7 +237,7 @@ def test_session_roundtrip_keeps_reason_source_and_exports():
 
 PAIRS = sorted(m for root in (PROBE, CHECK, LOCAL) for m in glob.glob(os.path.join(root, '**', '*.mid'), recursive=True)
                if os.path.exists(m[:-4] + '.reason'))
-# Differences that are not decoding errors (see the plan):
+# Differences that are not decoding errors (REASON_FILE_FORMAT.md, section 5):
 EXPECTED_NOTE_GAPS = {
     'r14.mid': 'track mute is kept (Reason exports muted tracks)',
     'Day01-0-3(14).mid': 'track mute is kept on Voclas Raw MIDI Ref',
@@ -350,7 +350,7 @@ def test_curved_mod_wheel_matches_reason_event_for_event():
 def test_strong_curves_are_close(name, lane_id, tolerance):
     """r26/r27 hold full-strength curves (k about +-12). Reason's last piece of
     such a curve runs about 6% steeper than the line between its joins (open
-    question in the plan), and a few pitch-bend joins round the other way: at
+    question 8.11 there), and a few pitch-bend joins round the other way: at
     any moment the value is within one mod-wheel step, or 64 of 16383 bend."""
     path = os.path.join(PROBE, name)
     if not os.path.exists(path + '.mid'):

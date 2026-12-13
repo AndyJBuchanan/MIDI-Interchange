@@ -2,7 +2,7 @@
 """Read-only research inspector for Cubase .cpr project files.
 
 Not part of the app. Used to reverse-engineer the native format from project
-files we saved ourselves (see docs/plans/0.4.0/cubase-import.md). It never writes to
+files we saved ourselves (see docs/investigation/formats/CUBASE_FILE_FORMAT.md). It never writes to
 the input files.
 
 Usage:
@@ -15,7 +15,7 @@ Usage:
     cpr_inspect.py hex FILE START END [--archive NAME]
 
 The format decoding lives in midi_interchange/core/cpr_format.py (shared with
-the app's reader). Format notes (details in the plan):
+the app's reader). Format notes (details in that document):
 
 Container: big-endian. 'RIFF' + u32 size + 'NUND', or 'RIF2' + u64 size +
 'NUND'. Then ROOT/ARCH chunk pairs (4-byte id, u32/u64 size). A ROOT body is

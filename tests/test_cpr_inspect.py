@@ -1,7 +1,7 @@
 """Regression evidence for the Cubase .cpr research inspector (phases 1-2).
 
 tools/cpr_inspect.py is a research tool, not app code. These tests pin the
-format findings recorded in docs/plans/0.4.0/cubase-import.md against the committed
+format findings recorded in docs/investigation/formats/CUBASE_FILE_FORMAT.md against the committed
 fixtures, so later phases build on verified decoding.
 """
 import math
@@ -84,7 +84,7 @@ def test_class_refs_are_declaration_offsets():
 
 
 # Realistic projects: part and stored-note counts equal the DAWproject
-# exports (docs/plans/0.4.0/dawproject-import.md, Paired-export evidence).
+# exports (samples/project-sets).
 @pytest.mark.parametrize('name, magic, parts, notes, controllers, bends', [
     ('Ditty-04-Macbook', 'RIFF', 176, 1501, 1161, 16),
     ('GA & Padshop 2-(alt instr 2)-01', 'RIFF', 182, 6435, 0, 0),
@@ -101,7 +101,7 @@ def test_realistic_projects_decode_completely(name, magic, parts, notes, control
     assert (kinds.count(0x90), kinds.count(0xB0), kinds.count(0xE0)) == (notes, controllers, bends)
 
 
-# ---------------------------------------------------------------- phase 2
+# ---------------------------------------------------------------- parts, tracks and timeline
 
 TIER2 = ROOT / 'samples/project-cubase-phases/Tier 2/Cubase16'
 TIER3 = ROOT / 'samples/project-cubase-phases/Tier 3/Cubase16'
@@ -276,7 +276,7 @@ def test_tier2_folder_and_instrument_stack():
 
 
 def test_indy_matches_cubase_midi_export_in_reference_window():
-    """Phase 2 go/no-go: indy's arrangement vs Cubase's own MIDI export.
+    """Indy's arrangement vs Cubase's own MIDI export.
 
     Same rules as the DAWproject comparison: part and track mute applied,
     notes cut at the visible part edge, explicit [3, 196) beat window rebased

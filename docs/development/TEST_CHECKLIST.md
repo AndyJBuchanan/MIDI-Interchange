@@ -1,416 +1,118 @@
-# Manual Test Checklist
+# Manual test checklist
 
-Hand tests: sections 1–8 cover the core workflow, and each feature adds its own section (8a, 8b, …) before section 9, headed with its branch. Section 9 checks New, section 10 is a quick regression pass, and section 11 is the Windows pass at release time.
+Hand checks for what the automated tests can't see: real drags, the DAWs, how the app looks and feels, and the packaged builds. How everything should behave is in [APP.md](../APP.md).
 
-Wherever a step changes something, also check that one ⌘Z undoes the whole step.
+- **When:** once, when a release is ready to publish: sections 1 to 8 on the Mac, then 9 and 10 with the release builds. Until then, only [Being tested now](#being-tested-now). Everyday use of the app covers the rest.
+- **Ticks** are for the current release only. Clear them when the next one starts.
+- **A new feature's checks** go under **Being tested now**, headed with its branch. Once it has passed and merged, move the few steps worth repeating every release into the sections below, and delete the rest.
+- **Writing a step:** name the file and the control, and say what you should see. Whoever writes a step tries it first, or marks it "not tried".
 
-Record interop results (does a drag work with an app at all) in the README checklist, and the detail in [INTEROP_FINDINGS.md](../investigation/INTEROP_FINDINGS.md). Don't claim compatibility until it has actually been tested.
+*Rewritten on 2026-12-12 and not yet run through by hand. Delete this line after the first full run.*
 
-## 1. Drop placement (single file, one track)
+Sample files are in `samples/`. Start each section with **File ▸ New**. On Windows, use Alt for ⌥ and Ctrl for ⌘.
 
-- [x] While you drag over the window, the insertion cursor and label follow the mouse and snap to beats. Holding Shift turns snapping off.
-- [x] Drop on a lane whose track has the **same name** (try different capitals and extra spaces): the clip lands on that track at the cursor time.
-- [x] Drop on a lane with a **different name**: you get a new track at the cursor time, and the label says *nothing matches “…”* and why (wording changed 2026-11-10; was *names differ*).
-- [x] Drop on a track you've **renamed**: it still matches the original name.
-- [x] Drop on a **track header**: it lands at bar 1 under the same name rules.
-- [x] Drop on the **blank area below the tracks**: new track at the cursor time, shown with a dashed box.
-- [x] Drop on the **export panel or elsewhere**: new track at bar 1.
-- [x] Drop onto an **empty workspace**: it works, and the tempo comes from the dropped file.
+## Being tested now
 
-## 2. Multi-track file
+Nothing at the moment.
 
-- [x] Drop a Staccato round-trip file on one of its matching tracks. Every same-named track gets its clip, and any leftover tracks become new tracks. The label lists the track names.
-- [x] Drop the same file on a **track that doesn't match**: everything becomes new tracks.
-- [x] Drop it on a **blank area**: everything becomes new tracks.
-- [x] At the **same position with the same lengths**, the existing clips are replaced (no red tint). The message says "replacing N".
-- [x] At a **shifted position**, or with a **different length**, both clips stay and the overlap is tinted red.
-- [x] One ⌘Z restores the replaced clips.
+## 1. Dropping files
 
-## 3. Several files at once (Finder multi-select)
+- [ ] From Finder, drag `assembly/bass_part_A.mid` over the timeline. A line and a label follow the pointer and say where it will land. Drop it at bar 1: one track, **Bass**.
+- [ ] Drag `assembly/bass_part_B.mid` onto the Bass lane at bar 3. The label says "Onto “Bass”", and the clip joins that track.
+- [ ] Drag `assembly/keys_part.mid` onto the Bass lane. The label says nothing matches, and it becomes a new track, **Keys**.
+- [ ] Select `bass_part_A.mid`, `bass_part_B.mid` and `bass_part_C_96ppq.mid` in Finder and drop them together below the tracks. A dialog asks how to place them. **Cancel** adds nothing. Drop them again and choose **End to End**: one new track with three clips in a row.
+- [ ] Drag any file to the right edge of the timeline and hold it there. The timeline scrolls and grows. Leave the window without dropping: the view goes back to where it was.
 
-- [x] The dialog appears only for several **files**, not for one file with several tracks.
-- [x] **End to End** (changed 2026-11-10): the files are laid in sequence from the cursor on **one** new track named after the first file's track, whatever the names. The dialog says the track's name. Multi-track files line up by position (first tracks together, second tracks together, …).
-- [x] After End to End with the `samples/assembly/bass_part_*` files, every clip's notes draw **inside** the clip, high and low parts alike (fixed 2026-11-10: wide pitch ranges used to overflow the lane). Also check a drum track and a small lane height.
-- [x] **All at Cursor**: each file starts at the cursor on its own tracks.
-- [x] **Cancel** imports nothing. Check the source app isn't left hanging.
-- [x] Dropped on a matching lane: the name-matching rules from sections 1 and 2 still apply.
+## 2. Editing with a mouse and a trackpad
 
-## 4. DAW workflow (the real use case)
+Open `assembly/seven_tracks_A-G.mid`: seven tracks of 12 bars. Do these with a mouse, then try a few with a trackpad.
 
-- [x] Drag parts out of Cubase **one at a time** and drop each on its matching track at the right bar. Do this for several tracks.
+- [ ] Hold ⌥ over a clip: a move cursor. At its edge: a resize cursor. Hold ⌘: scissors and a cut line. Hold ⌥⌘: a move cursor with a plus. Each changes as you press or release the keys, even with the pointer still.
+- [ ] ⌥-drag a clip along its track: it follows the pointer and snaps. Press Shift during the drag: it stops snapping.
+- [ ] ⌥⌘-drag a clip to another track: it's copied. Where clips overlap, the overlap is red.
+- [ ] ⌥-drag a clip's right edge in, then right-click it ▸ **Restore Full Clip**.
+- [ ] ⌘-click the middle of a clip: it splits there.
+- [ ] Press ⌘Z once for each of those changes, until you're back where you started.
+- [ ] Zoom with ⌘ and the wheel, and by pinching. Change lane height with ⌥ and the wheel. Scroll both ways. All are smooth, with no jumps. **Z** fits everything in view.
 
-Reason and RapidComposer can't drag MIDI out (they only export files), so they have no drag test here.
+## 3. Ranges and export to Finder
 
-## 5. Moving and copying clips
+Open `assembly/seven_tracks_A-G.mid`. Each track repeats its own shape: once a bar in bars 1–4, twice in bars 5–8, three times in bars 9–12.
 
-- [x] **Option-drag** moves a clip in time, and onto another track.
-- [x] **Option-drag below the last track** creates a new track. Also drag through another lane first; the new track should keep the **original** track's name. A clip that is alone on the last track stays put (a new track would look identical); Option-⌘ (copy) still makes one.
-- [x] **Option-Shift-drag** changes track but keeps the clip's time.
-- [x] **Option-⌘-drag** copies; the original stays put.
-- [x] A track left with no clips is removed, and ⌘Z undoes the whole move (the track comes back with its clip).
-- [x] Dragging near the edge of the view scrolls it.
-- [x] Try all of the above with a **trackpad** as well as a mouse.
-- [x] A plain drag (no modifiers) still creates and edits ranges as before.
+- [ ] Drag across empty space in the ruler to make three ranges: bars 1–5, 5–9 and 9–13.
+- [ ] Click each range's padlock to lock it, then untick tracks so the first has only A and B, the second only C and D, the third only E and F. What's left out is hatched.
+- [ ] Set **Export** to **Ranges · separate files** and drag the **Drag MIDI out** tile to a Finder folder. Three files arrive: `Range 1.mid`, `Range 2.mid` and `Range 3.mid`.
+- [ ] Drag the arrow at the right of the second range's header to a different folder. Only `Range 2.mid` arrives.
+- [ ] Set **Export** to **Ranges · rebase & concatenate** and press **Save MIDI…**. The suggested name joins the three range names.
+- [ ] **File ▸ New**, then drop `Range 1.mid`, `Range 2.mid` and `Range 3.mid` one at a time at bar 1. You get six tracks: A and B with their shape once a bar, C and D twice, E and F three times.
 
-## 6. Clip right-click menu
+## 4. Cubase and Reason
 
-- [x] **Duplicate Clip** places the copy straight after the original.
-- [x] **Butt Against Previous Clip** closes the gap. It does nothing on the first clip.
-- [x] **Move Clip to Track ▸** moves it to an existing track, or to a **New Track**.
-- [x] **Delete Clip** removes it. Deleting the last clip removes the track.
-- [x] The **Track ▸** submenu offers the usual track operations.
-- [x] **Solo for Export**, then right-click the soloed track ▸ **Unsolo**: the previous track selection comes back. Soloing another track in between still restores the original selection.
+Use a project of your own. Listen to each result as well as looking at it.
 
-## 7. Track operations
+- [ ] Drag two or three parts out of Cubase, one at a time, and drop each on its own track here at the right bar. Names and notes are right.
+- [ ] Trim a clip so its edge cuts through a long note, then drag everything into **Cubase** with the **Drag MIDI out** tile. Tracks, positions and sounds are right, the cut note stops at the edge, and nothing hangs.
+- [ ] Drag one range into **Cubase** by its arrow. Only that range arrives, with the right tracks.
+- [ ] Do the last two steps with **Reason**.
+- [ ] Open `reason-check/2_assembled_two_channels.mid` and drag it into Reason: the track arrives as two tracks, one for each channel. Here, click the track's colour box ▸ **Export MIDI channel** ▸ **1** and drag it again: one track. Reason may add a **Controller #254** lane, which is a known fault.
+- [ ] Open `reason-check/curves for simplify.reason`. Save it as MIDI twice, without and with **Simplify controller data**, and import both into Reason. The curves match, and the second has far fewer points.
 
-- [x] **Merge Into ▸** another track puts all the clips on the target track and removes the source track.
-- [x] The track header shows "N clips · M sources" for a mixed track.
-- [x] **Source Info** is a proper dialog: track summary, a table of clips (position, channels, notes, source), and the sources with their details. Clicking a clip selects its source; Show in Folder opens the file's folder.
-- [x] **Source Info overflow:** use a source with a long path, many original tracks and warnings. Resize the dialog and move both dividers; check every value is readable by scrolling the details, and Show in Folder and Close remain accessible. Check larger system fonts too.
-- [x] **Source Info selection/copy:** copy a wrapped path and confirm it has no added line breaks. Scroll down, then select another source (directly and through a clip); its details should start at the top.
-- [x] Rename, reorder, remove, solo and the export checkbox still work on assembled tracks.
+## 5. DAW projects
 
-## 8. Export of assembled tracks
+Use a recent project of your own for each DAW, and leave it open in the DAW. This matters most after Cubase or Reason has been updated.
 
-The default export mode is now **Ranges · rebase & concatenate** (2026-11-10). Check the export mode before each test.
+- [ ] Drop the **Cubase** project on an empty workspace. Clip positions, names, mutes and tempo match Cubase. Right-click a track ▸ **Source Info…** lists what was left out.
+- [ ] The same with a **Reason** song.
+- [ ] Both DAWs can still save their project afterwards.
+- [ ] Drag a range from each import back into its own DAW. It sounds like the original.
 
-- [x] Use **Save MIDI…** and **Drag MIDI out** into Cubase and Staccato. Clips from several sources arrive on one track, in the right places.
-- [x] Overlapping clips export with both clips' notes merged, and there are no stuck notes.
-- [x] Combine sources with **different PPQ** (e.g. Cubase + Reason): the timing is still correct.
-- [x] A clip moved to a track with **another MIDI channel** keeps its own channel. This is expected for now (DESIGN_NOTES Risk 9); just note how the DAW handles it. *Reason 14 splits such a track into one track per channel (2026-11-10).*
-- [x] Range export across clip joins: notes at the edges are cut cleanly, and a rebased range lands at the drop position.
+## 6. Mirror mode
 
-## 8a. Per-range track exclusion (`feature/range-track-exclusion`)
+- [ ] **File ▸ Open & Mirror MIDI/Project File…** and choose a copy of a Cubase project. Open the same copy in Cubase. Here, the window has a cyan frame and a banner naming the file.
+- [ ] Make a range, lock it and untick a track. Mute another track. In Cubase, move a part and save. Within about two seconds the part moves here, and the range, the lock and the mute are unchanged.
+- [ ] Drag the range out into another Cubase project.
+- [ ] Press **Unmirror**. You can edit again, and saving in Cubase changes nothing here.
+- [ ] Do the same with a Reason song.
+- [ ] Mirror your largest project and save it. The app stays usable while it reads, and never shows half a project.
+- [ ] Only if mirror mode has changed: leave it mirroring for an hour of normal work, with a dozen saves. It stays quick, and its memory in Activity Monitor doesn't keep climbing. (Last passed 2026-12-12.)
 
-- [x] Draw a range: each lane gets a checkbox at the range's inner left edge, ticked to match the track toggles (an off track starts unticked).
-- [x] Click a checkbox: it untick/ticks, the lane section inside the range is hatched/clear, and ⌘Z undoes it. Two quick clicks flip it twice and don't open the range editor.
-- [x] Change a track toggle after drawing the range: the range's checkboxes don't change.
-- [x] Turn a track off but leave it ticked in a range: its notes from that range are still exported.
-- [x] Rebase with two ranges, a track excluded from the first: in the DAW its notes appear only in the second range's part, at the right position.
-- [x] Separate: each file holds only the tracks ticked in its range; a range with nothing ticked gives no file.
-- [x] A track unticked in every range is missing from the file (and from the "N of M tracks" counts).
-- [x] Whole export ignores the range checkboxes and uses the track toggles.
-- [x] A very narrow range shows no checkboxes; right-click it: the track list, Include All, Exclude All and Reset to Track Toggles all work.
-- [x] Drop a new file after drawing a range: its track is ticked in the range. Option-drag a clip from an excluded track to a new track: the new track is unticked.
-- [x] The bottom panel shows "N of M tracks" for the selected range.
+If a save is missed, note the time and keep the log: **File ▸ Show Mirror Log**.
 
-## 8b. Studio round fixes (2026-11-10)
+## 7. Closing and reopening
 
-- [x] Two named ranges, several tracks, Rebase: the Save dialog and the dragged file are named "Verse + Chorus".
-- [x] Two ranges with the same name, Separate drag: both files arrive (the second gets " (2)").
-- [x] Switch a track off while a range includes it: its clips are in colour inside the range, grey outside.
-- [x] Option-click a track toggle: the track and its checkbox in every range change together; ⌘Z undoes both. A plain click still changes only the track.
-- [x] Round trip (studio report, not reproduced on the dev Mac): open `samples/assembly/seven_tracks_A-G.mid`, draw three ranges, tick A B / C D / E F, Separate, drag out to Finder, ⌘N, then drop each file in turn onto track A. Expect A B, then C D added, then E F added, each with its own notes. If it goes wrong, keep the files and note the exact drop spot.
-- [x] Scroll the track list vertically: headers disappear under the "TRACKS n/m" band instead of drawing over it.
+- [ ] Drop in a copy of a MIDI file or project. Make a range, click in its name box, type a name and quit at once. Delete the copy, then reopen the app. The music, the range and its name are all there.
+- [ ] Work for ten minutes or so with a large project. The app never pauses as it saves by itself.
+- [ ] Make a change, leave the app alone for three minutes, then force-quit it and reopen it. The change is there, and a message says the last run didn't close cleanly.
 
-## 8c. Studio round fixes 2 (2026-11-10)
+## 8. How it looks
 
-- [x] ⌥ + mouse wheel changes lane height gently: one wheel notch is a small step (half or less of before), and a trackpad stroke no longer jumps.
-- [x] Separate drag: files are named by their range alone ("Verse.mid", "Chorus.mid"); two ranges with the same name give "Dank.mid" and "Dank (2).mid". Save MIDI… in Separate mode still appends the range name to the name you type.
-- [x] New `samples/assembly/seven_tracks_A-G.mid`: 12 bars in three 4-bar sections. Each track has its own shape (A rising, B falling, C zigzag, D chord, E long note, F long-short-short, G high-low), played once per bar in bars 1–4, twice in 5–8, three times in 9–12. Round trip: three ranges on the sections (bars 1–5, 5–9, 9–13), tick A B / C D / E F, Separate, drag out, ⌘N, drop each file onto track A. Check by eye that A B show one repeat per bar, C D two, E F three.
-- [x] Staccato round trip with a new generation: open the Staccato song, export or drag some tracks to Staccato, generate, and drag the result back onto one of its tracks. Tracks named "part - <new song>" land on the matching "part - <old song>" tracks; the status bar says "matched ignoring song titles …". (Built test: tests/test_song_matching.py, from the Industrial EBM Anthem sample renamed the way Staccato did.)
-- [x] Two DAW clips named "Lead - Verse" and "Lead - Chorus": dropping the second onto the first's track makes a new track (not a song title).
-- [x] Exports now carry the song title. Every MIDI file has a first track that holds only the tempo and time signature; MIDI Interchange now names that track after the song ("Industrial EBM Anthem") when all the exported clips come from one song, as Staccato's own files do. Check that apps don't mind: open the Staccato song, drag it out whole into Cubase, Logic and Reason, and check each gets the same tracks and tempo as before, with no extra empty track called "Industrial EBM Anthem". (Note if an app shows the name somewhere, e.g. as a song or marker title.)
-- [x] Staccato round trip again (round 2 failed with the drop on Heavy EBM Drums; not reproduced on the dev Mac with the same files and steps, round 3 adds the reason to the message): open the Staccato song, drag a new Staccato generation onto Heavy EBM Drums. While dragging, the preview says "Onto “Heavy EBM Drums - …” …"; after the drop, the parts land on their tracks and the status bar says "matched ignoring song titles …". **If it makes new tracks instead, copy down the status bar message**: it now ends "new because nothing matches “…” (…)" with the file's and the track's song titles.
-- [x] The preview and the result always agree: whatever the cursor says before you let go ("Onto …" or "New track(s) …: nothing matches …") is what happens.
+- [ ] Open `project-sets/indy-001x.cpr`. The marker row appears, and its text is readable. The **Markers** button hides and shows it.
+- [ ] Open `reason-check/curves for simplify.reason` and choose **1 Mod Wheel** from the **Controller** list. The curves look like Reason's own. Try both icon buttons beside the list.
+- [ ] Open your largest project. Zoom right out, then scroll: it stays smooth.
+- [ ] Make the track panel as narrow as it goes. Nothing overlaps or is cut off in the track headers.
+- [ ] In **Source Info…** for a Cubase project, every value can be read by scrolling, and you can copy the path.
 
-## 8d. Clip edge trims (`feature/clip-edge-trims`)
+## 9. The Mac release
 
-- [x] ⌥-hover a clip's left or right edge: the cursor turns to ↔. Without ⌥ nothing changes, and a plain drag there makes a range.
-- [x] ⌥-drag the right edge in: the clip shortens and its notes are cut at the edge. Drag it back out: it stops at where the clip originally ended. Same for the left edge and the original start.
-- [x] The edge snaps to the grid; hold Shift to place it freely. The two edges can't cross.
-- [x] One ⌘Z undoes a whole trim drag. Right-click a trimmed clip ▸ **Restore Full Clip** (the item isn't there on an untrimmed clip); ⌘Z brings the trim back.
-- [x] Trim a clip so an edge falls inside a long note, then **drag out to a DAW** (try Cubase and Reason): the note starts at the edge (or is missing if that option is turned off in code), a note over the right edge ends at it, and nothing hangs. Check the instrument sound (program, volume) is right at the start.
-- [x] Move, ⌥⌘-copy, Duplicate, Butt Against Previous and Merge Into keep the trim. Butting uses the trimmed start.
-- [x] Zoom far out so a clip is only a few pixels wide: ⌥-drag moves it instead of trimming.
-- [x] Drop a file onto a trimmed clip's exact visible start and end: it replaces it.
-- [x] Hold a trim drag past the clip's original end with the pointer at the window edge: the view doesn't scroll. Then zoom in so the original end is off screen: the drag does scroll, so you can reach it.
+Use the DMG you are about to publish. If an older copy is in Applications, replace it, so Finder can't open the wrong one.
 
-## 8e. About box (`feature/about-box`)
+- [ ] Install it over the previous version and open it. There are no warnings, and your last session is there.
+- [ ] **About** shows the new version and the icon.
+- [ ] Select two MIDI files in Finder ▸ **Open With** ▸ MIDI Interchange, with the app already running. Both are added to the open window, once each.
 
-- [x] Click **About** at the right end of the toolbar: a dialog opens with the icon, "MIDI Interchange", the version, the description, "© 2026 Andy Buchanan" and the GitHub link.
-- [x] Click the link: the GitHub page opens in the default browser.
-- [x] OK, Return and Esc each close the dialog.
-- [x] Resize the window: the About button stays at the right edge.
-- [x] Repeat in the packaged app (the icon still shows).
-- [x] Windows, at release: check the same button.
+## 10. The Windows release
 
-## 8f. Drag-in auto-scroll (`feature/drag-in-autoscroll`)
+Windows is tested only at release time.
 
-- [x] Drag a MIDI part from Cubase (or a MIDI file from Finder) over the timeline's rightmost 20 px and hold still: it scrolls, the insertion label follows, and the timeline keeps growing beyond its old end. Repeat at the left edge to scroll back.
-- [x] Drop late in the song: the clip lands at the indicated time, stays in view, and the timeline ends at the content end plus normal padding. Scroll far right, then back left before dropping: the timeline doesn't keep the furthest drag reach.
-- [x] Repeat the long drag and leave the window: scrolling stops, timeline length and horizontal scroll return to where they were before the drag. Re-enter and check a fresh drag works.
-
-Esc cancellation failed in the studio and is deferred to [future work](../ROADMAP.md#later-after-more-real-world-use) by agreement (2026-11-12), outside this feature's completion checks. Finder → Finder cancels; Finder → MIDI Interchange, Cubase → Finder and Cubase → MIDI Interchange do not. The automated drag-leave test doesn't cover native Esc cancellation.
-
-- [x] Drag a file whose destination lane is above or below the visible tracks: the fixed timeline ruler still shows the drop time with an amber line and triangle. Move the pointer and auto-scroll; the ruler marker follows. Drop or leave the window: the marker disappears. (Studio retest passed, 2026-11-12.)
-- [x] Move the pointer over the track headers or export panel during the drag: auto-scroll stops and the usual drop placement applies.
-- [x] Drop several files, Cancel the "Place dropped files" dialog, and check the view returns to where it was before the drag.
-- [x] Option-drag an existing clip past the end: the timeline grows. Draw or resize a range past the end too. Release: only the normal content/range padding remains. Check trim scrolling still stops at the clip's original extent.
-
-## 8g. Mute, solo and range track locks (`feature/mute-solo`)
-
-- [x] Track M/S buttons toggle mute/solo. Several solos work together. Option-click S solos only that track; repeat on the only solo to unsolo it.
-- [x] Mute a track, solo it, then unsolo it: it exports during solo and returns to muted afterwards. Its M indication is greyed while solo overrides it. Compare the display with Cubase.
-- [x] Mute a soloed track: solo clears. Unmute it: solo stays off. Option-click M applies the clicked track's new mute state to all tracks; muting all clears all solos.
-- [x] The boxed M/S buttons above the tracks light when needed and clear all mutes/solos. Clear mutes also clears a mute remembered under solo; unsolo afterwards leaves that track unmuted.
-- [x] Create a range: its greyed checkboxes show the current global M/S result. Clicking them changes nothing. Changing track/global M/S updates all unlocked ranges.
-- [x] Click the padlock in the range header: the range locks and its checkboxes become editable. Global M/S changes leave its track choices alone. Click again: the range immediately follows global M/S and its checkboxes become greyed.
-- [x] Right-click a range: Include All/Exclude All lock it and apply the choice; Unlock resumes following global M/S. Check a narrow range through its context menu. (Individual track menu entries removed in feedback follow-up.)
-- [x] Import a new track: it is included in locked ranges and follows global M/S in unlocked ones. Repeat while solo is active.
-- [x] Lane colours inside ranges match their actual export choices, including a globally muted track included in a locked range. Outside ranges, colours follow global M/S.
-- [x] Save and drag whole and range exports to Cubase and Reason, using Preserve, Rebase and Separate. Check track membership and notes, especially locked ranges that override global M/S.
-- [x] Undo/redo each action: global changes and their unlocked-range updates undo together; locks, manual track choices and remembered mutes restore correctly.
-
-## 8h. Mute/solo studio feedback retest
-
-The original section 8g checks passed locally. These follow-up changes also passed manual retesting:
-
-- [x] Track and global S controls light red; M remains yellow/orange.
-- [x] Only a mute remembered under that track's solo: the top M stays unlit. A separate explicit mute lights it. Clear mutes still clears hidden mutes; unsolo afterwards leaves the track unmuted.
-- [x] About shows version 0.2.2.
-- [x] Range right-click menu has no individual track entries or "Tracks in this range" heading. Edit, Delete, Include All, Exclude All and Unlock remain.
-- [x] Add tracks by drag-in/import and by moving/copying a clip to a new track, including from a muted source: each new track is unmuted and included. With solo already active it joins the solo group; with no solo active it stays non-soloed. Check locked/unlocked ranges and undo/redo.
-
-## 8i. Track export channel (`feature/track-export-channel`)
-
-- [x] Colour/M/S boxes match in size. M and S touch, on tracks and in the top panel, with a small gap between the colour box and track M/S. Check a narrow track panel.
-- [x] Click the colour box: a compact palette and Export MIDI channel submenu appear. Select a palette colour; open More colours and accept/cancel. Esc or clicking outside dismisses the popup without a change. Each accepted change is one undo step; choosing the current setting is a no-op.
-- [x] Original channels leaves the colour box blank. Overrides 1–16 appear centred in contrasting black/white text, including light, dark and yellow colours. The tooltip explains the selected channel. The source-channel information stays unchanged.
-- [x] Assemble clips from different sources/channels on one track. With Original channels, Save and drag preserve their channels. Select 1, 10 and 16 and repeat into Cubase and Reason: all notes, controllers, programs and pressure use the override. Check Whole, Preserve, Rebase and Separate modes, including trim/range edges.
-- [x] Return to Original channels: original channel behaviour returns. Mute/solo, range locks, track choices, timing and filenames still work.
-- [x] Move/copy clips between tracks with different overrides: destination setting applies. A newly created/imported track starts at Original channels. Undo/redo restores channel settings and the header number, independently of colour.
-
-## 8j. Session persistence (`feature/session-persistence`)
-
-Run from source with `.venv/bin/python main.py`; no build is needed. Persistence is on by default. The Windows checks need a packaged Windows build and are needed before release, not before merge.
-
-- [x] Assemble several sources: move/copy clips, trim edges, rename/recolour tracks, set a channel override and a tempo source. Add named/unnamed ranges, including a locked range with an independent selection. Set mute/solo with a remembered mute under solo. Quit and reopen: everything returns correctly.
-- [x] Change export mode, trim-silence setting, snap, selected range, zoom, lane height and scroll. Quit/reopen: settings and view return (scroll clamps if the window is smaller), with Undo/Redo initially unavailable.
-- [x] Use the real Cubase lyric clip and a temporary DAW drag. After quitting, move/remove the original input files or temp file; reopen and verify the restored clips, lyrics and exports in the DAW.
-The following checks are automated in `tests/test_session.py` and `tests/test_single_instance.py`; no manual repetition is required: byte-for-byte export comparisons in all four modes (including channel overrides and locked ranges), checkpoint timing and activity deferral, save ordering on exit, New/undo, range recalculation, corrupt-session handling and notices, rejected-file cleanup, deferred close, concurrent file handoff and recovery of a dead owner's lock.
-
-Remaining macOS hands-on checks (use your normal workspace):
-
-- [x] Make an edit and quit immediately, then reopen. Confirm the latest edit is present. Repeat while a track or range name is still being edited.
-- [x] With the source app running, run `.venv/bin/python main.py "path/to/file.mid"` from another terminal in the repository. The file joins the existing window. Run `.venv/bin/python main.py` without files: the existing window comes forward.
-- [x] During an ordinary Cubase drag/drop, request Quit. Finish the operation: the app closes by itself, and the imported clip/latest edits return on reopening. Passed for drag/drop. All current dialogs are modal and Cmd-Q is ineffective while they are open; deferred Quit through those dialogs is not a manual test.
-- [x] During normal use with a large workspace, note any pauses or interference with dragging, scrolling or editing. No timed two-minute exercise is required.
-
-Optional native crash smoke check (automated recovery logic is already covered): force-quit once, then reopen. Confirm the app starts normally without manually deleting a lock file; with a checkpoint present, it reports recovery.
-
-macOS Finder integration (requires an app bundle built from this branch; pending packaged-app testing):
-
-Finder's Open With may select the older installed app in Applications. A source launch does not update that bundle. Use a bundle built from this branch and explicitly select that bundle for these checks.
-
-- [x] With the current branch's bundle running, use Finder's Open With to open a MIDI file in that same bundle. The file joins the existing window.
-- [x] Launch that same bundle again without files: the existing window comes forward.
-
-Windows (packaged build, release time):
-
-- [x] Explorer *Open with* on several selected files: one window, every file imported once.
-- [x] Open more files while the app runs, and while it is still starting: each import happens once.
-- [x] End the task in Task Manager, then relaunch: the crash notice shows and the lock is recovered with no manual deletion.
-- [x] The installer upgrading over a previous version keeps the session. Uninstalling leaves the session in AppData, so reinstalling restores it.
-
-The three Windows-only automated tests run in the full `pytest` run on Windows and are skipped elsewhere. To run just them on Windows (expect `3 passed, 66 deselected`; on macOS they report `3 skipped`):
+- [ ] Run the Setup program over the previous version. Your last session is there, and **About** shows the new version.
+- [ ] The app in the portable zip runs.
+- [ ] Do sections 1 to 3, using Explorer.
+- [ ] Select several MIDI files in Explorer ▸ **Open with** ▸ MIDI Interchange: one window, with each file added once. Try it again while the app is still starting.
+- [ ] Make a change, leave the app alone for three minutes, then end it in Task Manager and reopen it. The change is there, and a message says the last run didn't close cleanly.
+- [ ] Uninstall, then install again. Your last session is still there.
+- [ ] If you have a DAW on that PC, drag a clip each way. Record the result in the README's [Works with](../../README.md#works-with) table.
+- [ ] Run the full test suite. The Windows-only tests run here and are skipped on a Mac:
 
 ```powershell
-.venv\Scripts\python -m pytest -v -rs -k windows tests\test_session.py tests\test_single_instance.py
+.venv\Scripts\python -m pytest -q -rs
 ```
-
-Notes/failures:
-
-## 8k. Timeline management (`feature/timeline-management`)
-
-- [x] Right-click the ruler and the tempo row: **Tempo Map ▸** is there, lists each file that has a map with the current one ticked, and switching works. Undo puts the previous map back.
-- [x] Track right-click ▸ **Use This Track's Tempo Map** adopts that track's file's map (ticked when it already is the source; undoable). It isn't offered for a track whose file has no tempo map.
-- [x] Load two files that both have markers (for example two Staccato or Cubase exports with Transport tracks). Both sets show on the marker row, each in its track's colour, without overlapping the tempo text. Mute one file's marker track: only the other's markers remain; unmute brings them back. Solo another track: the markers follow.
-- [x] A track with a very dark colour (black, or a dark preset) still shows readable markers.
-- [x] With no markers loaded the header is just the ruler, tempo row and range strip. Importing a file with markers adds the marker row; the lanes and the track panel move down together. Undo removes it.
-- [x] Toggle **Markers** on the toolbar (and Timing ▸ Show Markers): the header shrinks and grows, markers still show in their lanes, and the exported file still contains them. Quit and reopen (the workspace starts empty on this branch, as the session isn't kept yet): the Markers button is still in the state you left it, and importing a file with markers shows or hides the row to match.
-- [x] Drag a file with markers into a workspace without any: the header grows after the drop, not during it. Create, resize and move ranges, drag clips and drop files with and without the marker row.
-
-## 8l. Clip splitting (`feature/clip-splitting`)
-
-Clip-splitting checks also passed on Windows.
-
-Use Cmd/Option on macOS; Ctrl/Alt on Windows. Windows checks are done before release under the usual platform policy.
-
-- [x] Hold Cmd/Ctrl over a clip: scissors and a snapped vertical preview appear. Change modifiers without moving the pointer; releasing Cmd/Ctrl or leaving the clip clears the preview. Click to split; both pieces stay adjacent. Undo/Redo reverses/restores the split in one step.
-- [x] Add Shift to split off-grid. A cut at an edge or too close to it does nothing and adds no undo step. Try splitting an already trimmed clip.
-- [x] Opt/Alt shows a move arrow and moves; at a trimmable edge it shows resize and trims. Opt/Alt + Cmd/Ctrl shows a move arrow with a plus and copies, including from an edge. Plain range gestures still work.
-- [x] Move one half and use Restore Full Clip on it: it can recover the original full extent independently of its neighbour.
-- [x] Drag a split clip pair into a DAW and listen to a sustained note crossing the split: it releases and restarts at the split.
-
-- [x] With Shift held, move and copy horizontally on the source track: movement is unsnapped. Cross to another track or below the lanes: the original time is preserved. Return to the source track: unsnapped movement resumes. Release Shift: normal snap returns. Undo reverses the whole gesture.
-
-Automated tests cover exact MIDI boundaries, note ordering, all four export modes, channel overrides, locked exclusions, shared session data, invalid cuts, modifier dispatch and undo/redo. No manual file comparison is needed.
-
-## 8m. DAWproject import (`feature/direct-daw-import-dawproject`)
-
-Partially done; the rest is deferred by agreement (2026-11-14). Steps that were only partly checked stay unticked. Implementation and known limitations: [the DAWproject plan](../plans/0.4.0/dawproject-import.md).
-
-- [x] Open and drag each of the three supplied Cubase project sets (`samples/project-sets`) into an empty workspace. Inspect clip positions, Source Info (format, application, size, tempo changes) and the warnings for skipped content.
-- [x] Ditty's disabled clips stay visible and silent, drawn with thin crosses through them. Toggle with the right-click Mute/Unmute Clip and with the M key while the pointer is over a clip; duplicate, split, move and trim a muted clip; check undo/redo.
-- [x] Unmute one of Ditty's clips and export, then undo and repeat with a locked range and with track solo. Export muted clips through every mode, with track solo and locked ranges: clip mute must still exclude them.
-- [x] Save and relaunch after moving the original DAWproject elsewhere. Events, trims, source details, mute and export all survive.
-- [x] Verify GA & Padshop's imported tempo changes in Cubase. Listen to and compare the paired exports in Cubase, and explain the discrepancies recorded in the plan.
-
-## 8n. Cubase project import (`feature/direct-daw-import-cubase`)
-
-Use your own Cubase 15/16 projects as well as `samples/project-sets` and `samples/project-cubase-phases`. Implementation, evidence and limitations: [the Cubase plan](../plans/0.4.0/cubase-import.md).
-
-- [x] Open and drag a `.cpr` into an empty workspace, and into one with tracks. Parts land where Cubase shows them (on Cubase's absolute timeline), with their trims, names and channels. Source Info shows "Cubase project", the version and the warnings; a project with blank bars before bar 1 shows a "Display" line and is not shifted.
-- [x] Muted parts stay visible and silent; muted and soloed tracks keep their state; tracks in a muted folder arrive muted.
-- [x] Shared copies: editing behaviour matches other clips (split, trim, duplicate), and Restore Full Clip works on each.
-- [x] A project with tempo changes and a ramp: the tempo map follows Cubase's, with steps through the ramp. Time signatures and markers (including a cycle marker's closing `name |` marker) appear in the marker row.
-- [x] Export the import and drag it into Cubase: notes, controllers, pitch bend and program changes sound as in Cubase, except the reported skips (pattern parts, inserts, controller curve shapes). Track transpose is applied and muted notes are left out, as Cubase's export does.
-- [x] A project still open in Cubase imports without disturbing it; the `.cpr` is unchanged afterwards.
-- [x] A project saved by an older Cubase, or a damaged file, fails with a clear message and leaves the workspace unchanged.
-- [x] Save, quit and relaunch with a Cubase import: parts, mute states, source details and the display offset survive.
-
-## 8o. Reason song import (`feature/direct-daw-import-reason`)
-
-Use your own Reason 13/14 songs as well as `samples/reason-probe` and `samples/reason-check`. Implementation, evidence and limitations: [the Reason plan](../plans/0.4.0/reason-import.md).
-
-- [x] Open and drag a `.reason` into an empty workspace, and into one with tracks. Clips land where Reason shows them, one track per sequencer track (lanes merged). Source Info shows "Reason song", the version and the warnings.
-- [x] Muted clips, muted lanes and muted Block placements arrive as muted clips (crossed through); a muted track arrives muted.
-- [x] A song with Blocks (dec2024-27-02): Block content appears as "Block 1" clips at each placement, the hatched spots in Reason's song view arrive muted, and song clips over Blocks win.
-- [x] A song with tempo and time-signature clips on the Transport track (r19, Day 15): the tempo map follows Reason's, with 1/32-beat steps through ramps, and returns to the song tempo outside the clips.
-- [x] Export the import and drag it into Reason: notes, mod wheel, pitch bend and sustain sound as in Reason, except the reported skips (patterns, device automation, Players). Curved mod wheel and pitch bend (r26, r27) follow Reason's curves.
-- [x] A song still open in Reason imports without disturbing it; the `.reason` is unchanged afterwards.
-- [x] A song saved by Reason 12 or earlier fails with the re-save message; a damaged file fails cleanly. The workspace is unchanged either way.
-- [x] Save, quit and relaunch with a Reason import: clips, mute states and source details survive.
-
-## 8p. Simplify controller data (`feature/simplify-controller-data`)
-
-Plan: [simplify-controller-data](../plans/0.5.0/simplify-controller-data.md). Use a Reason project with dense mod wheel or pitch bend curves.
-
-- [x] The **Simplify controller data** box sits beside Trim in the export panel, is off by default, and its tooltip says it changes the data.
-- [x] Export with it off, then on, and open both in Reason: off gives the staircase of points, on gives a few clean points, and the curve looks and sounds the same.
-- [x] Same into Cubase: the curve is the same, with far fewer points.
-- [x] Drag out with it on, and compare with **Save MIDI…**: the same data.
-- [x] Notes, sustain, program changes and tempo are unchanged by the option, in every export mode, with and without ranges.
-- [x] With ranges, the controller value at the start of each range is still carried in.
-- [x] A deliberate big jump in a controller (a switch-like change) is still a jump.
-- [x] Untick it: the export is the same as before it was ever on.
-
-## 8q. Session sources dialog (`feature/session-sources`)
-
-Plan: [session-sources](../plans/0.5.0/session-sources.md). Use two or three imports, including a Cubase or Reason project.
-
-- [x] A bright white **(i)** in a circle sits beside the track count, top left, clear of the M and S boxes. It has the tooltip "Sources in this session". Make the track panel as narrow as it goes, and check it with a three-digit track count, if you have one.
-- [x] Click it: a modal dialog lists every source in import order. Each shows its path (Show in Folder works), format and version, import time, tempo and any import warnings.
-- [x] **Used by** shows the right tracks with clip counts. Move a clip onto another source's track, and reopen: the counts follow.
-- [x] Select a source and press **Solo all source tracks**: the dialog closes and exactly the tracks that source feeds are soloed, all others unsoloed. Undo brings the previous solo state back.
-- [x] **Close** and Esc leave everything unchanged.
-- [x] A source with no clips (kept as the tempo source) says "No clips (kept for its tempo map)" and its solo button is greyed out.
-- [x] With nothing imported, the dialog says "Nothing imported yet."
-- [x] Right-click a track ▸ Source Info… still works exactly as before.
-- [x] No menu or toolbar entry for Sources: the (i) is the only way in.
-
-## 8r. Controller display (`feature/controller-display`)
-
-Plan: [controller-display](../plans/0.5.0/controller-display.md). Use a Reason song with mod-wheel and pitch-bend curves and a Cubase project with CC data, if you have them.
-
-- [x] The toolbar has a **Controller** list after Markers, set to **Off**, and two icon buttons that are greyed while nothing is shown. View ▸ Controller mirrors the list, with "Overlay on Notes" and "Joined Lines" ticks.
-- [x] The list shows exactly what the imports hold: Pitch Bend, Aftertouch, then CCs by number with names. No bank select, RPN/NRPN or mode messages.
-- [x] Pick each controller in turn. Curves are drawn as steps and look like the DAW's own lanes. Pitch bend shows a faint centre line.
-- [x] The first icon button switches between a lane under the notes and an overlay on them. In Lane mode only the tracks that show the controller grow taller, by a strip under their notes (about 30% of the lane height); the other tracks and their headers keep the normal height. Overlay returns every track to the normal height. The track at the top of the view stays where it is when heights change. The second button switches steps and joined lines. Tooltips name the current state.
-- [x] Each track header has a small box under its ✕. It shows CC1, PB or AT for what the track displays, and is empty when the picker is Off.
-- [x] Click a track's box: **Follow view (…)**, **None**, then that track's controllers. Choose one: only that track changes, and its box turns red. Undo puts it back, and the picker and buttons don't make undo steps.
-- [x] A track without the chosen controller shows nothing.
-- [x] Trim a clip in the middle of a curve: the line starts at the held value at the new edge. Export the clip: that first value matches in the DAW.
-- [x] A controller that only has data before a clip's trimmed start is still listed and drawn from its carried value.
-- [x] Change the lane height (⌥-wheel, ⌘⇧= / ⌘⇧-), including the shortest: tracks showing a controller in Lane mode stay taller than the rest, and their headers grow with them. The box under the ✕ hides on any row under 45 px, so plain tracks can lose theirs at short heights while a track with a strip keeps it.
-- [x] Zoom fully out on a long, dense song and scroll: it stays responsive.
-- [x] Quit and reopen: picker, both buttons and overrides come back. Choose a controller, delete the only track holding it: the list keeps it greyed as "(none in workspace)", and undo brings it back.
-- [x] Export or drag out with the display on and off: the files are the same.
-- [x] Right-click a colour box: the menu is unchanged, with no controller entry.
-
-## 8s. Mirror mode (`feature/mirror-mode`)
-
-Plan: [mirror-mode](../plans/0.5.0/mirror-mode.md). Use a Cubase project and a Reason song, a small one and a large one of each. Save in the DAW, then wait a couple of seconds; the status bar should name the time of each re-import. Mirroring writes a log of what the watcher saw and did: **File ▸ Show Mirror Log** opens it (it is `mirror-log.txt` in the app's local data folder, replaced each time mirroring starts). If a save is missed or a clip move doesn't show, note roughly when it happened and keep that file from this run, and copy it across.
-
-- [x] With something in the workspace, **File ▸ Open & Mirror MIDI/Project File…** (and the **Mirror…** toolbar button) pick a Cubase project. The confirmation "Mirroring replaces the workspace." offers Replace Workspace and Cancel; Cancel changes nothing.
-- [x] After accepting, the mode is obvious at a glance: cyan frame, cyan banner naming the file with an Unmirror button and a last-updated time, tinted track panel and ruler, the lanes unchanged, "Mirroring …" in the title bar, and the toolbar button filled cyan. The tracks are at bar 1.
-- [x] Make two ranges, lock one with a track left out, and mute a track here. In Cubase move a part and save: within about two seconds the timeline updates, the status bar says "re-imported at HH:MM:SS", and the ranges, the lock and the mute are all still there.
-- [x] Mute a track here: its M and S buttons get a cyan outline and the tooltip says how it differs from the file. Save in Cubase: the muted track stays muted. Unmute a track the project had muted: it stays unmuted after the next save.
-- [x] A track you haven't touched follows Cubase: mute it in Cubase, save, and it mutes here.
-- [x] **File ▸ Sync Mutes to File** is greyed when nothing differs. With a difference it resets every track to what Cubase last saved and the outlines go. A track's right-click ▸ **Follow File's Mute/Solo** does just that track, and is greyed when it already matches. Neither makes an undo step.
-- [x] Rename a track in Cubase and save: it arrives as a new track and the old one goes (the expected limitation). Add a track and save: it appears, is included in the unlocked range, and has no outline.
-- [x] **Drag out** a range into Cubase, and **Save MIDI…**. Both work while mirroring and match a normal workspace.
-- [x] Try to edit: Alt-drag a clip, split a clip, ✕ on a track, rename, move a track, a file drop, Open, New, the tempo menus. All are unavailable or do nothing, and Undo and Redo are greyed. Mute, solo, ranges, zoom and the controller list still work.
-- [x] Save a large Cubase project and watch: no half-read state appears, and at worst the status bar says it couldn't read it and keeps the last version, then recovers by itself.
-- [x] Rename the project file in Finder, then rename it back: "not found; waiting", then a re-import.
-- [x] **Unmirror** (the banner button, and File ▸ Unmirror): the workspace stays, editing works, Undo is empty, and further saves in Cubase change nothing here.
-- [x] Repeat the save, range and mute checks with a Reason song. Reason writes in place, so also touch the file without changing it (open and save the song without edits): nothing should change here.
-- [x] Open & Mirror a plain `.mid` file and re-save it from another app: it re-imports.
-- [x] Quit while mirroring and relaunch: an ordinary workspace with the last import and your ranges, not mirroring.
-- [ ] Leave it mirroring for a long session (an hour of normal work in the DAW, with a dozen saves): the app stays responsive and its memory stays steady. *(Deferred by the owner to release-time testing, 2026-11-23.)*
-- [x] A track's controller display (the CC box on its header) can be changed while mirroring, and the choice survives the next save.
-
-## 8t. Cubase disabled tracks (`feature/cubase-disabled-tracks`)
-
-Plan: [cubase-disabled-tracks](../plans/0.5.0/cubase-disabled-tracks.md). Fixtures: `samples/project-cubase-phases/DTracks/` (already in this checkout). Cubase's Disable Track is not mute.
-
-- [x] Drag `d1.cpr` in: "Pianoteq 9 B" is absent, A and C are there, and the import notes (and Source Info, Warnings) say `Track "Pianoteq 9 B" is disabled in Cubase; not imported`. Same for `d2.cpr` (B also muted).
-- [x] Drag `d4.cpr` (B hidden) in: all three tracks arrive and Source Info says B is hidden in Cubase.
-- [x] Drag `d0.cpr` and `d5.cpr` (B enabled, d5 after being disabled): all three tracks, no disabled note.
-- [x] Drag `d6.cpr`, `d7.cpr`, `d8.cpr`, `d9.cpr`, `d10.cpr` and `d11.cpr` in: each fails with "N track(s) in the project is/are disabled in Cubase, and no other track could be imported, so nothing was imported" (N is 2 for d10, which has a disabled audio and instrument track; 1 for the others), with the other notes (Pattern Editor for d7, audio for d10) after it. `d8` says disabled, not linear time base. Nothing is added to the workspace.
-- [x] `d9 baseline.cpr` (enabled audio only) fails with the usual "no supported MIDI parts or markers".
-- [x] Mirror a copy of `d0.cpr` in Cubase's own project: disable a track and save, and it leaves the palette; re-enable and save, and it comes back as a new track. The other tracks keep their ranges, locks and mutes.
-- [x] Mirror a project, then disable every MIDI/instrument track and save: the palette empties (no tracks is a true mirror of that save), the banner says "No importable tracks in the current save" (not "Last read failed"), and the status bar says no importable tracks. Re-enable a track and save: the tracks come back as new tracks and the banner text goes.
-- [x] **Spot fix (mirror mode):** while mirroring, click the CC box on a track's header: the controller menu opens. Pick a controller, save in Cubase, and the choice is still there after the re-import. (The box was greyed out while mirroring, against the agreed rule; the earlier mirror-mode item for this was failing for that reason.)
-- [x] Open a big project with many disabled tracks (`orchestral-import-test-01.cpr`, `BBCSO_Woodwinds101`): only the enabled tracks arrive (25 and 17, each including the Markers track), and they match what Cubase plays.
-
-## 8u. Cubase linear time-base tracks (`feature/cubase-linear-tracks`)
-
-Plan: [cubase-linear-tracks](../plans/0.5.0/cubase-linear-tracks.md). Fixtures: `samples/project-cubase-phases/DTracks/d8 baseline.cpr` (with `d8 baseline.midi`) and `Tier 3/Cubase16/c26.cpr`, already in this checkout. A linear track stores seconds; Cubase's MIDI export converts them at the project's tempo as saved.
-
-- [x] Drag `d8 baseline.cpr` in: two tracks, "linear" and "musical", each with **two clips** (no third clip on "musical"). Set side by side with the Cubase window, the linear track's clips are shorter than the musical track's, and its second clip starts earlier (about three beats before the musical track's second clip). In Cubase's window the same two differences show.
-- [x] Source Info for `d8 baseline.cpr`, Warnings: `Track "linear" was on Cubase's linear time base; its positions are converted at the project's tempo` appears once, and nothing like it for "musical".
-- [x] Drag `c26.cpr` in: the Lead track now arrives (it was skipped before), four notes after the tempo ramp, and Source Info has the same note for "Lead" only. The Tempo ramp note is still there.
-- [x] Export `d8 baseline.cpr`'s two tracks as a MIDI file and open it next to `d8 baseline.midi` (Cubase's own export, from the same project) in a DAW: the two files look the same, track for track, notes and clips lining up.
-- [x] Drag `d8.cpr` in: still fails saying the track is disabled, not linear.
-- [x] Mirror a copy of `d8 baseline.cpr`: both tracks arrive; if you change the project tempo in Cubase and save, the linear track's clips move and the musical track's do not.
-
-## 8v. Per-range drag-out (`feature/per-range-drag-out`)
-
-Plan: [per-range-drag-out](../plans/0.6.0/per-range-drag-out.md). Use a project with several tracks, and make at least three ranges; name some and leave at least the third unnamed.
-
-- [x] Every range has an arrow at the right-hand end of its header, including when there is only one range. The range label stops short of it. The pointer over it is an open hand, with the tooltip "Drag this range out as MIDI".
-- [x] Drag one range of several into **Cubase**: only that range arrives, at the drop point, with the right name and tracks.
-- [x] The same into **Reason**.
-- [x] With the Export list on each of the four modes (including Whole workspace and keep positions), drag a range that doesn't start at bar 1: the file still starts at bar 1 and holds that range only.
-- [x] Lock a range and leave a track out, then drag its arrow into Cubase and into Reason: it carries the range's own tracks. An unlocked range follows mute and solo.
-- [x] Drag a named range and the unnamed third range to Finder: the files are named after the range (`Range 3.mid` for the third). The drag image is a small tile with the range's label, and the status bar names the file dragged.
-- [x] Tick **Trim leading/trailing silence**, then **Simplify controller data**: each applies to a range dragged by its arrow.
-- [x] A click on the arrow without dragging selects the range, and the status bar says to drag the arrow. The range doesn't move or resize, and Undo has no new step. A double-click doesn't open Edit Range; a right-click gives the usual range menu.
-- [x] A narrow range shows the padlock and no arrow; zoom in and the arrow appears. A long range scrolled so its right end is off screen has the arrow at the right of the visible part. The right edge can still be dragged to resize.
-- [x] Overlapping ranges: the arrows you can reach drag the range they belong to.
-- [x] Lock a range and exclude all tracks: the arrow is greyed, its tooltip says why, and dragging it reports "Nothing to export".
-- [x] Press Esc during the drag, or drop back on the app: nothing changes. Afterwards the timeline behaves normally (no range stuck to the pointer).
-- [x] While mirroring, drag a range out by its arrow. If a save arrives mid-drag, it is applied afterwards.
-- [x] The **Drag MIDI out** tile and **Save MIDI…** behave as before.
-
-## 9. New document
-
-- [x] **⌘N**, the toolbar button and File ▸ New all clear the workspace.
-- [x] ⌘Z restores everything, including tracks, ranges and tempo.
-- [x] Export settings survive ⌘N.
-- [x] ⌘N on an empty workspace does nothing and adds no undo step.
-
-## 10. Quick regression
-
-- [x] File ▸ Open, command-line paths and folder drops still import as new tracks at bar 1.
-- [x] Ranges: create, resize, move, Tab to cycle, delete, and type positions as bar.beat.tick.
-- [x] Zoom, lane height and the tempo map dialog.
-- [x] A long undo/redo chain mixing drops, moves and the clip menu.
-
-## 11. Windows (release time only)
-
-Windows is a secondary platform: it isn't tested during normal development, only before a release (release skill, step 3). Leave this section unticked until then.
-
-- [x] Use **Alt** in place of Option and **Ctrl** in place of ⌘ for the clip drags. Check the drop cursor and the multi-file dialog.

@@ -2,7 +2,7 @@
 
 How to set up, run, test and build MIDI Interchange on a new machine, from the terminal or from Visual Studio Code.
 
-For what the app is and why it's built this way, see [DESIGN_BRIEF.md](../design/DESIGN_BRIEF.md) (the original spec) and [DESIGN_NOTES.md](../design/DESIGN_NOTES.md) (decisions, status and gaps).
+For how the app behaves, how the code fits together and why, see [APP.md](../APP.md).
 
 ## Prerequisites
 
@@ -15,7 +15,7 @@ For what the app is and why it's built this way, see [DESIGN_BRIEF.md](../design
 
 Nothing else needs a system-wide install. PySide6 (Qt), mido, pytest and PyInstaller all go into a project-local virtual environment from `requirements*.txt`. There are no C/C++ build tools to install.
 
-Development so far has been on macOS (Apple silicon) with Python 3.12 and PySide6 6.12. On 2026-11-09 the app was set up, tested and built on Windows 11 x64 with Python 3.12.10, PySide6 6.12 and PyInstaller 6.22; see [Windows build](#windows-build). Linux will probably work for development, but nobody has tried it.
+Development is on macOS (Apple silicon) with Python 3.12 and PySide6 6.12. Releases are also built and tested on Windows 11 x64. Nobody has tried Linux.
 
 ## Get the code
 
@@ -145,7 +145,7 @@ PowerShell doesn't expand `*.mid` for the program, so either list the files or s
 | Run the app | `.venv/bin/python main.py [files…]` |
 | Run all tests | `.venv/bin/python -m pytest -q` |
 | Run one test | `.venv/bin/python -m pytest -q tests/test_export.py::test_concatenate_in_user_order` |
-| Regenerate `samples/` | `.venv/bin/python tools/make_demo_midi.py` |
+| Regenerate the demo files in `samples/` | `.venv/bin/python tools/make_demo_midi.py` |
 | Build a standalone macOS app | `scripts/build_macos.sh` → `dist/MIDI Interchange.app` and `dist/MIDI-Interchange-<version>-macOS-<arch>.dmg`. Signed and notarised if `scripts/signing.local.env` exists (a few minutes, waits for Apple) |
 | macOS build, signed but not notarised | `SKIP_NOTARIZE=1 scripts/build_macos.sh` |
 | Build a standalone Windows app | `powershell -ExecutionPolicy Bypass -File scripts\build_windows.ps1` → `dist\MIDI Interchange\MIDI Interchange.exe` and `dist\MIDI-Interchange-<version>-Windows-x64.zip`, plus `...-Windows-x64-Setup.exe` if Inno Setup 6 is installed. Not code-signed |
@@ -244,11 +244,9 @@ How the script works:
 Not done yet on Windows:
 
 - **No code signing.** Windows SmartScreen shows "Windows protected your PC" for a downloaded zip; users click **More info ▸ Run anyway**, or unblock the zip first (file Properties ▸ Unblock). Signing needs an Authenticode certificate (OV/EV, or Azure Trusted Signing) and `signtool sign /fd sha256 /tr <timestamp-url> /td sha256` on the exe before zipping.
-- **Single-instance file handoff needs Windows studio verification.** Additional launches pass their files to the existing window over a local Qt socket. Process-level tests cover ownership, acknowledgment and crash recovery; verify the packaged Explorer association on Windows before release.
 - **The installer isn't signed either.** It needs the same certificate as the exe (sign the exe before running Inno Setup, then sign the Setup exe; Inno's `SignTool` directive can automate both).
-- Drag-in/drag-out against Windows DAWs hasn't been tested (see the README checklist).
-
-**Windows build status (2026-11-09):** Windows 11 Pro x64, Python 3.12.10 (python.org, per-user), PySide6 6.12.0, PyInstaller 6.22.3. All 55 tests pass. The zip was extracted to a clean folder, and the exe started both empty and with the four `samples/` files on the command line. It rendered correctly at high DPI. PyInstaller's warnings file listed nothing relevant. The installer (Inno Setup 6.7.3) was tested with a silent per-user install. It created the files, the Start-menu shortcut, the *Open with* registry entries and the *Apps* entry. The app started through the registered open command with a sample file. A silent uninstall then removed the folder, shortcut and every registry key. The interactive wizard and the all-users install haven't been tested yet.
+- **Drags between MIDI Interchange and other apps on Windows** haven't been tested (see [Works with](../../README.md#works-with)).
+- **Installing for all users:** there's no record of this being tested.
 
 ### macOS signing and notarisation
 
@@ -288,7 +286,7 @@ xcrun notarytool store-credentials "MIDI-Interchange-Notary" --key AuthKey_XXXXX
 
 To change accounts, run `store-credentials` again with the same profile name, which overwrites the profile. To remove it, delete the `com.apple.gke.notary.tool` item in Keychain Access.
 
-Then run `scripts/build_macos.sh`. It does the following:
+Then run `scripts/build_macos.sh`. The first time, the keychain asks to let `codesign` use the private key: choose **Always Allow** promptly, because the build waits and the signature's timestamp can fail. The script does the following:
 
 1. PyInstaller signs every nested binary, framework and the bundle with `--options=runtime --timestamp`. The identity is passed through the `CODESIGN_IDENTITY` environment variable, read by `midi_interchange.spec`. Entitlements come from `scripts/entitlements.plist`, which is deliberately empty because the app needs no hardened-runtime exceptions.
 2. The script checks the app with `codesign --verify --deep --strict`. It fails unless the signature has the Developer ID authority, the runtime flag and a timestamp.
@@ -299,80 +297,49 @@ Then run `scripts/build_macos.sh`. It does the following:
 Options:
 
 - `SKIP_NOTARIZE=1 scripts/build_macos.sh` signs without submitting, for a quick local check. Gatekeeper reports such a build as `Unnotarized Developer ID`.
+- `APP_ONLY=1 scripts/build_macos.sh` stops after building and checking the app, with no DMG.
 - Without a `signing.local.env` (or `CODESIGN_IDENTITY`), the build falls back to ad-hoc signing and prints a warning.
 
-Notes:
-
-- The first signing run triggers a keychain prompt to allow `codesign` to use the private key. Choose **Always Allow**. While the prompt is open, the build waits, and if it waits too long the timestamp request fails with "timestamps differ by N seconds". Rerun after allowing access.
-- Only the DMG is submitted. Its notarisation ticket also covers the app inside, which is why the script can staple the app in `dist/`. The copy *inside* the DMG isn't stapled, so if a user drags it out while offline, Gatekeeper checks it online the first time it opens.
-- Before shipping a new release, bump `__version__` in `midi_interchange/__init__.py`. It sets `CFBundleShortVersionString`, `CFBundleVersion` and the Windows version. The full process is in the [release skill](../../.claude/skills/release/SKILL.md).
-
-**macOS build status (2026-11-09):**
-- Built on Apple silicon with Python 3.12 and PyInstaller 6.x. The DMG is about 39 MB and the app about 100 MB.
-- The app is Developer ID signed (your team: `<TEAMID>`), with the hardened runtime and timestamp, and needs no extra entitlements.
-- The first notarisation submission was **Accepted** with no issues (207 binaries ticketed). The ticket is stapled to both the DMG and `dist/` app, and `spctl` reports **Notarized Developer ID** for each.
-- A copy of the DMG marked with the quarantine flag, as if downloaded, opens and the app inside passes Gatekeeper and launches.
+Only the DMG is submitted. Its notarisation ticket also covers the app inside, which is why the script can staple the app in `dist/`. The copy *inside* the DMG isn't stapled, so if a user drags it out while offline, Gatekeeper checks it online the first time it opens.
 
 ## Project layout and conventions
 
-```
-main.py                        entry point; macOS FileOpen handling; CLI paths
-midi_interchange/core/         pure Python model, timing, SMF import/export (no Qt imports); mirror.py is mirror mode's carry-over
-midi_interchange/interchange/  drag-in payload extraction, drag-out temp files
-midi_interchange/ui/           PySide6 controller, timeline, track panel, export panel, theme; mirror.py is the file watcher
-tests/                         pytest suite (helpers.py builds synthetic SMFs)
-tools/make_demo_midi.py        regenerates samples/
-scripts/                       build scripts; installer.iss (Windows installer); entitlements.plist; signing.env.example (copy to git-ignored signing.local.env)
-midi_interchange.spec          PyInstaller spec (bundle metadata, version, signing identity from env)
-.vscode/                       VS Code extensions, launch configs, tasks, settings
-docs/design/                   brief, design notes (DESIGN_BRIEF, DESIGN_NOTES)
-docs/investigation/            interop findings, DAW file-format notes, desk research
-docs/development/              this guide, test checklist, release history
-docs/plans/<release>/          feature plans, grouped by the release that shipped them
-docs/releases/                 release notes
-docs/ROADMAP.md                what is agreed and what is only suggested
-AGENTS.md                      working rules for every session (CLAUDE.md imports it)
-.claude/skills/release/        the release checklist, as a Claude Code skill
-```
+How the code fits together, the data model, the saved session and mirror mode are in [APP.md](../APP.md#how-it-fits-together). The rest of the repository:
 
-- Working process (pick, plan, implement, manual test, commit, push), branches, git hygiene, test rules and how to describe the app: [AGENTS.md](../../AGENTS.md) at the repo root, which also holds the branch rules. Read it first. Releasing is in the [release skill](../../.claude/skills/release/SKILL.md).
-- Keep `midi_interchange/core` free of Qt so it can be tested without a GUI.
-- Widgets change the workspace only through `ui/controller.py`. Call `checkpoint()` before a change you want to be undoable.
-- Round-trip and boundary tests, where import and export regression tests usually go, are in `tests/test_roundtrip.py` and `tests/test_export.py`.
-- **Mirror mode** ([plan](../plans/0.5.0/mirror-mode.md)):
-  - The watch polls the file (every 250 ms), not `QFileSystemWatcher`: Cubase saves to a temp file and renames it over the project, which loses a file watch, and Reason writes in place and sometimes only touches the modification time. A change is read after the file has been still for 0.5 s; a read that fails is retried every 2 s, three times; the file counts as missing after 3 s. The evidence for these numbers is in the plan's step 0 results.
-  - A read runs on a worker thread, and its result is applied from `MirrorWatcher.poll()` on the main thread. A generation counter drops a result that a newer change has made stale, and a content hash skips a save that changed nothing.
-  - Diagnostics: `MirrorWatcher.diag` emits a wall-clock stamped line for every change it sees (size, modification time, inode), every read, discard and failure, and which tracks' clip positions changed between reads. `MainWindow` writes them to `mirror-log.txt` in the app's local data folder (only when `start_mirror` is given a `log_path`, so tests write nothing) and shows the notable ones in the status bar. File ▸ Show Mirror Log opens it. Added to find why Reason saves were missed in the first studio run.
-  - `Controller._blocked()` is the one place that refuses edits while `mirroring`; every editing method calls it. `checkpoint()`, undo and redo do nothing in the mode.
-  - `core/mirror.carry_over` builds the snapshot for a re-import: tracks matched by `placement.assign_tracks` keep their ids. The controller keeps each track's mute and solo as the file last saved them, so it can tell the owner's settings from the file's.
-  - `theme.apply(app, mirror=True)` tints the chrome app-wide, so a test that mirrors must restore the application palette afterwards. It calls `setStyle("Fusion")` only when the style isn't already Fusion, because setting it every time is very slow.
-  - Tests use an injected clock and an inline or manual executor, never real waits. `QMenu.exec` can't be monkeypatched in PySide6: subclass `QMenu` and patch `main_window.QMenu`.
-  - Anything that installs an application-wide event filter must remove it when it is hidden or closed: every event passes through every installed filter, and leaked ones once made the test suite take 11 minutes instead of 40 seconds (`Timeline` does this in `showEvent` and `hideEvent`).
-- Record decisions or changes of direction in `docs/design/DESIGN_NOTES.md`. Don't edit `docs/design/DESIGN_BRIEF.md`.
-- Record DAW interop results in the README checklist. Only tick a box once that drag has actually been tested.
-- A feature's plan links to its section of [TEST_CHECKLIST.md](TEST_CHECKLIST.md) (see AGENTS.md, step 4) and doesn't keep its own copy of the checklist.
+| Where | What it holds |
+|---|---|
+| `tests/` | The test suite. `helpers.py` builds MIDI files for tests, and `fixtures/` holds old saved sessions and their exports. |
+| `samples/` | MIDI files and DAW projects the tests read ([what's in each folder](../../samples/README.md)) |
+| `tools/` | Scripts that make the demo files, icons and README screenshots, and inspect Cubase and Reason files |
+| `scripts/` | Builds, the Windows installer, the signing template, and `compare_project_exports.py`, which compares our exports with a DAW's |
+| `midi_interchange.spec` | PyInstaller settings: app details, version, signing |
+| `assets/icon/` | The icon artwork and the files made from it |
+| `docs/` | [APP.md](../APP.md) (what the app does), [ROADMAP.md](../ROADMAP.md) (what's next), `plans/`, `investigation/`, `releases/` and this folder |
+| `AGENTS.md` | Working rules for every session. Read it first. |
+| `.claude/skills/release/` | The release checklist |
 
-## Session persistence and compatibility
+### Writing code and tests
 
-`main.py` owns the lifecycle: acquire the per-user instance lock, restore, release queued imports, then save on idle/exit. Constructing `MainWindow` alone does not load or save sessions. Tests use temporary directories and INI settings; they must never touch normal user session storage or drag temp files.
+[AGENTS.md](../../AGENTS.md#tests) has the main test rules, and [APP.md](../APP.md#rules-these-rely-on) has the rules the code relies on. Also:
 
-- `core/session.py` owns the explicit JSON codec, validation, rejected-file preservation and atomic storage. It records app version for provenance; **`SCHEMA_VERSION` decides compatibility**. Bump it when model fields, their meanings or invariants change incompatibly. Update `RECORDS`, validators and round-trip tests together. The field-coverage test deliberately fails when a persisted model gains a field. Current writes use schema 6, adding `Track.controller` (the per-track controller display override: none for follow the view, "none", or a controller key such as `cc7`, `pb`, `at`; schema-5 tracks read as follow the view). Schema 5 added `Track.source_transpose` (the source DAW's track transpose, already applied to the notes and kept so it can be shown or undone later); schema-4 tracks read as 0. Schema 4 added `Source.display_bar_offset` (recorded from Cubase projects, not applied) and the `cubase` input format. Schema 3 added source format/version and clip mute. Explicit upgrades support schema 3 (no display offset), schema 2 with SMF provenance and unmuted clip defaults, and schema 1 additionally derives `Source.byte_size` from retained bytes and leaves `raw` empty. All other unsupported schemas are preserved and skipped. Loading never rewrites the file; a normal subsequent save uses the current schema. Capture old-format fixtures and reference exports before changing a codec that needs an upgrade.
-- `Source` keeps provenance and derived input metadata in explicit persisted fields. `byte_size` is the original input size, or `None` if unknown, and is independent of the reserved `raw` bytes field. New imports leave `raw` empty. Carry byte size through `Payload` when unwrapping input; otherwise the MIDI reader measures the supplied bytes. Source Info and descriptions share `Source.file_summary`. Readers must preserve required musical data in the canonical model rather than relying on an original file or retained blob.
-- `ui/session.py` owns dirty generations, the 120-second/15-second idle gate and one background writer. Snapshots reuse `Workspace.snapshot()`; MIDI event lists, source records and tempo maps are shared as immutable data. Future code must replace these values rather than mutate data already captured by undo or a save. The worker never reads live widgets/model state. Periodic and final saves share the same path; shutdown waits for the latest state.
-- `single_instance.py` uses `QLockFile` plus a user-access local Qt socket. Request IDs prevent repeat delivery of an acknowledged request. Requests wait for restoration and use normal additive import. Single-instance enforcement stays active with persistence disabled.
+- Import and export regression tests usually go in `tests/test_roundtrip.py` and `tests/test_export.py`.
+- Compare file names with `os.path` or `pathlib`, never `split("/")`, which fails on Windows.
+- Mirror mode tests use an injected clock and their own executor, never real waits.
+- `QMenu.exec` can't be patched in PySide6. Subclass `QMenu` and patch `main_window.QMenu`.
+- Anything that installs an application-wide event filter must remove it when it's hidden or closed, as `Timeline` does. Every event passes through every filter, and leaked ones once took the suite from 40 seconds to 11 minutes.
+- The single-instance tests open local sockets, which a restricted environment may refuse.
 
-The session directory is Qt's `QStandardPaths.AppLocalDataLocation` with the existing organization/application name `MIDI Interchange`. It holds `session.json`, an unclean-run marker and the instance lock; rejected data is retained as `session-rejected-<id>.json`. Original MIDI paths are provenance only.
+### Keeping the documents right
 
-The existing `QSettings("MIDI Interchange", "MIDI Interchange")` store has an internal boolean **`session_persistence_enabled`**, default **true**. Read once at startup; no settings UI yet. False skips restoration and all session writes, preserves existing session files, and still permits file handoff. Re-enable to resume restoring the preserved session.
-
-Run `.venv/bin/pytest -q` for regression coverage. Local socket tests need permission to create local sockets in restricted environments. No build or release is needed for these checks.
+- Record decisions in the feature's plan. When the feature is finished, update [APP.md](../APP.md), including any reason worth keeping.
+- Record which drags work in the README's [Works with](../../README.md#works-with) table, only once that drag has been tested.
+- A plan links to its section of [TEST_CHECKLIST.md](TEST_CHECKLIST.md) and doesn't keep its own copy.
 
 ## Troubleshooting
 
 - **`python3.12: command not found`.** Use any Python 3.12 or newer (`python3.13 -m venv .venv`), or install 3.12 as shown above. On Windows use `py -0` to list the installed versions.
 - **PowerShell won't run scripts.** Use `powershell -ExecutionPolicy Bypass -File scripts\build_windows.ps1`, or call `.venv\Scripts\python` directly rather than activating the venv.
 - **`py` is not recognised, or `py -0` lists only "Python 3.13 (Store)".** The Microsoft Store Python has no `py` launcher. Install python.org 3.12 (`winget install Python.Python.3.12 --scope user`), then open a **new** terminal. Terminals and VS Code windows that were already open keep the old `PATH`.
-- **`test_separate_files` fails on Windows with a full `C:\...` path.** Tests must compare file names with `os.path.basename`, not `split("/")`. Use `os.path` or `pathlib` for any new path handling.
 - **SmartScreen blocks the built exe.** It's unsigned; see [Windows build](#windows-build).
 - **Git shows `scripts/build_macos.sh` as modified (mode 100755 → 100644).** Run `git config core.filemode false` in the Windows working copy.
 - **Qt "could not load the platform plugin".** Recreate `.venv` on that machine; it was probably copied from another one. On Linux you may also need the system XCB/EGL libraries (`libxcb-cursor0` etc.).

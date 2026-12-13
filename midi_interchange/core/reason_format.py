@@ -1,7 +1,7 @@
 """Decode Reason song files (.reason saved by Reason 13 and 14).
 
 Pure format decoding, no workspace model. tools/reason_inspect.py is the
-research CLI; findings and evidence are in docs/plans/0.4.0/reason-import.md.
+research CLI; findings and evidence are in docs/investigation/formats/REASON_FILE_FORMAT.md.
 Input files are only read.
 
 Container ("X15_FILE"): a small paged store. Big-endian throughout.
@@ -26,8 +26,8 @@ docs/investigation/formats/REASON_FILE_FORMAT.md).
 
 Song FORM: CAT WWWI (metadata) | CAT ApVC | FORM REMB | BODY | ...
 BODY: a 128-byte header whose first six bytes name the format generation,
-then IFF. Only 'RS1300' (Reason 13 and 14) is plain; earlier generations
-(RSN600 .. RS1250) are encrypted and are not read.
+then IFF. Only 'RS1300' (Reason 13 and 14) is read. RSN600 .. RS1200 are
+encrypted; RS1250 (12.6) is plain in the one song seen, but is not read.
 
 Record chunks inside the song mostly start 0xBC | version | 3 bytes; the
 fields below are offsets into the chunk body. Times are ticks at 15360 PPQ.
@@ -815,7 +815,7 @@ def pieces(song: Song) -> list[tuple[Track, list[Piece]]]:
     """Every track's note clips as they play, as Reason's own MIDI export
     renders them (unmuted pieces) plus muted ones.
 
-    Rules (each checked against Reason's exports; see the plan):
+    Rules (each checked against Reason's exports):
     - muted clips, muted lanes and muted notes (flag bit 0) are silent; track
       mute and solo are not applied (Reason's export ignores them);
     - a note sounds if its start lies in the visible part of its clip: inside
