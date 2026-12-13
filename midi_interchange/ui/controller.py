@@ -8,7 +8,7 @@ from PySide6.QtCore import QObject, Signal
 from ..core import controllers as ctlr
 from ..core.document import Track, Workspace
 from ..core.export_smf import (ExportMode, ExportOptions, ExportResult, build_exports, export_name,
-                               export_tracks)
+                               export_tracks, has_own_events)
 from ..core.import_smf import ImportError_
 from ..interchange.readers import read_payload
 from ..core.mirror import carry_over
@@ -24,6 +24,10 @@ SNAP_CHOICES: list[tuple[str, SnapSetting]] = [
     ("1/8T", Fraction(1, 3)), ("1/16T", Fraction(1, 6)),
 ]
 
+# Why one track, or its ranges, can't be exported (Controller.track_export_problem, track_ranges_problem)
+TRACK_EMPTY = "Nothing to export: the clips on this track are muted or empty"
+TRACK_NOT_IN_RANGES = "Nothing to export: this track has nothing in the ranges"
+TRACK_GONE = "Nothing to export: the track has gone"
 
 
 class Controller(QObject):
@@ -705,6 +709,55 @@ class Controller(QObject):
         opts = ExportOptions(mode=ExportMode.REBASE, ranges=[r], trim=self.trim,
                              simplify_controllers=self.simplify_controllers)
         return build_exports(self.ws, opts), range_label(r.name, self.ws.ranges.index(r))
+
+    # One track on its own: its header's drag handle and the two save items in its menu. It was picked on
+    # purpose, so its mute and any solo don't matter (docs/APP.md, "Save This Track").
+    def track_export_problem(self, track_id: str) -> str:
+        """Why the whole track can't be exported, or "" when it can. Quick: headers ask on every refresh."""
+        t = self.ws.track(track_id)
+        return TRACK_GONE if t is None else "" if has_own_events(t) else TRACK_EMPTY
+
+    def build_track_export(self, track_id: str) -> tuple[list[ExportResult], str]:
+        """The whole track from bar 1, whatever the export mode and ranges, and its file name. Only for a
+        track without a ``track_export_problem``."""
+        opts = ExportOptions(mode=ExportMode.WHOLE, track_ids=[track_id], trim=self.trim,
+                             simplify_controllers=self.simplify_controllers)
+        return build_exports(self.ws, opts), self.ws.track(track_id).name
+
+    def _track_ranges(self, track_id: str) -> tuple[list[Range], list[Range]]:
+        """(every range, those the track has something in), as copies: the track is in all the unlocked
+        ones, and a locked one's own choice stands. Each copy is named by its label first, so the third
+        range is "Range 3" even when the exporter is given only that one."""
+        copies = []
+        for i, r in enumerate(self.ws.ranges):
+            c = r.copy()
+            c.name = range_label(r.name, i)
+            if not c.track_locked:
+                c.set_included(track_id, True)
+            copies.append(c)
+        t = self.ws.track(track_id)
+        return copies, [c for c in copies if not c.is_empty and c.includes(track_id)
+                        and has_own_events(t, c.start, c.end)]
+
+    def track_ranges_problem(self, track_id: str) -> str:
+        """Why the track's ranges can't be exported in the current mode, or "" when they can."""
+        if self.ws.track(track_id) is None:
+            return TRACK_GONE
+        if self.export_mode is ExportMode.WHOLE or not self._track_ranges(track_id)[1]:
+            return TRACK_NOT_IN_RANGES
+        return ""
+
+    def build_track_ranges_export(self, track_id: str) -> tuple[list[ExportResult], str]:
+        """The track's parts of the ranges in the current mode, and the suggested file name. Only for a
+        track without a ``track_ranges_problem``: given no ranges, the exporter would write it all."""
+        every, used = self._track_ranges(track_id)
+        separate = self.export_mode is ExportMode.SEPARATE
+        opts = ExportOptions(mode=self.export_mode, track_ids=[track_id], ranges=used if separate else every,
+                             trim=self.trim, simplify_controllers=self.simplify_controllers)
+        track = self.ws.track(track_id)
+        # several files: saving adds each range's name to the track's
+        name = track.name if separate and len(used) > 1 else f"{track.name} - {export_name([track], used)}"
+        return build_exports(self.ws, opts), name
 
     def export_tracks(self, track_ids: list[str] | None = None) -> list[Track]:
         """The tracks an export would contain: track toggles for a whole

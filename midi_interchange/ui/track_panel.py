@@ -4,22 +4,23 @@ from __future__ import annotations
 import bisect
 import sys
 
-from PySide6.QtCore import QPoint, QPointF, QRect, Qt, Signal
+from PySide6.QtCore import QPoint, QPointF, QRect, QRectF, Qt, Signal
 from PySide6.QtGui import QColor, QFont, QFontMetrics, QGuiApplication, QMouseEvent, QPainter, QPen, QWheelEvent
-from PySide6.QtWidgets import (QColorDialog, QFrame, QGridLayout, QHBoxLayout, QLabel, QLineEdit, QMenu, QWidgetAction,
+from PySide6.QtWidgets import (QApplication, QColorDialog, QFrame, QGridLayout, QHBoxLayout, QLabel, QLineEdit, QMenu, QWidgetAction,
                                QSizePolicy, QToolButton, QVBoxLayout, QWidget)
 
 from ..core import controllers as ctlr
 from ..core.document import TRACK_COLORS, Track
 from . import theme
 from .controller import Controller
-from .timeline import Timeline
+from .timeline import TOGGLE_PX, Timeline
 
 
 CONTROL_SIZE = 22
 CONTROL_GAP = 4
 BOX_W, BOX_H = 34, 16           # the track's controller box, under the delete button
 BOX_MIN_LANE = 45               # the box is hidden in lanes shorter than this
+HANDLE_W = 16                   # the drag-out handle; as high as the controls beside it
 
 
 def channel_text_color(color: QColor) -> str:
@@ -55,6 +56,49 @@ class _Grip(QLabel):
     def mouseReleaseEvent(self, e: QMouseEvent) -> None:
         self.setCursor(Qt.OpenHandCursor)
         self.released.emit(e.globalPosition().toPoint())
+
+
+class _DragHandle(QWidget):
+    """Drags the track out as a MIDI file: the range headers' arrow. It is drawn grey when there is nothing
+    to drag but never disabled, as a disabled widget gets no mouse events and couldn't say why."""
+    pressed = Signal()
+    dragged = Signal()
+    clicked = Signal()
+
+    def __init__(self, height: int, parent=None) -> None:
+        super().__init__(parent)
+        self.setFixedSize(HANDLE_W, height)
+        self.setCursor(Qt.OpenHandCursor)
+        self.color = theme.TEXT             # as bright as the track's name, on a muted track too
+        self._press: QPoint | None = None
+
+    def set_problem(self, problem: str) -> None:
+        self.color = theme.DISABLED if problem else theme.TEXT
+        self.setToolTip(problem or "Drag this track out as MIDI")
+        self.update()
+
+    def paintEvent(self, _e) -> None:
+        p = QPainter(self)
+        Timeline._paint_drag_arrow(p, QRectF((self.width() - TOGGLE_PX) // 2, (self.height() - TOGGLE_PX) // 2,
+                                             TOGGLE_PX, TOGGLE_PX), self.color)
+        p.end()
+
+    def mousePressEvent(self, e: QMouseEvent) -> None:
+        if e.button() == Qt.LeftButton:
+            self._press = e.position().toPoint()
+            self.pressed.emit()
+
+    def mouseMoveEvent(self, e: QMouseEvent) -> None:
+        if self._press is None or not (e.buttons() & Qt.LeftButton):
+            return
+        if (e.position().toPoint() - self._press).manhattanLength() >= QApplication.startDragDistance():
+            self._press = None                   # first: the drag takes the mouse, and the release may never come
+            self.dragged.emit()
+
+    def mouseReleaseEvent(self, e: QMouseEvent) -> None:
+        if e.button() == Qt.LeftButton and self._press is not None:
+            self._press = None
+            self.clicked.emit()
 
 
 class _ColourBox(QToolButton):
@@ -144,10 +188,19 @@ class TrackHeader(QFrame):
         self.ctl_box = QToolButton(self)
         self.ctl_box.setFixedSize(BOX_W, BOX_H)
         self.ctl_box.clicked.connect(self._show_controller_menu)
+        # The drag-out handle, one in each row: the second row's shows with the controller box, the top
+        # row's when the lane is too short for it.
+        self.drag_low, self.drag_top = _DragHandle(BOX_H, self), _DragHandle(CONTROL_SIZE, self)
+        self.drag_top.hide()
+        for handle in (self.drag_low, self.drag_top):
+            handle.pressed.connect(panel.commit_names)      # the file takes the typed name
+            handle.dragged.connect(lambda: panel.trackDragRequested.emit(track_id))
+            handle.clicked.connect(self._handle_clicked)
         self.info_row = QHBoxLayout()
         self.info_row.setContentsMargins(0, 0, 0, 0)
         self.info_row.setSpacing(CONTROL_GAP)
         self.info_row.addWidget(self.info, 1)
+        self.info_row.addWidget(self.drag_low, 0, Qt.AlignRight | Qt.AlignTop)
         self.info_row.addWidget(self.ctl_box, 0, Qt.AlignRight | Qt.AlignTop)
 
         row = QHBoxLayout()
@@ -162,6 +215,7 @@ class TrackHeader(QFrame):
         ms.addWidget(self.solo_btn)
         row.addLayout(ms)
         row.addWidget(self.name_edit, 1)
+        row.addWidget(self.drag_top)
         row.addWidget(self.remove_btn)
         col = QVBoxLayout(self)
         col.setContentsMargins(6, 4, 4, 4)
@@ -197,6 +251,9 @@ class TrackHeader(QFrame):
         kind = "meta" if track.auxiliary else (f"ch {chans}" if chans else "")
         self._info_text = " · ".join(x for x in (source_label, kind) if x)
         self._refresh_controller_box(track)
+        problem = self.ctl.track_export_problem(track.id)
+        for handle in (self.drag_low, self.drag_top):
+            handle.set_problem(problem)
         self._fit_info()
         self.info.setToolTip(source_desc + (f"\nOriginal track name: {track.original_name}" if track.original_name else ""))
         self.name_edit.setEnabled(True)
@@ -218,7 +275,7 @@ class TrackHeader(QFrame):
         self.ctl_box.setEnabled(True)
 
     def _fit_info(self) -> None:
-        room = BOX_W + CONTROL_GAP if self.ctl_box.isVisibleTo(self) else 0
+        room = HANDLE_W + BOX_W + 2 * CONTROL_GAP if self.ctl_box.isVisibleTo(self) else 0
         self.info.setText(self.info.fontMetrics().elidedText(self._info_text, Qt.ElideMiddle,
                                                             max(self.width() - 20 - room, 40)))
 
@@ -227,7 +284,16 @@ class TrackHeader(QFrame):
         fits = self.height() >= BOX_MIN_LANE     # below this the second line would cover the colour box
         self.info.setVisible(fits)
         self.ctl_box.setVisible(fits)
+        self.drag_low.setVisible(fits)
+        self.drag_top.setVisible(not fits)
         self._fit_info()
+
+    # -- drag-out handle -----------------------------------------------------------
+    def _handle_clicked(self) -> None:
+        """A click drags nothing: say how to, or why there is nothing to drag."""
+        track = self.ctl.ws.track(self.track_id)
+        self.ctl.message.emit(self.ctl.track_export_problem(self.track_id)
+                              or f"Drag the arrow to drag {track.name} out as MIDI")
 
     # -- controller box ------------------------------------------------------------
     def _refresh_controller_box(self, track: Track) -> None:
@@ -338,6 +404,7 @@ class TrackHeader(QFrame):
     def _show_color_menu(self, at: QPoint | None = None) -> None:
         """Open the track menu at the pointer (``at``), or below the colour box."""
         self.panel.commit_names()                # first, so the menu shows the typed name
+        self.panel.menuAboutToOpen.emit()        # and the window saves a range value being typed
         self._color_menu = self._build_color_menu()
         self.panel.replace_menu(self._color_menu)
         self._color_menu.popup(at if at is not None else
@@ -391,6 +458,8 @@ class InfoButton(QToolButton):
 
 class TrackPanel(QWidget):
     sourcesRequested = Signal()
+    trackDragRequested = Signal(str)    # a header's drag-out handle was dragged (track id)
+    menuAboutToOpen = Signal()          # a track menu is about to be built
 
     def __init__(self, ctl: Controller, timeline: Timeline, parent=None) -> None:
         super().__init__(parent)

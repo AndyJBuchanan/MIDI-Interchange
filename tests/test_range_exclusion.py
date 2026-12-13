@@ -311,6 +311,23 @@ def test_excluded_section_is_drawn_dimmed_with_toggle_states(song):
     assert off.lightness() < 60, f"excluded toggle filled: {off.name()}"
 
 
+@pytest.mark.parametrize("included", [True, False])
+def test_trim_judges_a_range_by_the_tracks_it_includes(included):
+    """A range kept for its controllers alone goes when the track that has them is left out of it."""
+    from helpers import abs_events, cc, load, note, smf, track
+    from midi_interchange.core.export_smf import ExportOptions, build_exports
+    from midi_interchange.core.ranges import Range
+    ws = load(smf([track(note(0, 60, 0, 480), "Notes"), track([(5 * 480, cc(1, 7, 90))], "Fades")]))
+    r1, r2 = Range(F(0), F(4)), Range(F(4), F(8))
+    r2.set_included(ws.tracks[1].id, included)
+
+    def end(mode):
+        mf = build_exports(ws, ExportOptions(mode=mode, ranges=[r1, r2], trim=True))[0].midi
+        return max(abs_events(t, mf.ticks_per_beat)[-1][0] for t in mf.tracks)
+    assert end(ExportMode.REBASE) == (5 if included else 1)
+    assert end(ExportMode.PRESERVE) == (8 if included else 1)
+
+
 # -- studio test round 2026-11-10 ---------------------------------------------------
 def _drag_names(win, monkeypatch) -> list[str]:
     import os
@@ -360,7 +377,8 @@ def test_multiple_range_filenames_and_separate_save_base(song, monkeypatch, tmp_
     assert ctl.default_export_name() == joined
     separate = mode is ExportMode.SEPARATE
     assert _drag_names(song, monkeypatch) == ([s + ".mid" for s in labels] if separate else [joined + ".mid"])
-    def save_dialog(_parent, _title, default, _filter):
+    def save_dialog(_parent, _title, default, _filter, options=None):
+        assert options == (QFileDialog.Option.DontConfirmOverwrite if separate else None)
         assert Path(default).name == ("Export" if separate else joined) + ".mid"
         return str(tmp_path / Path(default).name), ""
     monkeypatch.setattr(QFileDialog, "getSaveFileName", save_dialog)

@@ -911,7 +911,8 @@ def test_the_track_menu_offers_only_what_stays_allowed(mirrored):
     bass = mirrored.ctl.ws.tracks[0]
     m = QMenu()
     assert w._add_track_actions(m, bass.id)
-    assert action_texts(m) == ["Follow File's Mute/Solo", 'Save This Track…', 'Source Info…']
+    assert action_texts(m) == ["Follow File's Mute/Solo", 'Save This Track…', 'Save Track Ranges (concatenated)…',
+                               'Source Info…']
     for banned in ('Mute', 'Rename', 'Move Up', 'Move Down', 'Merge Into', "Use This Track's Tempo Map", 'Remove Track'):
         assert banned not in action_texts(m)
 
@@ -1141,7 +1142,7 @@ def test_export_bytes_and_drag_out_are_identical_to_a_normal_workspace(mirrored,
 def test_save_this_track_still_works(mirrored, tmp_path, monkeypatch):
     out = tmp_path / 'one.mid'
     monkeypatch.setattr(QFileDialog, 'getSaveFileName', lambda *a, **k: (str(out), ''))
-    mirrored.win.save_midi([mirrored.ctl.ws.tracks[0].id])
+    mirrored.win.save_track(mirrored.ctl.ws.tracks[0].id)
     assert out.exists() and out.stat().st_size > 0
 
 

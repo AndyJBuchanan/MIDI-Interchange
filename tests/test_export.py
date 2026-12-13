@@ -3,8 +3,10 @@ import os
 from fractions import Fraction as F
 
 import mido
+import pytest
 
-from midi_interchange.core.export_smf import ExportMode, ExportOptions, build_exports, choose_ppq, save_exports
+from midi_interchange.core.export_smf import ExportMode, ExportOptions, build_exports, choose_ppq, export_paths, \
+    has_own_events, save_exports
 from midi_interchange.core.ranges import Range, merge_ranges
 
 from helpers import abs_events, cc, conductor, load, note, notes_of, on, off, smf, track, track_by_name
@@ -223,3 +225,165 @@ def test_no_ranges_falls_back_to_whole():
     ws = basic_ws()
     mf, = export(ws, ExportMode.REBASE, [])
     assert len(notes_of(track_by_name(mf, "Keys"), mf.ticks_per_beat)) == 5
+
+
+# -- Trim: ranges without notes or lyrics, and the last lyric ------------------------
+def lyric(beat, text):
+    return (int(beat * Q), mido.MetaMessage("lyrics", text=text))
+
+
+def lyrics_of(mf, name):
+    return [(t, m.text) for t, m in abs_events(track_by_name(mf, name), mf.ticks_per_beat) if m.type == "lyrics"]
+
+
+def end_of(mf):
+    return max(abs_events(t, mf.ticks_per_beat)[-1][0] for t in mf.tracks)
+
+
+RANGES = [Range(F(0), F(4), "Notes"), Range(F(4), F(8), "Other")]
+
+
+@pytest.mark.parametrize("msg", [cc(0, 7, 90), mido.MetaMessage("marker", text="m")], ids=["controllers", "markers"])
+def test_trim_keeps_a_range_without_notes_or_lyrics_at_full_length(msg):
+    ws = load(smf([track(note(0, 60, Q, Q) + [(5 * Q, msg)], "A")]))
+    joined, = export(ws, ExportMode.REBASE, RANGES, trim=True)
+    assert end_of(joined) == 5 and notes_of(joined.tracks[1], joined.ticks_per_beat) == [(F(0), F(1), 0, 60)]
+    assert (F(2), msg.type) in [(t, m.type) for t, m in abs_events(joined.tracks[1], joined.ticks_per_beat)]
+    placed, = export(ws, ExportMode.PRESERVE, RANGES, trim=True)
+    assert end_of(placed) == 8
+    first, second = export(ws, ExportMode.SEPARATE, RANGES, trim=True)
+    assert (end_of(first), end_of(second)) == (1, 4)
+    alone = load(smf([track([(5 * Q, msg), (6 * Q, msg)], "A")]))
+    whole, = export(alone, ExportMode.WHOLE, [], trim=True)
+    assert end_of(whole) == 6
+
+
+def test_trim_removes_a_range_with_nothing_of_its_own():
+    """Settings carried in from before the range are not its own."""
+    ws = load(smf([track([(0, cc(0, 7, 90))] + note(0, 60, Q, Q), "A")]))
+    joined, = export(ws, ExportMode.REBASE, RANGES, trim=True)
+    placed, = export(ws, ExportMode.PRESERVE, RANGES, trim=True)
+    assert end_of(joined) == 1 and end_of(placed) == 2
+    assert [end_of(m) for m in export(ws, ExportMode.SEPARATE, RANGES, trim=True)] == [1, 0]
+
+
+@pytest.mark.parametrize("words", [[(2, "one")], [(2, "one"), (3, "two")]], ids=["one", "two"])
+def test_trim_keeps_the_last_lyric(words):
+    ws = load(smf([track([lyric(*w) for w in words] + [(10 * Q, cc(0, 7, 1))], "L")]))
+    want = [(F(b - 2), x) for b, x in words]
+    r = [Range(F(0), F(4))]
+    for mode, at in ((ExportMode.WHOLE, 0), (ExportMode.REBASE, 0), (ExportMode.SEPARATE, 0), (ExportMode.PRESERVE, 2)):
+        mf, = export(ws, mode, r, trim=True)
+        assert lyrics_of(mf, "L") == [(t + at, x) for t, x in want], mode
+        assert end_of(mf) == want[-1][0] + at, mode
+
+
+def test_trim_keeps_lyrics_where_each_joined_range_ends():
+    ws = load(smf([track([lyric(1, "a"), lyric(2, "b"), lyric(5, "c")], "L"), track(note(0, 60, Q, Q), "N")]))
+    mf, = export(ws, ExportMode.REBASE, RANGES, trim=True)         # "b" where a note ends; "c" alone in its range
+    assert lyrics_of(mf, "L") == [(F(0), "a"), (F(1), "b"), (F(1), "c")] and end_of(mf) == 1
+
+
+@pytest.mark.parametrize("mode", [ExportMode.REBASE, ExportMode.SEPARATE, ExportMode.PRESERVE])
+def test_a_lyric_at_the_ranges_own_end_stays_out(mode):
+    ws = load(smf([track(note(0, 60, 0, 6 * Q) + [lyric(1, "in"), lyric(4, "out")], "A")]))
+    for trim in (False, True):
+        mf, = export(ws, mode, [Range(F(0), F(4))], trim=trim)      # the note runs to the range's end
+        assert lyrics_of(mf, "A") == [(F(1), "in")] and end_of(mf) == 4
+
+
+def test_a_lyric_hidden_at_a_clips_trimmed_end_stays_hidden():
+    ws = load(smf([track([lyric(0, "a"), lyric(2, "hidden"), lyric(4, "z")], "L"),
+                   track([lyric(0, "x"), lyric(2, "end")], "M")]))
+    ws.tracks[0].clips[0].trim_end = F(2)
+    mf, = export(ws, ExportMode.WHOLE, [], trim=True)
+    assert lyrics_of(mf, "L") == [(F(0), "a")] and lyrics_of(mf, "M") == [(F(0), "x"), (F(2), "end")]
+
+
+def trimmed_clip(trim, *, extra=()):
+    """An 8-beat note from beat 0 (and ``extra``) in a clip showing only ``trim``; another track plays throughout."""
+    ws = load(smf([track(note(0, 60, 0, 8 * Q) + list(extra), "Cut"), track(note(1, 40, 0, 12 * Q), "Other")]))
+    clip = ws.tracks[0].clips[0]
+    clip.trim_start, clip.trim_end = (F(x) for x in trim)
+    return ws
+
+
+@pytest.mark.parametrize("trim", [False, True])
+@pytest.mark.parametrize("mode", [ExportMode.REBASE, ExportMode.PRESERVE, ExportMode.SEPARATE])
+@pytest.mark.parametrize("shown, span", [((0, 2), (4, 6)), ((0, 4), (4, 6)), ((6, 8), (2, 4)), ((4, 8), (2, 4))],
+                         ids=["end cut", "end cut at the range", "start cut", "start cut at the range"])
+def test_a_note_hidden_by_a_clips_trim_is_not_in_a_range_beyond_it(mode, trim, shown, span):
+    """It used to leave a note-on with no note-off after it, which hangs in a DAW."""
+    ws = trimmed_clip(shown)
+    mf, = export(ws, mode, [Range(*map(F, span))], trim=trim)
+    assert not [m for m in track_by_name(mf, "Cut") if m.type in ("note_on", "note_off")]
+    at = span[0] if mode is ExportMode.PRESERVE else 0
+    assert notes_of(track_by_name(mf, "Other"), mf.ticks_per_beat) == [(F(at), F(at + 2), 1, 40)]
+    assert end_of(mf) == at + 2
+
+
+@pytest.mark.parametrize("shown, span", [((0, 2), (4, 6)), ((6, 8), (2, 4))], ids=["end cut", "start cut"])
+def test_trim_does_not_count_a_note_hidden_by_a_clips_trim(shown, span):
+    ws = trimmed_clip(shown)
+    del ws.tracks[1]
+    hidden, seen = Range(*map(F, span)), Range(F(shown[0]), F(shown[1]))
+    joined, = export(ws, ExportMode.REBASE, [seen, hidden, seen], trim=True)
+    assert notes_of(track_by_name(joined, "Cut"), joined.ticks_per_beat) == [(F(0), F(2), 0, 60), (F(2), F(4), 0, 60)]
+    assert end_of(joined) == 4
+    placed, = export(ws, ExportMode.PRESERVE, [seen, hidden], trim=True)
+    assert notes_of(track_by_name(placed, "Cut"), placed.ticks_per_beat) == [(F(shown[0]), F(shown[1]), 0, 60)]
+    assert end_of(placed) == shown[1]
+
+
+@pytest.mark.parametrize("mode", [ExportMode.REBASE, ExportMode.PRESERVE, ExportMode.SEPARATE])
+def test_settings_from_a_shortened_clip_still_reach_a_later_range(mode):
+    ws = trimmed_clip((0, 2), extra=[(0, mido.Message("program_change", channel=0, program=5)), (Q, cc(0, 7, 90)),
+                                     (3 * Q, cc(0, 7, 10))])         # the last is past the trim: hidden
+    mf, = export(ws, mode, [Range(F(4), F(6))])
+    got = [(t, m.type, getattr(m, "program", None) or getattr(m, "value", None))
+           for t, m in abs_events(track_by_name(mf, "Cut"), mf.ticks_per_beat) if not m.is_meta]
+    at = F(4 if mode is ExportMode.PRESERVE else 0)
+    assert got == [(at, "program_change", 5), (at, "control_change", 90)]
+
+
+def test_has_own_events_agrees_with_what_an_export_holds():
+    """The quick check against the real cutting, for notes held in, clip trims and stray releases."""
+    from midi_interchange.core.export_smf import _extract, _Segment
+    import random
+    rnd, seen = random.Random(7), set()
+    for _ in range(1500):
+        ev = []
+        for _ in range(rnd.randint(1, 4)):
+            t = rnd.randint(0, 8) * Q
+            ev += rnd.choice([note(0, 60, t, rnd.randint(0, 4) * Q), [(t, cc(0, 7, 1))], [(t, on(0, 60))],
+                              [(t, off(0, 60))], [(t, mido.MetaMessage("text", text="x"))]])
+        ws = load(smf([track(ev + [(9 * Q, off(0, 1))], "A")]))
+        tr = ws.tracks[0]
+        clip = tr.clips[0]
+        a, b = sorted(rnd.sample(range(10), 2))
+        if rnd.random() < .6:
+            clip.trim_start, clip.trim_end = F(a), F(b)
+        clip.offset = F(rnd.randint(-2, 3))
+        s = F(rnd.randint(0, 8))
+        e = s + rnd.randint(1, 5)
+        want = any(i.key[1] != 0 for i in _extract(tr, _Segment(s, e, F(0)), 0, True))
+        assert has_own_events(tr, s, e) is want
+        seen.add(want)
+        clip.muted = True
+        assert not has_own_events(tr, s, e) and not has_own_events(tr)
+    assert seen == {True, False}
+
+
+def test_separate_files_whose_names_differ_only_in_capitals_are_two_files(tmp_path):
+    ws = basic_ws()
+    res = build_exports(ws, ExportOptions(mode=ExportMode.SEPARATE, ranges=[
+        Range(F(0), F(2), "Verse"), Range(F(4), F(8), "verse"), Range(F(0), F(1), "A/B 1.5")]))
+    for label_only, want in ((False, ["out - Verse.mid", "out - verse (2).mid", "out - A_B 1.5.mid"]),
+                             (True, ["Verse.mid", "verse (2).mid", "A_B 1_5.mid"])):
+        folder = tmp_path / str(label_only)
+        folder.mkdir()
+        path = str(folder / "out.mid")
+        planned = export_paths(res, path, label_only)
+        assert [os.path.basename(p) for p in planned] == want and not os.listdir(folder)
+        assert save_exports(res, path, label_only) == planned
+        assert sorted(os.listdir(folder)) == sorted(want)

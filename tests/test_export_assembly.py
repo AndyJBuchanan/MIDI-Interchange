@@ -279,3 +279,19 @@ def test_same_pitch_overlap_keeps_every_note_and_no_stuck_notes(win, tmpdirs, mo
     drop(win, A, Placement(F(1, 4), track_named(win, "Bass").id))
     assert len(track_named(win, "Bass").clips) == 2
     check_all_cases(win, tmpdirs, monkeypatch, "Bass", [(P(A), 0), (P(A), F(1, 4))])
+
+
+def test_trim_keeps_the_last_lyric_and_a_controller_only_range_saved_and_dragged(win, tmp_path, monkeypatch):
+    """Both paths, with two separate files whose names differ only in capitals."""
+    from helpers import cc, conductor, note, smf, track
+    lyrics = [(b * 480, mido.MetaMessage("lyrics", text=x)) for b, x in ((1, "first"), (2, "last"))]
+    win.ctl.import_payloads([Payload("v.mid", smf([conductor(480), track(
+        note(0, 60, 480, 240) + lyrics + [(5 * 480, cc(0, 7, 90))], "Voice")]))])
+    win.ctl.ws.ranges = [Range(F(0), F(4), "Verse"), Range(F(4), F(8), "verse")]
+    win.ctl.set_export_mode(ExportMode.SEPARATE)
+    win.ctl.set_trim(True)
+    for files in (export_save(win, tmp_path), export_drag(win, monkeypatch)):
+        verse, fade = files
+        assert [m.text for t in verse.tracks for m in t if m.type == "lyrics"] == ["first", "last"]
+        assert [sum(m.time for m in t) for t in fade.tracks] == [4 * fade.ticks_per_beat] * 2
+    assert sorted(p.name for p in tmp_path.glob("*.mid")) == ["export - Verse.mid", "export - verse (2).mid"]

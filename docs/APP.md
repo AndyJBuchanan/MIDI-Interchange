@@ -2,7 +2,7 @@
 
 What the app does now, not what is planned. Use it when planning: go down the operations and ask what each one does to the new thing.
 
-Checked on 2026-12-12 by reading the code and running parts of it headless, not by hand or in a DAW. Drag results with other apps come from the owner's tests.
+Checked on 2026-12-12 by reading the code and running parts of it headless, not by hand or in a DAW. The rows on exporting one track and on **Trim silence** were added on 2026-12-13, in the same way. Drag results with other apps come from the owner's tests.
 
 If this file and the code disagree, the code shows what happens and the owner decides what should. Report the difference.
 
@@ -15,7 +15,7 @@ Two things hold throughout:
 - **Nothing is linked.** A clip edit changes one clip. Clips from the same file, including a separate track of lyrics or markers, stay where they are.
 - **Everything in a clip travels with it:** notes, controllers, lyrics and markers.
 
-**Where the actions are.** A clip's menu (right-click the clip) holds clip actions only. A track's menu holds its actions, with the colour and export channel, and opens from the colour box on its header (marked with three dots) or a right-click on the header or name; a name being edited gives its text menu instead. Opening a track's menu first saves a name still being typed, as its own undo step. An empty part of a lane has no menu.
+**Where the actions are.** A clip's menu (right-click the clip) holds clip actions only. A track's menu holds its actions, with the colour and export channel, and opens from the colour box on its header (marked with three dots) or a right-click on the header or name; a name being edited gives its text menu instead. Opening a track's menu first saves a track name, or a range's name or position, still being typed, as its own undo step. An empty part of a lane has no menu.
 
 ### Clips
 
@@ -62,10 +62,12 @@ There is one tempo map. The first file that has one sets it; later files' maps a
 |---|---|
 | **Export whole** | The audible tracks, in order. Untrimmed clips' events are written unchanged. A track's clips become one MIDI track, so clip names and edges, colours and ranges are lost. With no ranges, every export is whole. |
 | **Export ranges** | Each range uses its own tracks. Notes are cut at its edges, and values set earlier on the track, even in an earlier clip, are repeated at its start. **Keep positions** merges overlapping ranges; **rebase** joins ranges in the order they were made; **separate** writes a file each. **Known fault:** included tracks with nothing in the range are written too, empty. |
-| **Save This Track** | Ignores mute and solo in a whole export. In a range export the range must include the track. |
-| **Trim silence** | Only notes and lyrics count as content. Text outside it is dropped, and so is a lyric exactly at its end. |
-| **Drag out** | The same files as **Save MIDI**. A range's arrow gives that range alone from bar 1, whatever the mode. Single clips and tracks can't be dragged out. Nothing in the workspace changes. |
-| **Mirror mode** | Starting replaces the workspace and clears undo. Clip, track, import and tempo map edits are refused. Ranges, mute and solo can be changed, without undo. Clips have no menu, and a track's menu holds only **Follow File's Mute/Solo**, **Save This Track…** and **Source Info…**. Each save of the file replaces every clip and the tempo map. Tracks matched by name keep their id, colour, export channel, shown controller, and any mute or solo changed in the app. Ranges stay at the same times; new tracks join them all. |
+| **Save This Track** | Always the whole track from bar 1, whatever the export mode and ranges. Mute and solo don't matter; muted clips are left out. Greyed when every clip is muted or empty. |
+| **Save Track Ranges** | That track's part of the ranges, in the current mode, which is in its wording. Every unlocked range counts, whatever is muted or soloed; a locked one counts if the track is ticked in it. Greyed for **Whole workspace**, and when the track has nothing of its own in a range that counts: settings carried in from before don't count. Joined, a range it has nothing in keeps its length as silence, so tracks saved one by one line up, unless **Trim silence** is on; as separate files, it's left out. |
+| **Save separate files** | Asks once before replacing files that exist, and lists them. Names that differ only in capitals get a number. |
+| **Trim silence** | Only notes and lyrics count as content. Text outside it is dropped. A lyric exactly at the end of the content is kept. A range with neither, but with controllers, markers or anything else, is kept at its full length; one with nothing is removed. |
+| **Drag out** | The same files as **Save MIDI**. A range's arrow gives that range alone from bar 1, whatever the mode. A track header's arrow gives that whole track, the same file as **Save This Track**; it's greyed when that is, and says why. Single clips can't be dragged out. Nothing in the workspace changes. |
+| **Mirror mode** | Starting replaces the workspace and clears undo. Clip, track, import and tempo map edits are refused. Ranges, mute and solo can be changed, without undo. Clips have no menu, and a track's menu holds only **Follow File's Mute/Solo**, **Save This Track…**, **Save Track Ranges…** and **Source Info…**. Dragging a track out works too. Each save of the file replaces every clip and the tempo map. Tracks matched by name keep their id, colour, export channel, shown controller, and any mute or solo changed in the app. Ranges stay at the same times; new tracks join them all. |
 | **Undo** | Covers clips, tracks, ranges, sources, the tempo map and the selected range. Not export settings, snap or view. One step per drag. **Known fault:** clicking a clip or range edge without moving it adds an empty step. |
 | **Save and reopen** | There is no workspace file to save. The session is saved when idle and on quit: all that undo covers, plus snap, view and export settings, except **Simplify controller data** (deliberate). Undo history and mirror mode aren't kept. |
 
@@ -109,7 +111,7 @@ Each absence was checked in the code on 2026-12-12. Planned items are in [ROADMA
 - Cancel a clip drag with Escape. Finish the drag, then undo.
 - Make or keep an empty track, or group tracks. Folders in a project are flattened.
 - Scroll the track list while a track is dragged by ⋮⋮ to reorder it.
-- Drag one track or one clip out. **Save This Track** writes a file.
+- Drag one clip out, several chosen tracks at once, or one track's ranges. **Save Track Ranges** writes files.
 - Edit tempo, time signatures, markers or lyrics. You can only choose which file's tempo map to use, and it isn't shifted to where that file was placed.
 - Reorder or colour ranges. Their order is the order they were made, even when that isn't time order.
 - Save or open a workspace file. There is no recent files list and no settings page.
@@ -177,6 +179,7 @@ Code is in `midi_interchange/`, tests in `tests/`. These are the main files, not
 | Choose the tracks in each range | `core/ranges.py`, `ui/timeline.py` | `test_range_exclusion.py` |
 | Export whole or by range; trim silence | `core/export_smf.py` | `test_export.py`, `test_export_assembly.py` |
 | Simplify controller data on export | `core/simplify.py` | `test_simplify.py` |
+| Drag one track out; save one track or its ranges | `ui/track_panel.py`, `ui/controller.py`, `ui/main_window.py` | `test_track_drag_out.py` |
 | Save MIDI; drag everything or one range out | `ui/export_panel.py`, `interchange/drag_export.py` | `test_range_drag_out.py`, `test_range_exclusion.py` |
 | Source Info and the Sources list | `ui/source_info.py` | `test_source_metadata.py`, `test_session_sources.py` |
 | Undo, redo and **New** | `ui/controller.py` | `test_ui_assembly.py` |
@@ -306,7 +309,8 @@ Many reasons are in the code, at the top of `placement.py`, `names.py`, `export_
 - **The timeline comes first.** It is where the work happens, so keep it fast, and keep dialogs and set-up steps few.
 - **Simplify controller data** is off after a restart because it changes the data.
 - **The controller strip goes under a track's lane** and makes its row taller. It was once cut out of the lane itself. Short lanes had no room for it and always drew the line over the notes, so the button that switches between the two looked dead.
-- **The file name line on a track header is hidden in rows under 45 pixels,** with the controller box beside it. There isn't room for it, and it would cover the dots on the colour box.
+- **The file name line on a track header is hidden in rows under 45 pixels,** with the controller box beside it. There isn't room for it, and it would cover the dots on the colour box. The drag-out arrow moves up beside ✕ in those rows; in taller ones it stays on the second row, so the name keeps its space.
+- **A track is picked on purpose,** so exporting one alone ignores its mute and any solo. Its drag and **Save This Track** always give all of it, so what you get doesn't depend on a setting elsewhere; its ranges have their own menu item.
 - **A mirrored save is applied even while a track's menu is open,** and the menu stays open. So the menu belongs to the window, not the header, which the save can remove.
 - **Shortcut hints must suit both platforms:** ⌘ and ⌥ on macOS, Ctrl and Alt on Windows, or name both.
 - **The Windows installer doesn't take over MIDI files.** It only adds the app to **Open with**.

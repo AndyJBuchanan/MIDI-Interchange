@@ -16,8 +16,8 @@ from midi_interchange.ui.source_info import SourceInfoDialog
 from midi_interchange.ui.track_panel import BOX_MIN_LANE, CONTROL_GAP, BOX_W, channel_text_color
 
 ITEMS = ['', 'More colours…', 'Export MIDI channel', 'Rename', 'Merge Into', "Use This Track's Tempo Map",
-         'Save This Track…', 'Source Info…', 'Remove Track']
-MIRROR_ITEMS = ["Follow File's Mute/Solo", 'Save This Track…', 'Source Info…']
+         'Save This Track…', 'Save Track Ranges (concatenated)…', 'Source Info…', 'Remove Track']
+MIRROR_ITEMS = ["Follow File's Mute/Solo", 'Save This Track…', 'Save Track Ranges (concatenated)…', 'Source Info…']
 
 
 def texts(menu):
@@ -371,7 +371,7 @@ def test_mirroring_a_save_that_removes_the_track_leaves_the_pop_up_doing_nothing
     action(menu, 'Source Info…').trigger()
     action(menu, 'Save This Track…').trigger()
     assert asked == [] and not ctl.ws.tracks[0].muted
-    assert mirrored.status().startswith('No tracks to export')
+    assert mirrored.status() == 'Nothing to export: the track has gone'
 
 
 def test_mirroring_a_save_can_remove_the_track_while_its_source_info_is_open(mirrored, monkeypatch):

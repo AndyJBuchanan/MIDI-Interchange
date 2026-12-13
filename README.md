@@ -48,7 +48,7 @@ Ranges are optional, but they're what make this a palette rather than a file shu
 1. **Toolbar:** New, Open, **Mirror…** (see [Mirror a project while you work](#mirror-a-project-while-you-work)), Save MIDI, Undo/Redo, zoom, the Snap list, the **Markers** button, the **Controller** list with its two icon buttons (see [See controller data](#see-controller-data)), Clear All Ranges, and About at the far right.
 2. **Ruler and info rows:** bar numbers, then tempo and time signature, then markers. The **marker row** appears only when there is a marker to show: it lists the markers of the tracks an export with no ranges would include (so muting a track removes its markers), each in its track's colour. The **Markers** button (also Timing ▸ Show Markers) turns the row off; markers still show in their lanes and are still exported. The button's setting is remembered between runs.
 3. **Range strip:** your ranges, as amber bars. This is where you make and move them.
-4. **Track panel:** its title band says **TRACKS** with how many tracks currently count (not muted, or soloed) out of the total, an **(i)** that opens the Sources dialog (every source in the session, the tracks each feeds, and **Solo all source tracks**), and **M** and **S** boxes that clear all mutes or solos (lit while any are set). Below it, each **track header** has colour, **M**ute, **S**olo, name, a ✕ to remove, and a line saying how many clips and sources the track holds and its channel. Drag ⋮⋮ to reorder. A small box under the ✕ shows which controller the track displays (CC1, PB, AT), red when the track overrides the toolbar choice.
+4. **Track panel:** its title band says **TRACKS** with how many tracks currently count (not muted, or soloed) out of the total, an **(i)** that opens the Sources dialog (every source in the session, the tracks each feeds, and **Solo all source tracks**), and **M** and **S** boxes that clear all mutes or solos (lit while any are set). Below it, each **track header** has colour, **M**ute, **S**olo, name, a ✕ to remove, and a line saying how many clips and sources the track holds and its channel. Drag ⋮⋮ to reorder. A small box under the ✕ shows which controller the track displays (CC1, PB, AT), red when the track overrides the toolbar choice. The **arrow** beside that box drags the whole track out (see [Step 5](#step-5-hand-it-on)); in short lanes it moves up beside the ✕.
 5. **Lanes:** one per track, showing its clips with their notes, lyrics and text. The timeline is this whole area.
 6. **Bottom panel:** the selected range's name and exact positions, then the export controls: the mode, the **Drag MIDI out** tile and **Save MIDI…**.
 
@@ -129,12 +129,12 @@ Pick a controller from the toolbar's **Controller** list (also View ▸ Controll
 
 Once things are on the timeline you can shuffle them. None of this changes your source files.
 
-Click a track's colour box to open its menu: choose a palette colour or **More colours…**, or set its **Export MIDI channel** (the track actions below them are described further down). **Original channels** (the default for every track) keeps each clip's own MIDI channels. Choosing **1–16** sends every clip on that track to that channel: all channel messages (notes, controllers, program changes, pitch bend, pressure) in every export, whether by **Save MIDI…**, **Save This Track…** or drag-out. The number appears in the colour box. Choosing Original channels again restores the originals, and each change is one undo step. Moving a clip to another track uses that destination's setting; your source MIDI is never changed.
+Click a track's colour box to open its menu: choose a palette colour or **More colours…**, or set its **Export MIDI channel** (the track actions below them are described further down). **Original channels** (the default for every track) keeps each clip's own MIDI channels. Choosing **1–16** sends every clip on that track to that channel: all channel messages (notes, controllers, program changes, pitch bend, pressure) in every export, whether you save or drag out. The number appears in the colour box. Choosing Original channels again restores the originals, and each change is one undo step. Moving a clip to another track uses that destination's setting; your source MIDI is never changed.
 
 ![Moved, trimmed, duplicated and overlapping clips](docs/images/05-clips.png)
 
 1. **Trim** a clip: ⌥-drag its left or right edge (the cursor turns to ↔). Here the Bass verse has lost its last bar. Notes outside a trim are left out of exports, and right-click ▸ **Restore Full Clip** puts both edges back.
-2. **Duplicate** a clip: right-click ▸ Duplicate Clip, or ⌥⌘-drag it. The copy goes straight after the original; here the Keys verse was copied into bars 5–9.
+2. **Duplicate** a clip: right-click ▸ Duplicate Clip, or ⌥⌘-drag it. The copy goes straight after the original; here the Keys verse was copied into bars 5 to 8.
 3. **Move** a clip: ⌥-drag it in time and onto another track. Here the Lead chorus slid back over the end of its verse. **Overlaps** are allowed and tinted red; both clips' notes are exported, merged.
 
 4. **Split** a clip: hold **⌘ on Mac or Ctrl on Windows** over it. The cursor becomes scissors, and a vertical line previews the snapped cut position. **Click** to split into two adjacent pieces on the same track. Hold **Shift** as well to cut off-grid. One Undo rejoins the pieces.
@@ -150,7 +150,7 @@ The rest of the rules, in one place:
 
 ![The clip menu and the track menu](docs/images/07-menus.png)
 
-The **clip menu** (left, right-click a clip) has Duplicate, Mute/Unmute Clip, Butt Against Previous Clip, Restore Full Clip (on a trimmed clip), Move Clip to Track (or New Track) and Delete Clip. The **track menu** (right) opens from a track's **colour box**, marked with three dots; right-clicking the track's header or name opens it too (while you're editing a name, right-click gives cut, copy and paste). It has the colours and **Export MIDI channel**, then **Rename**, **Merge Into** another track, **Use This Track's Tempo Map**, **Save This Track…** (exports just that track, even if it's muted), **Source Info…** and **Remove Track**. An empty part of a lane has no menu.
+The **clip menu** (left, right-click a clip) has Duplicate, Mute/Unmute Clip, Butt Against Previous Clip, Restore Full Clip (on a trimmed clip), Move Clip to Track (or New Track) and Delete Clip. The **track menu** (right) opens from a track's **colour box**, marked with three dots; right-clicking the track's header or name opens it too (while you're editing a name, right-click gives cut, copy and paste). It has the colours and **Export MIDI channel**, then **Rename**, **Merge Into** another track, **Use This Track's Tempo Map**, **Save This Track…** and **Save Track Ranges…** (that track alone, even if it's muted: see [Step 5](#step-5-hand-it-on)), **Source Info…** and **Remove Track**. An empty part of a lane has no menu.
 
 Tracks: click a name to rename it, drag ⋮⋮ to reorder, ✕ to remove. File ▸ New (⌘N, also on the toolbar) clears the workspace, and Undo brings it back (see [Returning to your workspace](#returning-to-your-workspace) for what happens if you then quit). **Undo / redo** (⌘Z / ⇧⌘Z) cover everything.
 
@@ -162,7 +162,7 @@ A **range** is a stretch of the timeline you want to hand on. Ranges are the hea
 
 ![Two ranges, the second selected](docs/images/03-ranges.png)
 
-- **Make one** by dragging across empty timeline space, in the ruler or in the lanes. It snaps to the grid (Shift bypasses). Here "Verse" covers bars 1–5 and "Chorus" bars 9–13.
+- **Make one** by dragging across empty timeline space, in the ruler or in the lanes. It snaps to the grid (Shift bypasses). Here "Verse" runs from 1.1.000 to 5.1.000 (bars 1 to 4) and "Chorus" from 9.1.000 to 13.1.000 (bars 9 to 12). The end position is where the range stops, so nothing at it is included.
 - **Resize or move** a range (1): drag an edge (in any row), or drag its body in the range strip.
 - **Select** a range (2) by clicking it. It turns brighter and its details appear in the bottom panel (3).
 - **Name it and set exact positions** in the panel: type a name, and `bar.beat.tick` (480 ticks per quarter) into Start and End. You can also pick it in the Range list, double-click it, or right-click ▸ Edit Range…. Unnamed ranges are called "Range 1", "Range 2" and so on, in order.
@@ -203,13 +203,13 @@ Pick a mode in the **Export** list at the bottom. With **no ranges defined, the 
 
 Each track's **Export MIDI channel** (Step 2) is applied to the output in every mode.
 
-Tick **Trim leading/trailing silence** to cut the output down to its first and last note (or lyric); every track moves by the same amount, so they stay aligned.
+Tick **Trim leading/trailing silence** to cut the output down to its first and last note (or lyric); every track moves by the same amount, so they stay aligned. A range that holds only other data, such as controllers or markers, is kept whole; one with nothing in it is removed.
 
 Tick **Simplify controller data** to thin dense controller streams (mod wheel, expression, pitch bend, aftertouch and other continuous controllers) to the fewest points that stay within one step of the original. DAW exports write curves as a value every 1/32 beat, which importing back into a DAW turns into a staircase of points; thinned, the same curve comes back as a few clean points. It's off by default because it changes the data. Notes, program changes, bank select and RPN/NRPN controllers are never touched, and large jumps are kept. It applies to dragging out as well as saving. Both Cubase and Reason import controller data as steps. Cubase can switch the lane to ramp mode, where the thinned curve matches the original very well; Reason has no way to turn the steps into curves, so there the thinned data simply gives far fewer, cleaner points.
 
 Then either:
 
-- **Save MIDI…** (⌘S) to write files. For separate files, the name you choose gets each range's name added.
+- **Save MIDI…** (⌘S) to write files. For separate files, the name you choose gets each range's name added, and the app asks before replacing any that are already there.
 - Drag the **Drag MIDI out** tile straight into another app or a folder. The tile and the line beside the Trim box say how many tracks and files will go.
 
 **Just one range.** Each range has an **arrow** at the right-hand end of its header: drag it to hand on that range alone, as one MIDI file, without deleting or changing the others.
@@ -220,7 +220,20 @@ Then either:
 - The arrow is greyed when the range includes no tracks. Clicking it without dragging just selects the range.
 - It is for dragging only: **Save MIDI…** and the **Drag MIDI out** tile work from the Export list as before.
 
-**File names:** a named range uses its name and an unnamed one uses "Range 1", "Range 2"… A one-range export is named after it (`Verse.mid`); a combined export joins the labels (`Verse + Chorus.mid`); and separate files dragged out are named by their range alone (`Verse.mid`; a repeat gets " (2)"). Separate files from **Save MIDI…** suggest `Export.mid`, giving `Export - Verse.mid` and `Export - Chorus.mid`. Whole exports are named after the track when there is one track, otherwise "MIDI Interchange Export".
+**Just one track.** Each track header has the same **arrow**, beside the controller box (beside the ✕ in short lanes): drag it to hand on that whole track as one MIDI file, named after it (`Bass.mid`).
+
+- It's always the whole track, whatever the **Export** list says and whether or not you have ranges. The file starts at bar 1, so drop it at bar 1 in the DAW and every part lands at its own bar.
+- A muted track, or one silenced by another track's solo, still goes out. Muted clips don't.
+- The Trim and Simplify boxes apply. With Trim on, the file starts at the first note or lyric, so the track's position is lost.
+- The arrow is greyed when every clip on the track is muted or empty. Clicking it without dragging changes nothing.
+
+To save a track as a file, open its menu (click its colour box):
+
+- **Save This Track…** writes the same file as the arrow: always the whole track. Before 0.6 it followed the **Export** list and saved only the ranges.
+- **Save Track Ranges…** writes that track's part of your ranges, and follows the **Export** list: **(concatenated)**, **(positional)** or **(separate files)**. Mute and solo don't matter; a locked range counts only if the track is ticked in it. It's greyed when the list says **Whole workspace**, or when the track has nothing in the ranges.
+- Concatenated, a range where the track has nothing stays as silence, so tracks saved one by one line up when you import them. **Leave Trim off for that:** it cuts each track to its own notes. With separate files, those ranges are left out.
+
+**File names:** a named range uses its name and an unnamed one uses "Range 1", "Range 2"… A one-range export is named after it (`Verse.mid`); a combined export joins the labels (`Verse + Chorus.mid`); and separate files dragged out are named by their range alone (`Verse.mid`; a repeat gets " (2)"). Separate files from **Save MIDI…** suggest `Export.mid`, giving `Export - Verse.mid` and `Export - Chorus.mid`. A track's ranges put the track first (`Bass - Verse + Chorus.mid`) and name only the ranges it has something in. Names that differ only in capitals count as a repeat, and characters a file name can't have, such as `/`, become `_`. Whole exports are named after the track when there is one track, otherwise "MIDI Interchange Export".
 
 An export whose clips all come from one song keeps the song's title in its tempo track, so it can be matched again when it comes back.
 
@@ -252,7 +265,7 @@ Normally, moving the latest version of a song means dropping the project in agai
 
 #### What you can't do while mirroring
 
-The workspace belongs to the file, so it's read-only. Drops, **New**, **Open**, **Undo**, **Redo**, track edits (rename, reorder, remove, colour, export channel), clip edits (move, copy, trim, split, mute, delete) and tempo changes are all switched off, and a drop says "Mirroring: unmirror to import". Those edits would be overwritten at the next save anyway. A track's menu holds only **Follow File's Mute/Solo**, **Save This Track…** and **Source Info…**, and clips have no menu.
+The workspace belongs to the file, so it's read-only. Drops, **New**, **Open**, **Undo**, **Redo**, track edits (rename, reorder, remove, colour, export channel), clip edits (move, copy, trim, split, mute, delete) and tempo changes are all switched off, and a drop says "Mirroring: unmirror to import". Those edits would be overwritten at the next save anyway. A track's menu holds only **Follow File's Mute/Solo**, **Save This Track…**, **Save Track Ranges…** and **Source Info…**, and clips have no menu.
 
 You can still make, move, rename, lock and delete ranges, choose which tracks a range includes, mute and solo, change the export settings and the controller display, zoom, look at Source Info, and **drag out** or **Save MIDI…**. Range and mute changes make no undo steps while mirroring.
 
@@ -281,7 +294,8 @@ You can still make, move, rename, lock and delete ranges, choose which tracks a 
 | Reorder tracks | Drag ⋮⋮ |
 | Combine tracks | Colour box ▸ Merge Into (another track) |
 | Remove a track | ✕, or colour box ▸ Remove Track |
-| Save just one track | Colour box ▸ Save This Track… |
+| Save just one track | Colour box ▸ Save This Track… (always the whole track) |
+| Save one track's part of the ranges | Colour box ▸ Save Track Ranges…, as the Export list says |
 | See where a track came from | Colour box ▸ Source Info… |
 | See every source in the session | The **(i)** beside the track count, top left |
 | Solo the tracks one source feeds | (i) ▸ select the source ▸ Solo all source tracks |
@@ -292,6 +306,7 @@ You can still make, move, rename, lock and delete ranges, choose which tracks a 
 | Delete / cycle / deselect ranges | Backspace or Delete (or the panel's Delete, Edit ▸ Delete Range) / Tab / Escape. Clear All Ranges is on the toolbar and the Edit menu |
 | Choose tracks per range | Padlock in the range header, then tick or untick its checkboxes; right-click ▸ Include All / Exclude All / Unlock |
 | Drag out one range | Drag the arrow at the right-hand end of its header: that range only, from bar 1, as one file |
+| Drag out one track | Drag the arrow on its header, beside the controller box or the ✕: the whole track, from bar 1, as one file |
 | Snap | Snap list on the toolbar, or Timing ▸ Snap. Hold Shift while dragging to bypass it |
 | Zoom | ⌘ + wheel, trackpad pinch, ⌘= / ⌘- / ⌘0 or **Z** (fit everything, however long), or the toolbar |
 | Lane height | ⌥ + wheel, or ⌘⇧= / ⌘⇧- (View ▸ Taller / Shorter Lanes) |

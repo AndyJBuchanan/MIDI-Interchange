@@ -5,7 +5,8 @@ file names. Nothing else should normalise, compare or clean names itself.
 from __future__ import annotations
 
 SONG_SEP = " - "
-FILE_CHARS = " -_()+"            # allowed in file names besides letters and digits
+FILE_CHARS = " -_()+"            # allowed in dragged files' names besides letters and digits
+NOT_IN_FILES = '/\\:*?"<>|'       # what macOS or Windows can't have in a file name, with control characters
 
 
 def norm_name(name: str) -> str:
@@ -66,5 +67,12 @@ def range_label(name: str, index: int) -> str:
 
 
 def safe_filename(label: str, fallback: str = "MIDI") -> str:
-    """A label made safe for a file name: other characters become "_"."""
+    """A label made safe for a dragged file's name: other characters become "_".
+    Strict, because the receiving app reads it. For saving, see saveable_filename."""
     return "".join(c if c.isalnum() or c in FILE_CHARS else "_" for c in label).strip() or fallback
+
+
+def saveable_filename(label: str, fallback: str = "MIDI") -> str:
+    """A label as the name of a saved file: only characters a file name can't
+    have become "_", so "Synth 1.5" stays as it is."""
+    return "".join("_" if c in NOT_IN_FILES or ord(c) < 32 or ord(c) == 127 else c for c in label).strip() or fallback
