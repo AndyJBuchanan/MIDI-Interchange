@@ -2,7 +2,7 @@
 
 All outstanding features and fixes, agreed or not, are listed here and only here. Each feature gets its own plan in [plans/](plans) and its own branch when it is picked up. When something is finished, remove it from this list. [APP.md](APP.md) says what the app does now, and the [release history](development/RELEASE_HISTORY.md#old-plans) says where to find old plans.
 
-Updated 2026-12-12.
+Updated 2026-12-13.
 
 ## Agreed, not started
 
@@ -20,6 +20,8 @@ Updated 2026-12-12.
   - **Tempo map of an emptied workspace:** when no clips are left, the next import sets the tempo map, as in a new workspace. Today the old map stays until another is chosen.
   - **Export mode after undoing the only range:** if adding that range switched the mode from Whole workspace to rebase & concatenate, undoing it switches the mode back. Today only the mode shown is wrong: with no ranges, an export is the whole workspace either way.
   - **Tempo map of the first file dropped:** move its tempo and time signature changes to where the file lands. Today they stay counted from bar 1, so a file dropped at bar 5 plays against the wrong tempos. Whether choosing another file's map later should also move it is still only suggested (see More sophisticated tempo mapping, below).
+
+- **Licence file** (agreed 2026-12-13, no version set): the repository has none. Add one, probably the MIT licence (owner); confirm the choice when this is picked up.
 
 - **Lyrics from Cubase projects** (agreed 2026-12-12, no version set): read the lyrics when a `.cpr` project is opened directly. Today the notes come in without them, though lyrics in a MIDI file are kept. The details are still to be planned.
   - **Start from the final Omnivocal format:** `samples/project-cubase-phases/Verify/vocalfun001(16).cpr` (Cubase 16) has 69 lyric entries on its tracks. The final Omnivocal and its lyrics feature are new in Cubase 16; Cubase 15 doesn't support them (owner, 2026-12-12). `Beat003vs.cpr` (Cubase 15) was made with the Omnivocal beta, which stores lyrics differently. What's known of both is in the [Cubase format notes](investigation/formats/CUBASE_FILE_FORMAT.md), section 4.13.
@@ -54,8 +56,6 @@ Updated 2026-12-12.
 - **Packaging ideas** (kept from the old design notes, 2026-12-12):
   - **Smaller app:** leave out the Qt plugins the app doesn't use. The notes put the app at about 100 MB and say this could save a lot.
   - **Intel Mac version:** an Intel or universal build. The Mac app runs only on Apple silicon today.
-
-- **Licence file** (noted 2026-11-12): the repository has no licence file. Whether to add one, and which, is still to be decided. A MIT Licence is likely.
 
 - **Export/drag filename decoration** (speculative, 2026-11-16: not sure it's needed):
   - Names are mostly fixed today: a range name, a join of range names such as "Verse + Chorus", or `Range N`.
