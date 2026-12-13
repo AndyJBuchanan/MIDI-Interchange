@@ -14,8 +14,9 @@ from PySide6.QtWidgets import (QApplication, QComboBox, QFileDialog, QHBoxLayout
 
 from ..core import controllers as ctlr
 
+from ..core.export_smf import ExportMode, export_paths, save_exports
 from ..core.import_smf import ImportError_
-from ..core.names import quoted
+from ..core.names import quoted, saveable_filename
 from ..core.placement import Placement, plan_drop
 from ..core.timing import ZERO
 from ..interchange.drag_import import extract_payloads
@@ -30,6 +31,11 @@ from .timeline import Timeline
 from .track_panel import TrackPanel
 
 APP_NAME = "MIDI Interchange"
+SAVE_TRACK_RANGES = {ExportMode.WHOLE: "Save Track Ranges…",
+                     ExportMode.PRESERVE: "Save Track Ranges (positional)…",
+                     ExportMode.REBASE: "Save Track Ranges (concatenated)…",
+                     ExportMode.SEPARATE: "Save Track Ranges (separate files)…"}
+REPLACE_SHOWN = 12              # files named in the "Replace files" question, so that it fits the screen
 
 
 class DropOverlay(QWidget):
@@ -194,6 +200,8 @@ class MainWindow(QMainWindow):
         self.timeline.externalDragMoved.connect(self._external_drag_moved)
         self.timeline.rangeDragRequested.connect(
             lambda rid: self.export_panel.drag_range(self.timeline.viewport(), rid))
+        self.track_panel.trackDragRequested.connect(lambda tid: self.export_panel.drag_track(self.track_panel, tid))
+        self.track_panel.menuAboutToOpen.connect(self.export_panel.commit_fields)
         self.track_panel.fill_track_actions = self._add_track_actions     # the colour box / header right-click menu
         self.track_panel.sourcesRequested.connect(self.show_sources)
         self._update_undo_actions()
@@ -930,32 +938,74 @@ class MainWindow(QMainWindow):
         super().closeEvent(e)
 
     # ------------------------------------------------------------------ export
-    def save_midi(self, track_ids: list[str] | None = None) -> None:
-        if not isinstance(track_ids, list):
-            track_ids = None
-        if not self.ctl.export_tracks(track_ids):
+    def save_midi(self) -> None:
+        """Save the workspace with the current export settings."""
+        if not self.ctl.export_tracks():
             self.statusBar().showMessage("No tracks to export (check the track and range toggles)", 6000)
             return
+
+        def build():
+            results = self.ctl.build_exports()
+            return results, "Export" if len(results) > 1 else self.ctl.default_export_name()
+        self._save_files(build)
+
+    def save_track(self, track_id: str) -> None:
+        """Save the whole track, whatever the Export setting: the file its drag handle gives."""
+        self._save_track_files(track_id, self.ctl.track_export_problem, self.ctl.build_track_export)
+
+    def save_track_ranges(self, track_id: str) -> None:
+        """Save the track's parts of the ranges, as the Export setting says."""
+        self._save_track_files(track_id, self.ctl.track_ranges_problem, self.ctl.build_track_ranges_export)
+
+    def _save_track_files(self, track_id: str, problem_of, build) -> None:
+        # Checked again here: a mirrored save can land while the track's menu is open.
+        if problem := problem_of(track_id):
+            self.statusBar().showMessage(problem, 6000)
+            return
+        self._save_files(lambda: build(track_id))
+
+    def _save_files(self, build) -> None:
+        """Build the files (``build`` gives them and the suggested name), ask where, and write them."""
         try:
-            results = self.ctl.build_exports(track_ids=track_ids)
+            results, name = build()
         except Exception as exc:  # noqa: BLE001
             QMessageBox.critical(self, "Export failed", str(exc))
             return
         start_dir = self.settings.value("last_save_dir", os.path.expanduser("~"))
-        basename = "Export" if len(results) > 1 else self.ctl.default_export_name(track_ids)
-        default = os.path.join(start_dir, basename + ".mid")
+        default = os.path.join(start_dir, saveable_filename(name) + ".mid")
         title = "Save MIDI" if len(results) == 1 else f"Save {len(results)} MIDI files (range name is appended)"
-        path, _ = QFileDialog.getSaveFileName(self, title, default, "MIDI files (*.mid)")
+        # For several files the dialog would ask about the typed name, which isn't written; the real names
+        # are asked about below. (Qt says the macOS dialog ignores this and still asks.)
+        quiet = {"options": QFileDialog.Option.DontConfirmOverwrite} if len(results) > 1 else {}
+        path, _ = QFileDialog.getSaveFileName(self, title, default, "MIDI files (*.mid)", **quiet)
         if not path:
             return
         self.settings.setValue("last_save_dir", os.path.dirname(path))
-        from ..core.export_smf import save_exports
+        if len(results) > 1:
+            existing = [p for p in export_paths(results, path) if os.path.exists(p)]
+            if existing and not self._confirm_replace(existing):
+                return
         try:
             written = save_exports(results, path)
         except OSError as exc:
             QMessageBox.critical(self, "Export failed", str(exc))
             return
         self.statusBar().showMessage(f"Saved {len(written)} file(s): " + ", ".join(os.path.basename(p) for p in written), 10000)
+
+    def _confirm_replace(self, paths: list[str]) -> bool:
+        names = [os.path.basename(p) for p in paths]
+        more = len(names) - REPLACE_SHOWN
+        listed = "\n".join(names[:REPLACE_SHOWN]) + (f"\nand {more} more" if more > 0 else "")
+        box = QMessageBox(self)
+        box.setWindowTitle("Replace files")
+        box.setIcon(QMessageBox.Question)
+        box.setText("Replace this file?" if len(names) == 1 else f"Replace these {len(names)} files?")
+        box.setInformativeText(f"Already in “{os.path.basename(os.path.dirname(paths[0]))}”:\n{listed}")
+        go = box.addButton("Replace", QMessageBox.AcceptRole)
+        box.addButton(QMessageBox.Cancel)
+        box.setDefaultButton(QMessageBox.Cancel)
+        box.exec()
+        return box.clickedButton() is go
 
     # ------------------------------------------------------------------ track menu
     def header_menu(self) -> QMenu:
@@ -999,7 +1049,7 @@ class MainWindow(QMainWindow):
             follow = m.addAction("Follow File's Mute/Solo", lambda: self.ctl.sync_mutes(track_id))
             follow.setEnabled(self.ctl.ms_differs(track_id))
             m.addSeparator()
-            m.addAction("Save This Track…", lambda: self.save_midi([track_id]))
+            self._add_track_saves(m, track_id)
             m.addAction("Source Info…", lambda: self._source_info(track_id))
             return True
         m.addAction("Rename", lambda: self.track_panel.header(track_id) and self.track_panel.header(track_id).focus_name())
@@ -1014,11 +1064,17 @@ class MainWindow(QMainWindow):
             a = m.addAction("Use This Track's Tempo Map", lambda: self.ctl.adopt_tempo(ws_src))
             a.setCheckable(True)
             a.setChecked(ws_src == ws.tempo_source_id)
-        m.addAction("Save This Track…", lambda: self.save_midi([track_id]))
+        self._add_track_saves(m, track_id)
         m.addAction("Source Info…", lambda: self._source_info(track_id))
         m.addSeparator()
         m.addAction("Remove Track", lambda: self.ctl.remove_track(track_id))
         return True
+
+    def _add_track_saves(self, m: QMenu, track_id: str) -> None:
+        a = m.addAction("Save This Track…", lambda: self.save_track(track_id))
+        a.setEnabled(not self.ctl.track_export_problem(track_id))
+        a = m.addAction(SAVE_TRACK_RANGES[self.ctl.export_mode], lambda: self.save_track_ranges(track_id))
+        a.setEnabled(not self.ctl.track_ranges_problem(track_id))
 
     def _track_tempo_source(self, track) -> str | None:
         """The source id whose tempo map this track's file offers, or None when no file of the

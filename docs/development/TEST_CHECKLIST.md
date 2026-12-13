@@ -6,6 +6,7 @@ Hand checks for what the automated tests can't see: real drags, the DAWs, how th
 - **Ticks** are for the current release only. Clear them when the next one starts.
 - **A new feature's checks** go under **Being tested now**, headed with its branch. Once it has passed and merged, move the few steps worth repeating every release into the sections below, and delete the rest.
 - **Writing a step:** name the file and the control, and say what you should see. Whoever writes a step tries it first, or marks it "not tried".
+- **Writing a range:** give the exact positions as the app shows them, then the bars they cover: "from 1.1.000 to 5.1.000 (bars 1 to 4)". The end position is where the range stops, so nothing at it is included. "Bars 1 to 4" always means all four bars.
 
 *Rewritten on 2026-12-12 and not yet run through by hand. Delete this line after the first full run.*
 
@@ -13,7 +14,19 @@ Sample files are in `samples/`. Start each section with **File ▸ New**. On Win
 
 ## Being tested now
 
-Nothing at the moment.
+### `feature/track-drag-out`
+
+The arrow on each track header, **Save This Track…** and **Save Track Ranges…** in the track menu (click the colour box). Passed by the owner on the Mac, 2026-12-13.
+
+- [x] Open a project of your own with a part that starts later than bar 1. Drag that track's arrow (beside the controller box) into **Cubase** and drop it at bar 1. One track arrives, named after it, with its parts at the right bars. Do the same in **Reason**.
+- [x] Drag across the ruler to make two ranges, then drag the same arrow again: still the whole track.
+- [x] Open a Reason song with many muted clips, such as `reason-check/Day01-0-3(14).reason`, and drag **Nice Strings** (4 of its 9 clips are muted) into a DAW: only the clips that aren't muted arrive. Press the track's **M** and drag again: the same result. The arrow on **Guide Track**, where every clip is muted, is grey, and its tooltip says why.
+- [x] Open `assembly/seven_tracks_A-G.mid` and drag track A's arrow to a Finder folder: `A.mid`. Click the name, type a new one and, without pressing Return, drag the arrow: the file has the new name.
+- [x] Make the lanes as short as they go (⌥ and the wheel): the arrow moves up beside ✕. Make them tall again: it goes back beside the controller box. It's easy to grab in both places.
+- [x] In `assembly/seven_tracks_A-G.mid`, make two ranges, from 1.1.000 to 5.1.000 (bars 1 to 4) and from 9.1.000 to 13.1.000 (bars 9 to 12), with **Trim leading/trailing silence** off. Under each **Export** setting, open track A's menu and use **Save Track Ranges**: its wording follows the setting, and it's greyed for **Whole workspace**. Save tracks A and B one by one as **(concatenated)**, and import both at bar 1 in a DAW: they line up.
+- [x] Set **Export** to **Ranges · separate files** and save track A's ranges twice to the same folder. The second time, the app lists the files and asks before replacing them, and **Cancel** changes nothing. Do the same with **Save MIDI…**. (On the Mac, only the app asked.)
+- [x] **File ▸ Open & Mirror MIDI/Project File…**, choose a project, and drag one of its tracks out.
+- [x] Open `assembly/bass_part_E_long.mid` and ⌘-click the clip at bar 2 to split it. Drag across the ruler to make a range from 2.1.000 to 3.1.000 (bar 2), and drag that range's arrow into a DAW. Three notes arrive, the first one short, and none of them hangs or runs on. Before this fix there was a fourth, at the very start, that never stopped.
 
 ## 1. Dropping files
 
@@ -40,7 +53,7 @@ Open `assembly/seven_tracks_A-G.mid`: seven tracks of 12 bars. Do these with a m
 
 Open `assembly/seven_tracks_A-G.mid`. Each track repeats its own shape: once a bar in bars 1–4, twice in bars 5–8, three times in bars 9–12.
 
-- [ ] Drag across empty space in the ruler to make three ranges: bars 1–5, 5–9 and 9–13.
+- [ ] Drag across empty space in the ruler to make three ranges: 1.1.000 to 5.1.000 (bars 1 to 4), 5.1.000 to 9.1.000 (bars 5 to 8) and 9.1.000 to 13.1.000 (bars 9 to 12).
 - [ ] Click each range's padlock to lock it, then untick tracks so the first has only A and B, the second only C and D, the third only E and F. What's left out is hatched.
 - [ ] Set **Export** to **Ranges · separate files** and drag the **Drag MIDI out** tile to a Finder folder. Three files arrive: `Range 1.mid`, `Range 2.mid` and `Range 3.mid`.
 - [ ] Drag the arrow at the right of the second range's header to a different folder. Only `Range 2.mid` arrives.

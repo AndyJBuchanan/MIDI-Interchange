@@ -50,6 +50,10 @@ Reason's own **Automation Cleanup** preference also removes points. Whether it a
 
 With several ranges set, one was dragged into Cubase and into Reason. In both, only that range arrived, at the drop point, with the right name and tracks. A locked range brought its own choice of tracks.
 
+### One track dragged out by its arrow (tested by hand, 2026-12-13)
+
+A whole track was dragged into Cubase and into Reason and dropped at bar 1. In both, one track arrived, named after it, with its parts at the right bars.
+
 ### DAWs and their hosted plugins (tested by hand, macOS, reported 2026-11-10)
 
 Dragging MIDI between a DAW and a VST plugin running inside it (for example Scaler 3 or RapidComposer as a plugin). The plugin-to-host column is assumed still true, and wasn't rechecked on 2026-12-12:

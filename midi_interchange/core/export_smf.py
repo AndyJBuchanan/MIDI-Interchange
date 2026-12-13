@@ -41,11 +41,19 @@ output) and is left out of the file when no exported range includes it.
 
 Trim: content is defined as notes and lyrics. "Trim" removes leading and
 trailing time without content from the assembled output as a whole: all tracks
-shift by the same amount, so relative alignment is never changed.
+shift by the same amount, so relative alignment is never changed. Two details:
+
+* A lyric exactly at the end that Trim chose is content, so it is kept, though
+  ends are otherwise exclusive. One at the range's own end stays out.
+* A range without notes or lyrics that holds anything else (controllers,
+  markers, ...) is kept at its full length; one with nothing at all goes.
 """
 from __future__ import annotations
 
 import math
+import os
+from bisect import bisect_left
+from collections import Counter
 from dataclasses import dataclass, field
 from enum import Enum
 from fractions import Fraction
@@ -55,7 +63,7 @@ import mido
 
 from .document import Clip, Track, Workspace
 from .events import MODE_CCS, Event, Msg, display_text, is_note_off, is_note_on, pair_notes
-from .names import range_label, safe_filename
+from .names import range_label, safe_filename, saveable_filename
 from .ranges import Range, merge_ranges
 from .simplify import simplify_midi
 from .timing import TempoMap, ZERO
@@ -98,6 +106,8 @@ class _Segment:
     start: Fraction        # source (workspace) time
     end: Fraction | None   # None = unbounded (whole export)
     dst: Fraction          # output time of `start`
+    trimmed: bool = False  # Trim chose `end`: a lyric exactly there is kept, if it is before `full_end`
+    full_end: Fraction | None = None     # trimmed: the end before Trim (None = unbounded)
 
 
 # ---------------------------------------------------------------------------
@@ -121,7 +131,7 @@ def _build_exports(ws: Workspace, opts: ExportOptions) -> list[ExportResult]:
             bounds = content_bounds(tracks, ZERO, None)
             if bounds is None:
                 return [ExportResult("", _whole(ws, tracks, opts.partial_notes))]
-            return [ExportResult("", _segmented(ws, tracks, [_Segment(bounds[0], bounds[1], ZERO)],
+            return [ExportResult("", _segmented(ws, tracks, [_Segment(*bounds, ZERO, trimmed=True)],
                                                 opts, preserve=False, end=bounds[1] - bounds[0]))]
         return [ExportResult("", _whole(ws, tracks, opts.partial_notes))]
 
@@ -133,10 +143,9 @@ def _build_exports(ws: Workspace, opts: ExportOptions) -> list[ExportResult]:
         own = {t.id: [_Segment(s, e, s) for s, e in merge_ranges([r for r in ranges if r.includes(t.id)])]
                for t in tracks}
         if opts.trim:
-            his = [b[1] for t in tracks for sg in own[t.id]
-                   if (b := content_bounds([t], sg.start, sg.end)) is not None]
-            if his:
-                end = max(his)
+            kept = [k for r in ranges if (k := _trimmed_span(tracks, r)) is not None]
+            if kept:
+                end = max(k[1] for k in kept)
         return [ExportResult("", _segmented(ws, tracks, segs, opts, preserve=True, end=end, own=own))]
 
     if mode is ExportMode.REBASE:
@@ -181,13 +190,14 @@ def export_name(tracks: list[Track], ranges: list[Range] | None) -> str:
     return tracks[0].name if len(tracks) == 1 else "MIDI Interchange Export"
 
 
-def save_exports(results: list[ExportResult], path: str, label_only: bool = False) -> list[str]:
-    """Write results; multiple results get the range label appended
-    ("out - Verse.mid"), or with label_only are named by it alone
-    ("Verse.mid", for drag-out). Clashing names get a number."""
-    import os
-
-    paths = []
+def export_paths(results: list[ExportResult], path: str, label_only: bool = False) -> list[str]:
+    """The files that saving ``results`` as ``path`` writes, in order. Multiple
+    results get the range label appended ("out - Verse.mid"), or with
+    label_only are named by it alone ("Verse.mid", for drag-out). Clashing
+    names get a number; names that differ only in capitals clash, as they are
+    one file on macOS and Windows."""
+    paths: list[str] = []
+    taken: set[str] = set()
     stem, ext = os.path.splitext(path)
     ext = ext or ".mid"
     for res in results:
@@ -196,12 +206,20 @@ def save_exports(results: list[ExportResult], path: str, label_only: bool = Fals
         elif label_only:
             base = os.path.join(os.path.dirname(stem), safe_filename(res.label))
         else:
-            base = f"{stem} - {safe_filename(res.label, 'range')}"
+            base = f"{stem} - {saveable_filename(res.label, 'range')}"
         p, n = f"{base}{ext}", 2
-        while p in paths:
+        while p.casefold() in taken:
             p, n = f"{base} ({n}){ext}", n + 1
-        res.midi.save(p)
+        taken.add(p.casefold())
         paths.append(p)
+    return paths
+
+
+def save_exports(results: list[ExportResult], path: str, label_only: bool = False) -> list[str]:
+    """Write results to their ``export_paths``, replacing what is there."""
+    paths = export_paths(results, path, label_only)
+    for res, p in zip(results, paths):
+        res.midi.save(p)
     return paths
 
 
@@ -217,7 +235,11 @@ def clip_window(clip: Clip, s: Fraction, e: Fraction | None) -> tuple[Fraction, 
 
 
 def _sounding(clip: Clip, lo: Fraction, hi: Fraction | None, notes=None):
-    """(note, start, end) in workspace time, for notes sounding in [lo, hi)."""
+    """(note, start, end) in workspace time, for notes sounding in [lo, hi).
+    There are none when the window is empty: the clip is trimmed to end before the
+    segment, or to start after it, so a note reaching across is hidden there."""
+    if hi is not None and hi <= lo:
+        return
     for n in (pair_notes(clip.events, clip.length)[0] if notes is None else notes):
         ns, ne = n.start + clip.offset, n.end + clip.offset
         if hi is not None and ns >= hi:
@@ -251,6 +273,43 @@ def content_bounds(tracks: Iterable[Track], s: Fraction, e: Fraction | None) -> 
     if lo is None or hi is None:
         return None
     return lo, hi
+
+
+def has_own_events(track: Track, s: Fraction = ZERO, e: Fraction | None = None) -> bool:
+    """Whether the track exports anything of its own in [s, e) (e None = the
+    whole workspace): any event but the settings carried in from before.
+    Stops at the first one found, as track headers ask on every refresh."""
+    return any(_clip_has_own(c, s, e) for c in track.clips if not c.muted)
+
+
+def _clip_has_own(clip: Clip, s: Fraction, e: Fraction | None) -> bool:
+    if e is None and not clip.is_trimmed:
+        return bool(clip.events)            # a whole export writes every event
+    lo, hi = clip_window(clip, s, e)
+    if hi is not None and lo >= hi:
+        return False
+    events, at = clip.events, lo - clip.offset          # ``at``: the window's start in clip time
+    first = bisect_left(events, at, key=lambda ev: ev.time)
+    releases = []                                       # note-offs exactly at the start: they may end a held note
+    for ev in events[first:]:
+        if hi is not None and ev.time + clip.offset >= hi:
+            break
+        if ev.time > at or not is_note_off(ev.msg):
+            return True
+        releases.append(ev)
+    if not releases and lo >= clip.full_end:
+        return False                                    # past the end of the clip: no note is held this far
+    held: Counter = Counter()                           # notes still sounding at the window's start
+    for ev in events[:first] + releases:
+        m = ev.msg
+        if is_note_on(m):
+            held[m.channel, m.note] += 1
+        elif is_note_off(m):
+            if held[m.channel, m.note]:
+                held[m.channel, m.note] -= 1
+            elif ev.time == at:
+                return True                             # a stray release is exported as it is
+    return lo < clip.full_end and any(held.values())
 
 
 def visible_msgs(clip: Clip) -> list[Msg]:
@@ -289,6 +348,16 @@ def choose_ppq(source_ppqs: Iterable[int], times: Iterable[Fraction]) -> int:
 # ---------------------------------------------------------------------------
 # internals
 
+def _trimmed_span(members: list[Track], r: Range) -> tuple[Fraction, Fraction] | None:
+    """What Trim leaves of a range: the notes and lyrics of the tracks it
+    includes, all of it when they hold only other events, None when nothing."""
+    members = [t for t in members if r.includes(t.id)]
+    bounds = content_bounds(members, r.start, r.end)
+    if bounds is None and any(has_own_events(t, r.start, r.end) for t in members):
+        return r.start, r.end
+    return bounds
+
+
 def _concat_segments(ranges: list[Range], tracks: list[Track],
                      trim: bool) -> tuple[list[_Segment], Fraction, dict[str, list[_Segment]]]:
     """Ranges end to end. Returns the segments, the output end, and per track
@@ -300,11 +369,11 @@ def _concat_segments(ranges: list[Range], tracks: list[Track],
         members = [t for t in tracks if r.includes(t.id)]
         s, e = r.start, r.end
         if trim:
-            b = content_bounds(members, s, e)
-            if b is None:
+            span = _trimmed_span(members, r)
+            if span is None:
                 continue
-            s, e = b
-        seg = _Segment(s, e, cursor)
+            s, e = span
+        seg = _Segment(s, e, cursor, trimmed=trim, full_end=r.end)
         segs.append(seg)
         for t in members:
             own[t.id].append(seg)
@@ -380,6 +449,13 @@ def _extract_clips(clips: list[Clip], seg: _Segment, si: int, partial_notes: boo
             continue
         off = clip.offset
         lo, hi = clip_window(clip, s, seg.end)
+        if seg.trimmed:
+            # Trim's end is a lyric's own time when the content ends with one
+            # (then the segment can even be of no length). Keep lyrics there.
+            full_hi = clip_window(clip, s, seg.full_end)[1]
+            if lo <= seg.end and (full_hi is None or seg.end < full_hi):
+                items.extend(_Item(out_time(seg.end), (si, 1, ev.seq), ev.msg) for ev in clip.events
+                             if ev.msg.type == "lyrics" and ev.time + off == seg.end)
         if seg.end is not None and lo >= seg.end:
             continue
         cut_end = clip.end if clip.trim_end < clip.length else None   # settings after a trimmed end are gone

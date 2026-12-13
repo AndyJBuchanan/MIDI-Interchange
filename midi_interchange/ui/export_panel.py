@@ -92,7 +92,7 @@ def start_file_drag(widget: QWidget, ctl: Controller, track_ids: list[str] | Non
     pm.fill(Qt.transparent)
     widget.render(pm)
     _exec_file_drag(widget, ctl, results, ctl.default_export_name(track_ids),
-                    pm.scaledToWidth(min(pm.width(), 160), Qt.SmoothTransformation), on_done)
+                    pm.scaledToWidth(min(pm.width(), 160), Qt.SmoothTransformation), on_error, on_done)
 
 
 def start_range_drag(widget: QWidget, ctl: Controller, range_id: str, on_error, on_done) -> None:
@@ -105,11 +105,24 @@ def start_range_drag(widget: QWidget, ctl: Controller, range_id: str, on_error, 
     except Exception as exc:  # noqa: BLE001 - surface to the user, never crash the drag
         on_error(f"Export failed: {exc}")
         return
-    _exec_file_drag(widget, ctl, results, name, _label_pixmap(widget, name), on_done)
+    _exec_file_drag(widget, ctl, results, name, _label_pixmap(widget, name), on_error, on_done)
+
+
+def start_track_drag(widget: QWidget, ctl: Controller, track_id: str, on_error, on_done) -> None:
+    """Drag one whole track out as a MIDI file (the handle on its header)."""
+    if problem := ctl.track_export_problem(track_id):
+        on_error(problem)
+        return
+    try:
+        results, name = ctl.build_track_export(track_id)
+    except Exception as exc:  # noqa: BLE001 - surface to the user, never crash the drag
+        on_error(f"Export failed: {exc}")
+        return
+    _exec_file_drag(widget, ctl, results, name, _label_pixmap(widget, name), on_error, on_done)
 
 
 def _label_pixmap(widget: QWidget, label: str) -> QPixmap:
-    """The drag image for one range: a small tile showing its label."""
+    """The drag image for one range or track: a small tile showing its name."""
     fm = QFontMetrics(widget.font())
     text = fm.elidedText(label, Qt.ElideRight, 140)
     w, h = fm.horizontalAdvance(text) + 20, fm.height() + 10
@@ -130,9 +143,13 @@ def _label_pixmap(widget: QWidget, label: str) -> QPixmap:
 
 
 def _exec_file_drag(widget: QWidget, ctl: Controller, results: list[ExportResult], base_name: str,
-                    pixmap: QPixmap, on_done) -> None:
+                    pixmap: QPixmap, on_error, on_done) -> None:
     """Write the temp file(s) and run the native drag."""
-    paths = write_temp(results, base_name)
+    try:
+        paths = write_temp(results, base_name)
+    except Exception as exc:  # noqa: BLE001 - surface to the user, never crash the drag
+        on_error(f"Couldn't write the file to drag: {getattr(exc, 'strerror', None) or exc}")
+        return
     mime = QMimeData()
     mime.setUrls([QUrl.fromLocalFile(p) for p in paths])
     drag = QDrag(widget)
@@ -338,6 +355,17 @@ class ExportPanel(QFrame):
         """Run a single range's drag-out from ``source``; errors and the file's name go to the status bar."""
         start_range_drag(source, self.ctl, range_id, self.message.emit,
                          lambda paths: self.message.emit(f"Dragged {os.path.basename(paths[0])}"))
+
+    def drag_track(self, source: QWidget, track_id: str) -> None:
+        """Run one track's drag-out from ``source``, as ``drag_range`` does a range's."""
+        start_track_drag(source, self.ctl, track_id, self.message.emit,
+                         lambda paths: self.message.emit(f"Dragged {os.path.basename(paths[0])}"))
+
+    def commit_fields(self) -> None:
+        """Save a range name or position still being typed, as leaving the field does."""
+        for ed in (self.name_edit, self.start_edit, self.end_edit):
+            if ed.hasFocus():
+                ed.clearFocus()
 
     def focus_range_name(self) -> None:
         self.name_edit.setFocus()
