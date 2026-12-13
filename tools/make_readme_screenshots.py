@@ -449,6 +449,7 @@ def main() -> None:
     grabbed: list[QPixmap] = []
 
     import midi_interchange.ui.main_window as mw
+    import midi_interchange.ui.track_panel as tpm    # the track menu is the colour box's pop-up
 
     class CaptureMenu(QMenu):
         """Stands in for QMenu while a context menu is built, so it's grabbed instead of popping up."""
@@ -459,12 +460,12 @@ def main() -> None:
             return None
 
     orig = mw.QMenu
-    mw.QMenu = CaptureMenu
+    mw.QMenu = tpm.QMenu = CaptureMenu
     try:
         w.clip_menu(w.ctl.ws.tracks[1].id, w.ctl.ws.tracks[1].clips[0].id, QPoint(10, 10))
-        w.track_menu(w.ctl.ws.tracks[1].id, QPoint(10, 10))
+        w.track_panel.header(w.ctl.ws.tracks[1].id)._build_color_menu().exec()
     finally:
-        mw.QMenu = orig
+        mw.QMenu = tpm.QMenu = orig
     w.close()
     gap = 24
     out = QPixmap(sum(pm.width() for pm in grabbed) + gap * (len(grabbed) + 1), max(pm.height() for pm in grabbed) + 2 * gap)

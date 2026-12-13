@@ -4,7 +4,7 @@ from __future__ import annotations
 import bisect
 import sys
 
-from PySide6.QtCore import QPoint, QRect, Qt, Signal
+from PySide6.QtCore import QPoint, QPointF, QRect, Qt, Signal
 from PySide6.QtGui import QColor, QFont, QFontMetrics, QGuiApplication, QMouseEvent, QPainter, QPen, QWheelEvent
 from PySide6.QtWidgets import (QColorDialog, QFrame, QGridLayout, QHBoxLayout, QLabel, QLineEdit, QMenu, QWidgetAction,
                                QSizePolicy, QToolButton, QVBoxLayout, QWidget)
@@ -57,20 +57,59 @@ class _Grip(QLabel):
         self.released.emit(e.globalPosition().toPoint())
 
 
-class TrackHeader(QFrame):
-    contextMenuRequested = Signal(str, QPoint)
+class _ColourBox(QToolButton):
+    """The colour box: three small dots along its foot show that it opens the track's menu."""
+    dots = QColor("#000000")
 
-    def __init__(self, ctl: Controller, track_id: str, parent=None) -> None:
+    def paintEvent(self, e) -> None:
+        super().paintEvent(e)
+        p = QPainter(self)
+        p.setRenderHint(QPainter.Antialiasing)
+        p.setPen(Qt.NoPen)
+        p.setBrush(self.dots)
+        for dx in (-4, 0, 4):
+            p.drawEllipse(QPointF(self.width() / 2 + dx, self.height() - 4), 1, 1)
+
+
+class _NameEdit(QLineEdit):
+    """A track's name. Right-click opens the track menu, unless the name is being edited.
+
+    A right-click puts the cursor in the field before the menu is asked for, and before the field's own
+    mouse press, so whether it was being edited has to be noted as focus arrives."""
+    right_click_left = Signal()     # a right-click took the focus: give the keyboard back
+
+    def __init__(self, parent=None) -> None:
         super().__init__(parent)
-        self.ctl = ctl
+        self._focused_by_right_click = False
+
+    def focusInEvent(self, e) -> None:
+        self._focused_by_right_click = bool(e.reason() == Qt.MouseFocusReason
+                                            and QGuiApplication.mouseButtons() & Qt.RightButton)
+        super().focusInEvent(e)
+
+    def contextMenuEvent(self, e) -> None:
+        if self.hasFocus() and not self.isReadOnly() and not self._focused_by_right_click:
+            super().contextMenuEvent(e)          # editing: cut, copy and paste
+            return
+        if self.hasFocus():
+            self.right_click_left.emit()
+            self.setCursorPosition(0)            # leaving puts it at the end: show a long name's start
+        e.ignore()                               # on to the header, which opens the track menu
+
+
+class TrackHeader(QFrame):
+
+    def __init__(self, panel: "TrackPanel", track_id: str, parent=None) -> None:
+        super().__init__(parent)
+        self.panel = panel
+        self.ctl = ctl = panel.ctl
         self.track_id = track_id
         self.setAutoFillBackground(False)
 
         self.grip = _Grip(self)
-        self.color_btn = QToolButton(self)
+        self.color_btn = _ColourBox(self)
         self.color_btn.setFixedSize(CONTROL_SIZE, CONTROL_SIZE)
-        self.color_btn.setToolTip("Track colour")
-        self.color_btn.clicked.connect(self._show_color_menu)
+        self.color_btn.clicked.connect(lambda: self._show_color_menu())
         self.mute_btn = QToolButton(self)
         self.solo_btn = QToolButton(self)
         for button, label, tip in ((self.mute_btn, "M", "Mute; Alt/Option-click: set all mutes"),
@@ -82,7 +121,8 @@ class TrackHeader(QFrame):
         self.mute_btn.clicked.connect(self._mute_clicked)
         self.solo_btn.clicked.connect(lambda: ctl.toggle_solo(track_id,
             bool(QGuiApplication.keyboardModifiers() & Qt.AltModifier)))
-        self.name_edit = QLineEdit(self)
+        self.name_edit = _NameEdit(self)
+        self.name_edit.right_click_left.connect(panel.timeline.setFocus)
         self.name_edit.setFrame(False)
         self.name_edit.setAcceptDrops(False)
         self.name_edit.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Fixed)
@@ -99,6 +139,7 @@ class TrackHeader(QFrame):
         f = self.info.font()
         f.setPointSizeF(max(f.pointSizeF() - 2, 8))
         self.info.setFont(f)
+        self._info_text = ""            # in full; the label holds it shortened to fit
 
         self.ctl_box = QToolButton(self)
         self.ctl_box.setFixedSize(BOX_W, BOX_H)
@@ -146,16 +187,17 @@ class TrackHeader(QFrame):
         self.solo_btn.setToolTip(("Solo; Alt/Option-click: exclusive solo" + ("\n" + note if note else "")))
         self.color_btn.setText("" if track.export_channel is None else str(track.export_channel))
         channel_label = "Original channels" if track.export_channel is None else f"Export MIDI channel {track.export_channel}"
-        self.color_btn.setToolTip(f"Track colour / export MIDI channel\n{channel_label}")
+        holds = "mute/solo, save and source info" if self.ctl.mirroring else "colour, export MIDI channel and track actions"
+        self.color_btn.setToolTip(f"Track menu: {holds}\n{channel_label}")
         foreground = channel_text_color(QColor(track.color))
+        self.color_btn.dots = QColor(foreground)
         self.color_btn.setStyleSheet(f"QToolButton {{ color: {foreground}; background: {track.color}; border: 1px solid #111;"
                                      f" border-radius: 3px; }}")
         chans = ",".join(str(c + 1) for c in track.channels)
         kind = "meta" if track.auxiliary else (f"ch {chans}" if chans else "")
-        text = " · ".join(x for x in (source_label, kind) if x)
+        self._info_text = " · ".join(x for x in (source_label, kind) if x)
         self._refresh_controller_box(track)
-        room = BOX_W + CONTROL_GAP if self.ctl_box.isVisibleTo(self) else 0
-        self.info.setText(self.info.fontMetrics().elidedText(text, Qt.ElideMiddle, max(self.width() - 20 - room, 40)))
+        self._fit_info()
         self.info.setToolTip(source_desc + (f"\nOriginal track name: {track.original_name}" if track.original_name else ""))
         self.name_edit.setEnabled(True)
         self._apply_mirror_state()
@@ -166,16 +208,26 @@ class TrackHeader(QFrame):
     def _apply_mirror_state(self) -> None:
         """While mirroring the header is read-only: no rename, remove, reorder or colour/channel choice.
         Mute and solo stay, and so does the controller box: it is a display choice that changes no source
-        state, and carry_over keeps it across re-imports."""
+        state, and carry_over keeps it across re-imports. The colour box stays too: its menu then holds
+        only the actions that stay allowed."""
         editable = not self.ctl.mirroring
         self.name_edit.setReadOnly(not editable)
-        for w in (self.remove_btn, self.grip, self.color_btn):
+        for w in (self.remove_btn, self.grip):
             w.setEnabled(editable)
+        self.color_btn.setEnabled(True)
         self.ctl_box.setEnabled(True)
+
+    def _fit_info(self) -> None:
+        room = BOX_W + CONTROL_GAP if self.ctl_box.isVisibleTo(self) else 0
+        self.info.setText(self.info.fontMetrics().elidedText(self._info_text, Qt.ElideMiddle,
+                                                            max(self.width() - 20 - room, 40)))
 
     def resizeEvent(self, e) -> None:
         super().resizeEvent(e)
-        self.ctl_box.setVisible(self.height() >= BOX_MIN_LANE)     # where the info line is already clipped
+        fits = self.height() >= BOX_MIN_LANE     # below this the second line would cover the colour box
+        self.info.setVisible(fits)
+        self.ctl_box.setVisible(fits)
+        self._fit_info()
 
     # -- controller box ------------------------------------------------------------
     def _refresh_controller_box(self, track: Track) -> None:
@@ -243,9 +295,14 @@ class TrackHeader(QFrame):
         self.name_edit.clearFocus()
 
     def _build_color_menu(self) -> QMenu:
-        menu = QMenu(self)
+        """The track menu. It belongs to the window: a mirrored save can remove this header while the menu,
+        or a dialog opened from it, is still up."""
+        menu = QMenu(self.window())
         track = self.ctl.ws.track(self.track_id)
         if track is None:
+            return menu
+        if self.ctl.mirroring:                   # colour and channel are fixed: only the allowed actions
+            self.panel.fill_track_actions(menu, self.track_id)
             return menu
         palette = QWidget(menu)
         grid = QGridLayout(palette)
@@ -270,18 +327,21 @@ class TrackHeader(QFrame):
             action.setChecked(track.export_channel == channel)
             action.triggered.connect(lambda _checked=False, value=channel:
                                      self.ctl.set_export_channel(self.track_id, value))
+        menu.addSeparator()
+        self.panel.fill_track_actions(menu, self.track_id)
         return menu
 
     def _choose_color(self, menu: QMenu, color: str) -> None:
         menu.close()
         self.ctl.set_track_color(self.track_id, color)
 
-    def _show_color_menu(self) -> None:
-        previous = getattr(self, "_color_menu", None)
-        if previous is not None:
-            previous.deleteLater()
+    def _show_color_menu(self, at: QPoint | None = None) -> None:
+        """Open the track menu at the pointer (``at``), or below the colour box."""
+        self.panel.commit_names()                # first, so the menu shows the typed name
         self._color_menu = self._build_color_menu()
-        self._color_menu.popup(self.color_btn.mapToGlobal(QPoint(0, self.color_btn.height())))
+        self.panel.replace_menu(self._color_menu)
+        self._color_menu.popup(at if at is not None else
+                               self.color_btn.mapToGlobal(QPoint(0, self.color_btn.height())))
 
     def _pick_color(self) -> None:
         t = self.ctl.ws.track(self.track_id)
@@ -292,7 +352,8 @@ class TrackHeader(QFrame):
             self.ctl.set_track_color(self.track_id, c.name())
 
     def contextMenuEvent(self, e) -> None:
-        self.contextMenuRequested.emit(self.track_id, e.globalPos())
+        """Right-click on the header opens the same menu as the colour box."""
+        self._show_color_menu(e.globalPos())
 
     def focus_name(self) -> None:
         self.name_edit.setFocus()
@@ -329,7 +390,6 @@ class InfoButton(QToolButton):
 
 
 class TrackPanel(QWidget):
-    trackContextMenuRequested = Signal(str, QPoint)
     sourcesRequested = Signal()
 
     def __init__(self, ctl: Controller, timeline: Timeline, parent=None) -> None:
@@ -337,6 +397,8 @@ class TrackPanel(QWidget):
         self.ctl = ctl
         self.timeline = timeline
         self.headers: dict[str, TrackHeader] = {}
+        self.fill_track_actions = None      # set by the window: fills a menu with a track's actions
+        self._menu: QMenu | None = None     # the one track menu, kept until the next one opens
         self._voffset = 0
         self._drag_tid: str | None = None
         self._drop_index: int | None = None
@@ -391,8 +453,7 @@ class TrackPanel(QWidget):
         for t in ws.tracks:
             h = self.headers.get(t.id)
             if h is None:
-                h = self.headers[t.id] = TrackHeader(self.ctl, t.id, self.lanes)
-                h.contextMenuRequested.connect(self.trackContextMenuRequested)
+                h = self.headers[t.id] = TrackHeader(self, t.id, self.lanes)
                 h.grip.pressed.connect(lambda gp, tid=t.id: self._grip_press(tid, gp))
                 h.grip.moved.connect(self._grip_move)
                 h.grip.released.connect(self._grip_release)
@@ -461,6 +522,18 @@ class TrackPanel(QWidget):
 
     def header(self, track_id: str) -> TrackHeader | None:
         return self.headers.get(track_id)
+
+    # -- track menu --------------------------------------------------------------
+    def commit_names(self) -> None:
+        """Save a name still being typed, as its own undo step."""
+        for h in list(self.headers.values()):
+            if h.name_edit.hasFocus() and not h.name_edit.isReadOnly():
+                h._commit_name()
+
+    def replace_menu(self, menu: QMenu) -> None:
+        if self._menu is not None:
+            self._menu.deleteLater()
+        self._menu = menu
 
     # -- drag to reorder --------------------------------------------------------
     def _index_at_global(self, gp: QPoint) -> int:
