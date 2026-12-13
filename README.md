@@ -93,9 +93,9 @@ Drop a saved **Cubase** or **Reason** project (or open it) and MIDI Interchange 
 |---|---|
 | **Cubase 15 and 16** (`.cpr`) | MIDI parts with their trims and names, part and track mute and solo, shared copies, notes, controllers, pitch bend and program changes, tempo and time signatures, and markers. Notes muted in Cubase's editors are left out and the track transpose (MIDI Modifiers) is applied, as Cubase's own MIDI export does. |
 | **Reason 13 and 14** (`.reason`) | Each track's note lanes as one track, each clip holding exactly what Reason plays there: loops written out, overlapped parts left out, **Blocks** written out at each placement. Notes, mod wheel, pitch bend (curves too), sustain, expression and aftertouch, tempo and time signatures. Muted clips, lanes and Block placements arrive as muted clips. |
-| **DAWproject 1.0** (`.dawproject`) | Arrangement MIDI, clip positions and mute states, loops, stepped tempo changes, time signatures and markers, from Bitwig, Studio One, Cubase and others that export it. |
+| **DAWproject 1.0** (`.dawproject`) | Arrangement MIDI, clip positions and mute states, loops, stepped tempo changes, time signatures and markers, from Bitwig, Studio One, Cubase and others that export it. Only files from Cubase have been tested. |
 
-The Cubase and Reason readers are checked against each DAW's own MIDI export of the same projects. On the real projects checked, they reproduce that export note for note, tempo map included; the few known differences are listed in the plans below.
+The Cubase and Reason readers are checked against each DAW's own MIDI export of the same projects. On the real projects checked, they reproduce that export note for note, tempo map included; the few known differences are listed in the notes below.
 
 **Muted clips** from a project stay on the timeline, drawn with thin crosses, and are left out of exports. Right-click a clip ▸ **Mute Clip** / **Unmute Clip**, or press **M** with the pointer over it, to change that. This works on any clip, not just imported ones.
 
@@ -114,7 +114,7 @@ The Cubase and Reason readers are checked against each DAW's own MIDI export of 
 
 The pictures show real projects opened straight from their files. A direct import brings in the song as the DAW plays it: every clip in place and named, muted clips marked as muted, and the project's tempo. The bottom strip is the same Reason song as Reason's own MIDI export, which is why opening the project is better: the export is one long clip per track, with the names and mutes gone and extra tracks for Reason's devices.
 
-Details, evidence and decisions: the [Cubase](docs/plans/0.4.0/cubase-import.md), [Reason](docs/plans/0.4.0/reason-import.md) and [DAWproject](docs/plans/0.4.0/dawproject-import.md) plans.
+Details and evidence: the [Cubase](docs/investigation/formats/CUBASE_FILE_FORMAT.md) and [Reason](docs/investigation/formats/REASON_FILE_FORMAT.md) format notes, and the [DAWproject comparison](docs/investigation/DAWPROJECT_OTHER_PAIRS_FINDINGS.md).
 
 #### See controller data
 

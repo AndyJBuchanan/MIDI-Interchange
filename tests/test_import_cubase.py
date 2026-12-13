@@ -1,6 +1,6 @@
 """Native Cubase project (.cpr) reader: tier fixtures, real projects, registry,
 failure handling and sessions. Format evidence: test_cpr_inspect.py and
-docs/plans/0.4.0/cubase-import.md."""
+docs/investigation/formats/CUBASE_FILE_FORMAT.md."""
 import json
 from fractions import Fraction as F
 from pathlib import Path
@@ -323,7 +323,7 @@ def test_release_velocity_zero_is_kept():
 
 
 def test_indy_export_matches_cubase_midi_in_reference_window():
-    """Phase 2 go/no-go, now through the reader and the real exporter."""
+    """The same comparison, through the reader and the real exporter."""
     from scripts.compare_project_exports import compare
     result = compare(SETS / 'indy-001x.cpr', SETS / 'indy-001x.mid', window=(3, 196))
     rows = {r['track']: r['notes'] for r in result['tracks']}

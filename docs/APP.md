@@ -290,8 +290,12 @@ Many reasons are in the code, at the top of `placement.py`, `names.py`, `export_
 - **Import what the DAW would play.** Tracks disabled in Cubase are left out, because nothing on them can sound, and so are inactive track versions. Muted tracks come in muted. Tracks that are only hidden come in as normal.
 - **Don't repair or remove duplicates from what a DAW wrote.** Most of the differences found in Cubase's DAWproject files were already in the files.
 - **Notes are cut at clip edges,** though Cubase lets some ring past the end of a part. Changing that is [deferred](ROADMAP.md#later-after-more-real-world-use), as it affects trims, loops and ranges.
+- **A Cubase cycle marker comes in as two markers:** its name at the start, and the name followed by a bar (`Intro |`) at the end, so the range isn't lost. The second is left out if another marker or range starts there.
+- **Reason clips come in as Reason plays them,** not as trimmed copies of the whole clip. Trimming a clip here cuts its notes at the edge, but a Reason clip's own end doesn't. The cost is that hidden notes and loops can't be brought back.
+- **Reason's mixer isn't read,** only its clip, lane and track mutes. A Reason track plays a device in the rack and doesn't own a mixer channel, so there is no sure match between the two.
+- **Some DAWproject files are refused** rather than imported wrongly: those with tempo ramps, whose timing would drift, and those with a disabled clip inside another clip, whose mute would be lost. Only files exported by Cubase have been tested.
 - **Cubase's bar offset is recorded but not applied,** because Cubase's MIDI export doesn't apply it either.
-- **Songs from Reason 12 and earlier are encrypted.** The app refuses them and asks for a re-save. Don't try to break the encryption.
+- **Songs from Reason 12 and earlier are refused,** with a request to re-save them. They are encrypted, and we don't try to break that. The exception is 12.6: the one song we have isn't encrypted, but it is refused too ([format notes](investigation/formats/REASON_FILE_FORMAT.md#1-overview-and-versions)).
 
 **The app itself**
 

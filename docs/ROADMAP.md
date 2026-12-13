@@ -21,13 +21,15 @@ Updated 2026-12-13.
   - **Export mode after undoing the only range:** if adding that range switched the mode from Whole workspace to rebase & concatenate, undoing it switches the mode back. Today only the mode shown is wrong: with no ranges, an export is the whole workspace either way.
   - **Tempo map of the first file dropped:** move its tempo and time signature changes to where the file lands. Today they stay counted from bar 1, so a file dropped at bar 5 plays against the wrong tempos. Whether choosing another file's map later should also move it is still only suggested (see More sophisticated tempo mapping, below).
 
+- **Message for Reason 12.6 songs** (agreed 2026-12-13, no version set): the app refuses them and says they're encrypted, but the one we have isn't. Keep refusing them and asking for a re-save in Reason 13 or later, but don't say they're encrypted. The README's line about Reason 12 and earlier changes with it. Reading them isn't planned: checking that would need a 12.6 song with Reason's own MIDI export ([format notes](investigation/formats/REASON_FILE_FORMAT.md#8-other-open-questions), question 8.1).
+
 - **Licence file** (agreed 2026-12-13, no version set): the repository has none. Add one, probably the MIT licence (owner); confirm the choice when this is picked up.
 
 - **Lyrics from Cubase projects** (agreed 2026-12-12, no version set): read the lyrics when a `.cpr` project is opened directly. Today the notes come in without them, though lyrics in a MIDI file are kept. The details are still to be planned.
   - **Start from the final Omnivocal format:** `samples/project-cubase-phases/Verify/vocalfun001(16).cpr` (Cubase 16) has 69 lyric entries on its tracks. The final Omnivocal and its lyrics feature are new in Cubase 16; Cubase 15 doesn't support them (owner, 2026-12-12). `Beat003vs.cpr` (Cubase 15) was made with the Omnivocal beta, which stores lyrics differently. What's known of both is in the [Cubase format notes](investigation/formats/CUBASE_FILE_FORMAT.md), section 4.13.
   - **What Source Info says today:** it doesn't mention lyrics for either project. For the first it says only that Score Editor symbols and text aren't imported.
 
-- **More direct DAW project readers** (2026-11-16): the investigation and first readers are done: DAWproject, Cubase 15/16 and Reason 13/14 are implemented and checked against each DAW's own MIDI export (see the [DAWproject](plans/0.4.0/dawproject-import.md), [Cubase](plans/0.4.0/cubase-import.md) and [Reason](plans/0.4.0/reason-import.md) plans, and the README). What's left, in the user's order of priority:
+- **More direct DAW project readers** (2026-11-16): the investigation and first readers are done: DAWproject, Cubase 15/16 and Reason 13/14 are implemented and checked against each DAW's own MIDI export (see the README, and the format notes for [Cubase](investigation/formats/CUBASE_FILE_FORMAT.md) and [Reason](investigation/formats/REASON_FILE_FORMAT.md)). What's left, in the user's order of priority:
   - **Cubase before 15** (agreed, later): fixtures are in `samples/` (a Cubase 13 file, `argontest003`); older versions are rejected cleanly for now.
   - **Logic** (secondary) and **Reaper, Bitwig, Ableton, FL Studio** (low priority; the user uses only Reason and Cubase). Feasibility and order are in the [desk research](investigation/daw-desk-research.md). **Studio One is deferred**; there is no access to it for testing.
   - Each reader keeps the shared rules: read only, never modify the project; report what was skipped; fail cleanly on unreadable files; preserve track and clip mute states.
@@ -57,6 +59,10 @@ Updated 2026-12-13.
   - **Smaller app:** leave out the Qt plugins the app doesn't use. The notes put the app at about 100 MB and say this could save a lot.
   - **Intel Mac version:** an Intel or universal build. The Mac app runs only on Apple silicon today.
 
+- **Cubase controller curves** (put off 2026-11-15): a curve drawn between two points comes in as just the points. Cubase's own MIDI export writes the whole curve.
+
+- **Bar numbers from Cubase's bar offset** (2026-11-15): number the ruler's bars as the Cubase project shows them, when that project supplies the tempo map. The offset is already recorded.
+
 - **Choose how much Simplify controller data thins** (noted 2026-11-18): the limit is fixed at one step for controllers, as constants in `core/simplify.py`.
 
 - **Export/drag filename decoration** (speculative, 2026-11-16: not sure it's needed):
@@ -85,8 +91,9 @@ Updated 2026-12-13.
 - **Editable chord tracks** (noted 2026-12-06, needs more thought): make a chord track's chords editable as clips, for example a one-way "Convert to MIDI track" that turns block chords into ordinary note clips, or a full chord-clip edit mode. Probably needs better clip editing first, such as joining clips. Not part of the [chord track](plans/0.6.0/chord-track.md) feature.
 - **Chord track enhancements** (noted 2026-12-06): voicing options, at least open and closed, as a per-track choice; and parsing clip names into chord tracks, probably together with chord track editing. See [the chord track plan](plans/0.6.0/chord-track.md).
 
-- **Cubase expression-map articulations as text** (noted 2026-11-16, maybe): Cubase's own MIDI export writes each articulation of an expression map as a text event on its track (BBCSO: "Legato", "Spiccato", "StacSs"...). The native reader could import them the same way, so articulations survive to other DAWs. Needs finding where they're stored in the project. See [the Cubase plan](plans/0.4.0/cubase-import.md).
-- **Reason pattern devices as notes** (agreed 2026-11-15, maybe): render unconverted pattern clips (Redrum, Matrix and similar) from the pattern data stored in the rack device, as Cubase decision 8 does for Pattern Editor parts. Reason's own MIDI export leaves them out, so the first reader reports them as skipped. See [the Reason plan](plans/0.4.0/reason-import.md).
+- **Cubase expression-map articulations as text** (noted 2026-11-16, maybe): Cubase's own MIDI export writes each articulation of an expression map as a text event on its track (BBCSO: "Legato", "Spiccato", "StacSs"...). The native reader could import them the same way, so articulations survive to other DAWs. Where they're stored is now known: see the [Cubase format notes](investigation/formats/CUBASE_FILE_FORMAT.md#414-expression-maps-and-articulations).
+- **Cubase Pattern Editor parts as notes** (how it should work was decided 2026-11-15; put here 2026-12-13): today they're skipped and reported. The aim, what's known and the test projects needed are in the [Cubase format notes](investigation/formats/CUBASE_FILE_FORMAT.md#q12-other-open-items), Q12.
+- **Reason pattern devices as notes** (agreed 2026-11-15, maybe): render unconverted pattern clips (Redrum, Matrix and similar) from the pattern data stored in the rack device. Reason's own MIDI export leaves them out, so the first reader reports them as skipped. How the devices store their patterns isn't known yet: see the [Reason format notes](investigation/formats/REASON_FILE_FORMAT.md#8-other-open-questions), question 8.4.
 
 - **Imported note tails beyond part ends** (deferred by agreement, 2026-11-14): keep current clip-edge cutting for now. Consider a tail-preservation policy later, including its interaction with user trims, loops and ranges. This does not block provisional DAWproject completion. See the [Ditty](investigation/DAWPROJECT_DITTY_FINDINGS.md) and [other-pair](investigation/DAWPROJECT_OTHER_PAIRS_FINDINGS.md) evidence; no Cubase-export repair is planned.
 

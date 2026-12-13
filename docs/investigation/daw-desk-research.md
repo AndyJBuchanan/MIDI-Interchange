@@ -1,6 +1,6 @@
 # Desk research: native readers for Logic, Bitwig, Reaper, Ableton and FL Studio
 
-Status: web research only (2026-11-15), no files examined. **How to read the verdicts:** public sources are only one input. Two others count as evidence of viability: (1) **our own probing method has worked** (Reason, a format with no public documentation, decoded note for note against its own MIDI exports from a short differential series; Cubase before it), so "nothing documented" is not a blocker; (2) **commercial tools that read a format show it can be read.** **Corrected the same day:** the first pass missed [DAWbro](https://dawbro.com), a commercial app that reads these formats natively (see [below](#dawbro-evidence-that-native-readers-are-possible)); the Bitwig verdict changed. Everything here is from public sources and is unverified until fixtures confirm it. It extends the summary table of [direct-daw-import.md](../plans/0.4.0/direct-daw-import.md). Covers Logic and Bitwig first, then Reaper, Ableton and FL Studio. Method for the next step: the [Reason plan](../plans/0.4.0/reason-import.md) (probe, then decode against the DAW's own MIDI export).
+Status: web research only (2026-11-15), no files examined. **How to read the verdicts:** public sources are only one input. Two others count as evidence of viability: (1) **our own probing method has worked** (Reason, a format with no public documentation, decoded note for note against its own MIDI exports from a short differential series; Cubase before it), so "nothing documented" is not a blocker; (2) **commercial tools that read a format show it can be read.** **Corrected the same day:** the first pass missed [DAWbro](https://dawbro.com), a commercial app that reads these formats natively (see [below](#dawbro-evidence-that-native-readers-are-possible)); the Bitwig verdict changed. Everything here is from public sources and is unverified until fixtures confirm it. Covers Logic and Bitwig first, then Reaper, Ableton and FL Studio. Method for the next step: [Starting a new reader](#starting-a-new-reader).
 
 **Priorities (user, 2026-11-15):** the user actually uses **Reason and Cubase**, both done. DAWproject was a proof of concept. **Logic** may be worth doing but is secondary. **FL Studio** (the user has 26 but doesn't use it) and the rest are low priority; the user can't say which versions of Reaper or Ableton they have. So nothing below is scheduled; it is a reference for when a DAW is picked up. The ranking by effort in [Suggested order](#suggested-order) is about difficulty, not priority.
 
@@ -8,7 +8,15 @@ Status: web research only (2026-11-15), no files examined. **How to read the ver
 
 **Verdict: feasible, medium effort; the best-documented native format of the remaining DAWs, and also read by DAWbro. The risks are version drift and "what is current".**
 
-What the sources add to the existing plan:
+**What the file is** (web sources, 2026-11-14):
+
+- A macOS package: a folder that Finder shows as one file. Reading it needs no Mac, so a reader would work on Windows too.
+- The arrangement is in `Alternatives/000/ProjectData` (`001`, `002` and so on for each project alternative): an undocumented little-endian binary, in chunks with four-letter names written backwards, such as `qSvE` (event sequence), `qeSM` (MIDI sequence) and `karT` (track). One guide calls it a property list or gzipped XML; every other source contradicts that.
+- logic2ableton reads the tempo and time signature from `MetaData.plist`. LogicProFormatWriter finds them inside `ProjectData` too.
+- **Note record,** from logic2ableton: found by the 15 bytes `00 00 01 00 00 00 00 00 00 00 89 00 00 00 00`. Counting from their first byte, the start is a u32 at -9, velocity at -2, pitch at -1 and length a u32 at +15. Notes belong to the nearest `qSvE` before them.
+- **Take folders and comping** are likely to be the hardest part of leaving out inactive material.
+
+What the sources give us:
 
 | Source | Licence | What it gives us | Limits |
 |---|---|---|---|
@@ -17,13 +25,16 @@ What the sources add to the existing plan:
 | [lpx-explorer / lpx-parser](https://github.com/rhydlewis/lpx-explorer) | **GPL-3.0** | Metadata (key, BPM, signature), tracks (kind, names), regions, plug-in references. Roughly 150 projects tested. Notes quirks that matter to us: **undo-history duplicates and phantom plug-ins from other alternatives show up in the data.** | Whether it decodes MIDI notes is not stated. GPL: read it to learn, do not copy code. macOS-only app. Test count is a README placeholder. |
 | [bravoh-daw](https://docs.rs/crate/bravoh-daw/0.1.0) | MIT | A deliberately conservative parser (BPM, signature, tracks, markers, plug-ins). | **No MIDI**: it reports none for Logic and drops fields it can't read dependably. Not a source for notes. |
 | [logicx-analyzer](https://github.com/geoffmyers/logicx-analyzer) | not checked | Chunk scanning on Logic 10/11 projects. | Not read in this pass. |
+| [daw2logic](https://github.com/audiohacking/daw2logic) | not checked | Converts DAWproject to Logic: the reverse direction, but it may show more of the layout. | Not read in this pass. |
 
-Findings that change the plan:
+Read LogicProFormatWriter's specification first: following its records would replace searching for a signature.
+
+What that means for a reader:
 
 1. **No parser found decodes MIDI notes with absolute positions, mute, and the current alternative together.** LogicProFormatWriter is the only byte-level MIDI spec, and it is version-bound. Expect our own differential series, as for Reason.
 2. **"Current arrangement only" is the risk.** The one tool with real-world mileage (lpx-explorer) reports data from *other alternatives* and the undo history leaking into what it reads. Our reader must pick the current alternative and ignore stale records. This needs fixtures that save a project with an extra alternative and an edited-then-undone region.
 3. **Version drift is real.** Both writers warn the layout may change per release. Support only the version the user has, with a clean "unsupported version" message, as for Cubase and Reason.
-4. **Logic has no DAWproject export** (existing plan; several 2026 sources agree, mostly vendors selling converters). Logic's own **MIDI export** exists as a test reference, as with Reason.
+4. **Logic has no DAWproject export** (several 2026 sources agree, mostly vendors selling converters). Logic's own **MIDI export** exists as a test reference, as with Reason.
 5. **Legal:** MIT sources can be read and reused with attribution. The GPL lpx-explorer can be read for understanding only. Studying files saved by the user's own Logic is the same position as Reason and Cubase; the Ghidra forum approach is out.
 
 **Suggested probe (before committing):** save from the user's Logic, `ProjectData` unmodified: (L1) empty, (L2) one note, (L3) notes with velocity/pitch/length variations, (L4) a muted region and a muted track, (L5) two alternatives with different content, (L6) a tempo and a signature change, (L7) a region split and a loop, plus Logic's MIDI export of each. Questions for the user: which Logic version(s); is a Logic 11/12 split likely.
@@ -45,7 +56,7 @@ What it does and doesn't tell us:
 - **The native format is proprietary and undocumented.** Bitwig has not published it, and one 2026 guide notes tools refuse it rather than guess ([Doseedo](https://doseedo.com/guides/bitwig-mcp-server), a vendor).
 - **What exists is thin.** [bwEdit-Python](https://github.com/jaxter184/bwEdit-Python) (licence not stated): the author reports being "unsuccessful in my attempts to document stuff more", and in v0.3 `.bwproject` "still doesn't work, but lists all the tracks and their names/types." [Music-Organiser-Rust](https://github.com/Silkie86/Music-Organiser-Rust/pull/12) (licence not stated) decodes a `BtWg` header, metadata and an object tree and extracts track names and **one clip per note clip at 960 PPQ**, tested on nine projects. Its note/position/mute decoding is not described in what was readable.
 - **The file shape is unclear.** Sources conflict on whether there is a zip wrapper after the `BtWg` object tree. Needs a real file.
-- **Bitwig already gives us what we need through DAWproject**, which it co-authored. `File ▸ Export DAWproject…` (Bitwig 5.0.9+) and our [DAWproject reader](../plans/0.4.0/dawproject-import.md) carries notes, tempo, signature and markers today. Caveat from the exercise above: it is an *export*, not the saved file, so it fails the "native files, no export step" aim; but for Bitwig users it is a single menu command and the format is an open spec. The FAQ doesn't state whether clip enable/loops survive. Our reader reads `enable` and loops, so a Bitwig fixture would settle it.
+- **Bitwig already gives us what we need through DAWproject**, which it co-authored. `File ▸ Export DAWproject…` (Bitwig 5.0.9+) and our [DAWproject reader](../../midi_interchange/core/import_dawproject.py) carries notes, tempo, signature and markers today. Caveat from the exercise above: it is an *export*, not the saved file, so it fails the "native files, no export step" aim; but for Bitwig users it is a single menu command and the format is an open spec. The FAQ doesn't state whether clip enable/loops survive. Our reader reads `enable` and loops, so a Bitwig fixture would settle it.
 
 **Recommendation (revised):** run a probe (below). In parallel, check the DAWproject route with one or two real Bitwig exports (a muted clip, a loop) so Bitwig users have something that works now.
 
@@ -79,8 +90,8 @@ What it does and doesn't tell us:
   - A REAPER MCP server and a note-clip exporter ([toneflix PR](https://github.com/toneflix/studio/pull/40)) exist and write the same `<SOURCE MIDI` / `HASDATA 1 960 QN` form; the exporter says ticks follow the tempo map.
   - [DawVert](https://github.com/SatyrDiamond/DawVert) lists Reaper only as an *output*.
   - **DAWbro lists Reaper**, so a commercial reader exists.
-- **Reference:** Reaper exports MIDI itself (item or project), which gives the usual comparison; Reaper is also free to evaluate, so fixtures are cheap. The plan already notes Reaper hasn't been tested with this app.
-- **Reaper can also import and export other formats** (DAWproject only through third-party tools per the existing plan).
+- **Reference:** Reaper exports MIDI itself (item or project), which gives the usual comparison; Reaper is also free to evaluate, so fixtures are cheap. Reaper hasn't been tested with this app.
+- **Reaper can also import and export other formats** (DAWproject only through third-party tools).
 - **Hard parts to expect:** media items that reference `.mid` files on disk; takes and comping (the active take); tempo envelopes; items with `LOOP` and `SOFFS`.
 
 ## Ableton Live (`.als`)
@@ -119,6 +130,23 @@ What it does and doesn't tell us:
 - **Version drift is the headline risk.** Support only the version(s) the user has, with a clean unsupported-version message.
 - **Reference:** FL exports MIDI itself (generally per pattern or per channel, so how it renders an arrangement is a question for the fixtures). Trial-mode FL can't reopen its own saved projects, but our reader never needs to; check whether the user has a licensed version.
 - Questions for the user: which FL version(s) (24, 25, 26?); do they use patterns and the playlist the usual way.
+
+## Starting a new reader
+
+What worked for Cubase and Reason, for any DAW:
+
+1. **A series of tiny projects, each one change from the last,** so the bytes can be compared. The [Cubase](../../samples/project-cubase-phases/README.md) and [Reason](../../samples/reason-probe/README.md) lists are the pattern: an empty project, one note, that note changed one property at a time, the clip moved, trimmed and muted, the track muted, controllers, tempo and time signature, markers. Add lyrics where the DAW has them, a looped clip, and whatever it keeps that doesn't play (takes, lanes, alternatives).
+2. **One or two real projects,** as small ones don't show everything.
+3. **The DAW's own MIDI export of each,** compared note by note with a script: pitch, velocity, start, length and channel, then tempo, time signatures and markers. Report the differences, never "looks right".
+
+**What the app needs from a reader:**
+
+- It goes in the list in `interchange/readers.py`, which Open and drops both use.
+- **It must be quick,** because a file is read as soon as it's dragged over the window, to show which tracks match.
+- **It reads only the parts it needs,** as embedded audio can make a project very large.
+- **Logic needs one change first.** A `.logicx` arrives as a folder, and dropping a folder imports only the supported files directly inside it. The app must recognise the package before that.
+
+**Legal:** study only project files the owner saved, never the DAW itself: no decompiling. Check a project's licence before copying any of its code. Reading it to learn the format is fine. Whether Apple's licence limits this for Logic is unclear: one forum post says it covers the software, not its files. That is the owner's call.
 
 ## Suggested order
 

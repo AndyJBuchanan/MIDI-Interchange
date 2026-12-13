@@ -1,6 +1,6 @@
 # Plan: Cubase chord track as chord names
 
-Status: **plan** (2026-11-16). Agreed in principle on 2026-11-15 ([roadmap](../../ROADMAP.md), [Cubase plan, decision 1](cubase-import.md#decisions-2026-11-15)): don't render chords as notes; show the chord names on a marker-style track. This plan covers decoding, the model, display, export, and the open questions.
+Status: **plan** (2026-11-16). Agreed in principle on 2026-11-15 ([roadmap](../../ROADMAP.md)): don't render chords as notes; show the chord names on a marker-style track. This plan covers decoding, the model, display, export, and the open questions.
 
 ## What we know already
 

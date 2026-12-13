@@ -22,7 +22,8 @@ Offsets are decimal unless written `0x…`. "Archive offset" means a byte offset
 | `midi_interchange/core/import_cubase.py` | Maps decoded data onto MIDI tracks and clips |
 | `tools/cpr_inspect.py` | Research CLI: `roots`, `tree`, `classes`, `notes`, `timeline`, `diff`, `hex` |
 | `tests/test_cpr_inspect.py`, `tests/test_import_cubase.py` | Regression tests pinning the findings to fixtures |
-| `docs/plans/0.4.0/cubase-import.md` | The investigation record and decisions (phases 1 to 4) |
+| The first investigation, 2026-11-14 to 2026-11-16 | The work that decoded the format and built the reader. Its findings are in this document |
+| Public work, read for understanding only | [cpr2rpp](https://github.com/daniel-lynch/cpr2rpp) (MIT, Cubase 12.0.50: container and audio, no MIDI, tempo or markers), [cubase-project-plugins](https://pkg.go.dev/github.com/fgimian/cubase-project-plugins/parser) (lists plug-ins and the version), a [marker export script](https://gist.github.com/andigamesandmusic/94be52eff000013d7cdf5daef54bc4aa) and an [SX2/SX3 viewer](https://github.com/omeriko9/Cubase-Project-File-Reverse-Engineering). None reads MIDI |
 | `docs/investigation/DAWPROJECT_DITTY_FINDINGS.md`, `docs/investigation/DAWPROJECT_OTHER_PAIRS_FINDINGS.md` | Cubase's MIDI and DAWproject exports compared |
 | The owner's save log, 2026-11-22 ("step 0") | How Cubase writes the file on save (section 5) |
 | Checks run for this document | Read-only Python against the fixtures with `cpr_format`. They are flagged "(check, 2026-11-22)" |
@@ -51,7 +52,7 @@ Offsets are decimal unless written `0x…`. "Archive offset" means a byte offset
 | `_archive/…` (`GA … -01x.cpr`, `delete-me-reimport.cpr`) | 15.0.30, 16.0.5 | RIFF, RIF2 | A re-save of GA; a scratch file | GA re-save has `.mid`, `.dawproject` |
 | `Verify/Auto Saves/BBCSO…-X-0n-(…).bak` (3) | 16.0.5 | RIFF | Cubase auto-saves of the BBCSO project | None |
 
-**Caveat (from the plan, "Fixture caveats").** The three `project-sets` projects were saved before their exports were made, so a mismatch against those exports is not by itself evidence of a decoding fault.
+**Caveat.** The three `project-sets` projects were saved before their exports were made, so a mismatch against those exports is not by itself evidence of a decoding fault.
 
 ---
 
@@ -72,7 +73,7 @@ A `.cpr` is a single file with a RIFF-like outer container (section 2.1). Inside
 | `Previewdata` (optional) | `StMedia::PAttributes` | `ProjectPreview`: an `AudioMemoryStreamPersistent` audio preview, about 960 KB | No |
 
 - **VERIFIED** for the archive list and order, by `cpr_inspect.py roots` on all 56 containers. `Previewdata` is present in Ditty, GA, indy, BBCSO, Beat003vs, orchestral and the auto-saves. It is absent from every tier file, argontest003, Scaler3Test, seqtest and vocalfun.
-- **VERIFIED** for the contents column by the strings in each archive (check, 2026-11-22). `MediaAuthor` and `MediaProjectName` are empty strings in the fixtures checked (c08, Ditty, argontest003, Scaler3Test, orchestral), so `Metadata` does **not** give a song title in practice. The plan's open item "Metadata: possibly the song title; to check" is answered for these files.
+- **VERIFIED** for the contents column by the strings in each archive (check, 2026-11-22). `MediaAuthor` and `MediaProjectName` are empty strings in the fixtures checked (c08, Ditty, argontest003, Scaler3Test, orchestral), so `Metadata` does **not** give a song title in practice.
 - **INFERRED** for `ComputerGuid`, from the two distinct values: one is shared by Ditty, the tier files and orchestral, and the other by argontest003 and Scaler3Test.
 
 ### 1.2 Versions observed
@@ -108,13 +109,13 @@ A dash means not seen in our files, which is not the same as absent from that ve
 ### 1.4 Why Cubase 13 and 14 are refused
 
 - **VERIFIED**: the refusal is a version check, not a decoding failure. `import_cubase` reads `Version x.y.z` from the `Version` archive and refuses any major version outside `(15, 16)` with "Cubase N projects are not supported; supported: Cubase 15, 16" (`test_unsupported_version_fails_cleanly`, `test_verify_cubase14_rejected_until_validated`).
-- **VERIFIED**: the plan's decision 2 (2026-11-15) limits support to 15 and 16 until real-world 14, 13 and 10.5 projects are checked. Cubase 14 stays unsupported "until a project with parts is checked" (plan, spot-test fixes).
+- **VERIFIED**: the owner's decision (2026-11-15) limits support to 15 and 16. They can supply real projects from 14, 13 and 10.5 later, for wider support. Cubase 14 stays unsupported until a project with MIDI parts is checked.
 - **VERIFIED (check, 2026-11-22)**: Cubase 13's argontest003 decodes completely with the current code. Its class versions differ from 15's (table above), but every field the reader uses decoded plausibly: part windows, mute flags, notes, controllers, track flags, tempo, signature.
 - **UNKNOWN**: whether the decoded values are *correct* for 13, because there is no Cubase MIDI export of argontest003 to compare against. One oddity: its two markers have empty names (ids 4 and 3, both at tick 0). This may be genuine or a layout difference. The tempo track's single point (102 BPM) also differs from its trailing tempo field (120); see section 4.8.
 
 ### 1.5 RIFF or RIF2
 
-- **VERIFIED**: both container variants occur in 15.0.30 and in 16.0.5. Size doesn't select the variant: every tier file is RIF2, even the 100 KB empty project, and the 173 MB orchestral file is RIFF (`roots` on all files; plan, "What the fixtures already show").
+- **VERIFIED**: both container variants occur in 15.0.30 and in 16.0.5. Size doesn't select the variant: every tier file is RIF2, even the 100 KB empty project, and the 173 MB orchestral file is RIFF (`roots` on all files).
 - **INFERRED** (medium confidence): a project keeps the variant it was created with. The orchestral project was re-saved by 16.0.5 and stayed RIFF. The BBCSO project (15.0.10, RIFF) produced 16.0.5 auto-saves that are RIFF. The GA re-save by 15.0.30 stayed RIFF. Projects created fresh for the tiers in 15.0.30 and 16.0.5 are RIF2, as is the Cubase 14 file. The Cubase 13 file is RIFF. That fits "new projects are RIF2 from some version (14 or earlier); older projects stay RIFF", but no fixture shows a project's creation version.
 
 ### Confidence and evidence (section 1)
@@ -175,7 +176,7 @@ Four string forms occur. **VERIFIED** by hex dumps (check, 2026-11-22) and by `_
 
 ### 2.4 The object stream
 
-This is the binary serialisation used inside `ARCH` bodies. The **tag width W** is 4 in RIFF files and 8 in RIF2 files. **VERIFIED** (`Walker`, `cpr_format.py` lines 146–254; plan, "Object framing"; all fixtures).
+This is the binary serialisation used inside `ARCH` bodies. The **tag width W** is 4 in RIFF files and 8 in RIF2 files. **VERIFIED** (`Walker`, `cpr_format.py` lines 146–254; all fixtures).
 
 | Element | Layout (RIFF, W = 4) | Layout (RIF2, W = 8) | Meaning |
 | --- | --- | --- | --- |
@@ -190,9 +191,9 @@ How the pieces fit together:
 
 - **Class identity.** `declOffset` is the archive offset of the class's declaration tag: the NEW tag, or the BASE tag when the class was first declared as a base.
   - **VERIFIED** in c07 (16): every `MMidiNote` REF has target `0x9DA`, the offset of its declaration (`test_class_refs_are_declaration_offsets`).
-  - **VERIFIED** in GA: `MMidiNote` is first declared as a base of `MScaleEvent` and later referenced (plan).
+  - **VERIFIED** in GA: `MMidiNote` is first declared as a base of `MScaleEvent` and later referenced (first investigation).
   - **VERIFIED** in c02: the track's `MListNode` REF points at offset 231, where `MListNode` is declared as a base in front of `MTrackList` (check, 2026-11-22).
-  - Target 0 never occurs as a real reference (plan).
+  - Target 0 never occurs as a real reference (first investigation).
 - **REF tags past 16 MB.** Because the tag holds an offset, a class declared past 16 MB gives REF tags starting `0x81` or higher, not `0x80`. **VERIFIED**: BBCSO's markers are declared at 23 MB, and missing this lost 7 of its 8 markers until the scanner accepted any byte from `0x80` up (`TAG_START`; `test_verify_bbcso_score_symbols_and_named_flags_tail`).
 - **Object identity.** An object's identity is the archive offset of its **length field**: just after the name and version for a NEW object, at tag + W for a REF. **VERIFIED** (`Walker.by_identity`; shared copies in c16, section 4.5; node headers, section 4.2).
 - **Inline on first reference.** A field that refers to an object holds either the whole object (a NEW or REF tag, length and body) the first time that object is written, or a W-byte back-reference after that.
@@ -200,8 +201,8 @@ How the pieces fit together:
   - **VERIFIED** for the tempo and signature references in node headers: in all 52 fixtures of 30 MB or less, the `MTempoTrackEvent` object is serialised inline exactly at the tempo-reference field of the first node header that refers to it, and back-referenced everywhere else (check, 2026-11-22).
   - **INFERRED**: this is the general rule for object-valued fields.
 - **Nesting.** Lengths nest exactly: children lie wholly inside their parent's body, and `PArrangement` fills `Arrangement1`. **VERIFIED.**
-- **Bodies.** A body mixes class-specific scalar fields with child objects. There is no per-field framing, so a body can't be parsed field by field without knowing its class. **VERIFIED** (plan, phase 1). Our walker finds children by scanning for byte positions that parse as valid tags whose lengths fit inside the parent (`Walker.walk`, `try_object`). It runs the regex `TAG_START` over bytes `0x80`–`0xFF`, and validates names against `NAME_RE` (`[A-Za-z_][A-Za-z0-9_:]{0,95}\0`).
-- **False tags.** Named records inside named-record trees (section 2.5) can parse as NEW tags. Seen: `Name`, `Max`, `Title`, `SummingMode`, `Start1`, `flags`, `staveIndex`, `RepeatRate` and others. So the walker reports some "classes" that are really record names. **VERIFIED**: the plan, and the class census, which lists them. A reader must descend by structure where it can, and treat scan results as candidates.
+- **Bodies.** A body mixes class-specific scalar fields with child objects. There is no per-field framing, so a body can't be parsed field by field without knowing its class. **VERIFIED** (first investigation). Our walker finds children by scanning for byte positions that parse as valid tags whose lengths fit inside the parent (`Walker.walk`, `try_object`). It runs the regex `TAG_START` over bytes `0x80`–`0xFF`, and validates names against `NAME_RE` (`[A-Za-z_][A-Za-z0-9_:]{0,95}\0`).
+- **False tags.** Named records inside named-record trees (section 2.5) can parse as NEW tags. Seen: `Name`, `Max`, `Title`, `SummingMode`, `Start1`, `flags`, `staveIndex`, `RepeatRate` and others. So the walker reports some "classes" that are really record names. **VERIFIED**: the first investigation, and the class census, which lists them. A reader must descend by structure where it can, and treat scan results as candidates.
 
 The `Version` archive as a complete example (c01, 16.0.5, RIF2):
 
@@ -307,7 +308,7 @@ High for the header, chunks, strings, the object framing, identities and back-re
 | `MMidiProgramChange` v0 | In parts | Program change | Decoded | c25 |
 | `MMidiAfterTouch` v0 | In parts | Channel pressure | Decoded | orchestral: 1,853 events (check, 2026-11-22) |
 | `MMidiPolyPressure` v0 | In parts | Poly pressure | Assumed layout, never seen | `DATA_BYTES` comment |
-| `MMidiSysex` v0 | In parts | SysEx | **Not decoded** (variable length); decoding stops at the first one | `parse_event_body` raises; plan |
+| `MMidiSysex` v0 | In parts | SysEx | **Not decoded** (variable length); decoding stops at the first one | `parse_event_body` raises |
 | `MScoreEvent` v1 | In parts, as framed objects | Score symbols and text, including expression-map articulation texts and Cubase 16 lyrics (`ScLyricAttrib`) | Stepped over; layout partly found (section 4.14) | BBCSO 669, vocalfun 69 |
 | `MParamEventCurveRationalBezier` (`MParamEventCurveBase`) v0 | In controller and pitch-bend property `cuOb` | The curve shape between two stored points | Detected; not rendered | c24–c26, Ditty |
 | `CmAttribCollection`, `ScAttrib`, `ScTextAttrib`, `ScLyricAttrib`, `ScCommonAttrib` | In property `ScAr` of notes, score events and chord events | Score attributes: articulations, lyrics (Omnivocal), chord data | Not decoded | Beat003vs, BBCSO, vocalfun |
@@ -325,7 +326,7 @@ High for the header, chunks, strings, the object framing, identities and back-re
 | `ChordData` (`ScAttrib`) v3 | In the chord event's `ScAr` | Chord type data | Hypothesis only | check, 2026-11-22 |
 | `MScaleEvent` (`MMidiNote`, `MMidiEvent`) v0 | In `MChordTrackNode` | Scale events (chord track scale lane) | Not decoded | GA |
 | `MPatternEvent` v0 (15.0.30+) | In drum and pattern tracks | A Pattern Editor part: named records `Start`, `Length`, `priority`, `vertical`, `patternNr` | Detected; reported as skipped | indy 40, seqtest 2, vocalfun 1 |
-| `PatternEditorProjectData` | Arrangement | Last scale and root key | Not read | plan, phase 4 |
+| `PatternEditorProjectData` | Arrangement | Last scale and root key | Not read | first investigation |
 | `AXtProjectTrackEvent` (15+) | Track list | ARA track (for example Synthesizer V); the notes live in the plug-in | Not read | vocalfun, GA, Beat003vs |
 | `MAudioTrackEvent`, `MAudioEvent`, `MAudioPartEvent`, `MAudioPart`, `MAudioTrack`, `PAudioClip`, `AudioFile`, `AudioCluster`, `MHitPointEvent`, `PPool`, `FNPath` | Arrangement | Audio tracks, events, the pool, file paths, hit points | Detected; reported as skipped | indy (1,681 hit points), BBCSO |
 | `MAutomationNode`, `MAutomationTrackEvent`, `MAutomationTrack`, `MParamEvent` | Under track events | Automation lanes | Not read | `tree` |
@@ -369,7 +370,7 @@ PArrangement
 └─ ProjectLyricsSettings
 ```
 
-**VERIFIED** by `cpr_inspect.py tree` on c02 and c23 (check, 2026-11-22) and the plan's "Arrangement structure". The reader doesn't depend on this shape beyond the parent/child links it names. It finds track events, parts, tempo, signatures and markers by class anywhere in the tree.
+**VERIFIED** by `cpr_inspect.py tree` on c02 and c23 (check, 2026-11-22). The reader doesn't depend on this shape beyond the parent/child links it names. It finds track events, parts, tempo, signatures and markers by class anywhere in the tree.
 
 ### 4.2 Node header: `MListNode` and `MMidiPart`
 
@@ -395,22 +396,22 @@ Both a track's `MListNode` and a part's `MMidiPart` start with the same header:
 
 **Track event classes read**: `MInstrumentTrackEvent`, `MMidiTrackEvent`, `MDrumTrackEvent` (`TRACK_EVENTS`). **VERIFIED.**
 
-- **Name**: the first field of the track's `MListNode`. **VERIFIED**: GA, Ditty and indy names match their DAWproject tracks (plan).
+- **Name**: the first field of the track's `MListNode`. **VERIFIED**: GA, Ditty and indy names match their DAWproject tracks (first investigation).
 - **Order**: the reader orders tracks by file position. **INFERRED** to be Project window order. Tier 2 gives `Lead` before `MIDI 01` as created (`test_tier2_midi_track_channel`), but no fixture reorders tracks.
 - **Time base**: the u32 after the name in the `MListNode` (section 4.2). In the fixtures, c26's Lead track, d8's track and one of d8 baseline's are linear. **VERIFIED** (`track_time_base_linear`, `test_tier3_linear_time_base_track_imported_through_the_tempo_ramp`).
 - **Mute and solo**: a u32 **channel state flags** word in the mixer-channel object. Bit 0 = solo, bit 2 = mute. **VERIFIED** on c14, c17s, c17m, c18fm and GA's two muted tracks. Every instrument and MIDI track in every fixture yields a value with only those bits (`test_state_flags_every_fixture_track`). It is located by structure, not by name (`state_flags_offset`):
   - `MInstrumentTrack` (v9–v11): the flags follow the **last** MIDI input *port record* in the body's final 512 bytes. A port record is `00 03` · C string id · `00 00` · C string name. For the default input both strings are "All MIDI Inputs".
     - What follows the flags varies: a u16 count (0 or 1) with optional BOM strings (Ditty's Groove Agent names its pattern), 14 bytes and `FF`×8; a u32 count and the track's own name (BBCSO, 15.0.10); or `FF FF FF FF 00 00 00 00` (Beat003vs).
     - v11 (Cubase 16) appends a short `FAttributes` object.
-    - **VERIFIED** (plan, spot-test fixes; tests).
-  - `MMidiTrack` (v7, v8): the body starts with the output port (`00 03` · id · 4 bytes · name), then the input port record, then a u32 (1 for c17's track on channel 2), then the flags. **VERIFIED.** Whether that u32 is the MIDI channel is **UNKNOWN**. The plan wrote "v8, Cubase 16 only", but v7 in argontest003 (13) and in 15 decodes the same way (check, 2026-11-22).
+    - **VERIFIED** (first investigation; tests).
+  - `MMidiTrack` (v7, v8): the body starts with the output port (`00 03` · id · 4 bytes · name), then the input port record, then a u32 (1 for c17's track on channel 2), then the flags. **VERIFIED.** Whether that u32 is the MIDI channel is **UNKNOWN**. v7, in argontest003 (13) and in 15, decodes the same way as v8 (check, 2026-11-22).
 - **`SoloFlag`**: a mixer record (C-string name `SoloFlag`, type 1, i64). It is 1 when an instrument track is **muted**, and a `Solo` record appears when soloed. **VERIFIED** on c13 and c14 (`test_tier2_mixer_solo_flag_record_follows_mute`). Treated as a secondary copy; the flags word is primary.
 - **MIDI channel**: stored per event, not read from the track (section 4.6). A MIDI track on channel 2 writes channel byte 1 into each event; instrument tracks write 0. **VERIFIED** (c17).
 - **MIDI Modifiers**:
   - Layout. Each track event body holds `TrackParaEffect` named-record objects. Those named "MIDI Modifiers" hold a `PDuplicator` parameter tree: Transpose, Velocity Shift, Delay, Length Compression, Velocity Compression, Channelizer, Scale and others. They sit in slots by `Index`. **VERIFIED** (GA).
   - Integer parameters. Each is a named record of type 2, sub-kind 6, holding `Value`, `Min` and `Max` records (section 2.5). **VERIFIED.**
   - Transpose. Every GA track has slot 0 with Transpose 0. Prologue 01 also has slot 1 with **Transpose 24**, and Cubase's MIDI export plays Prologue 24 semitones up. **VERIFIED** (`test_ga_whole_song_matches_cubase_midi_export`).
-  - Bypass state, negative values and the Inspector's own Transpose field are **UNKNOWN** (plan; planned fixtures c31 and c32 were never received).
+  - Bypass state, negative values and the Inspector's own Transpose field are **UNKNOWN** (fixtures c31 and c32, section 7 Q7, were never received).
 - **Disabled tracks** (Cubase's Disable Track, which is not mute):
   - Where. The track event (`MInstrumentTrackEvent`, `MMidiTrackEvent`, `MDrumTrackEvent`, `MAudioTrackEvent`) holds a property list (section 2.5) straight after its `MListNode` child, ending where the mixer object starts. A disabled track has the property `noit` (on disk `6e 6f 69 74 00 01` then an i64; `cf._props` returns it under the reversed key `'tion'`) with the value **1**. **VERIFIED** (check, 2026-11-23) on same-project enabled/disabled pairs for all four track classes: instrument (d1 and d5, d10 and its baseline), MIDI (d6), audio (d9, d10) and drum (d7), Cubase 16.0.5.
   - The test is "equals 1", not "present". A track that was disabled and then re-enabled keeps the property with value **0** (d5), and a track never toggled has none. d0's track B already has 0, so it was toggled before d0 was saved. **VERIFIED.**
@@ -486,10 +487,10 @@ Both a track's `MListNode` and a part's `MMidiPart` start with the same header:
 Evidence for this layout:
 
 - **VERIFIED** for the layout in general (`parse_event_body`; tier 1–3 tests). Pitch bend `3C 10` decodes to 2108 = −6084 from centre, as exported (c24, c25). Program change: program 31 (c25).
-- **VERIFIED** for the note mute flag: all 2,399 flagged notes on GA's kit are absent from Cubase's MIDI export, and all 2,548 unflagged ones are present. 5,019 flagged notes exist across the fixtures (plan; check).
+- **VERIFIED** for the note mute flag: all 2,399 flagged notes on GA's kit are absent from Cubase's MIDI export, and all 2,548 unflagged ones are present. 5,019 flagged notes exist across the fixtures (first investigation; check).
 - **VERIFIED** for the tail byte: it equals the release velocity derived from `OffV` in all 17,464 notes where `OffV` > 0. It is 0 in all 2,923 notes where `OffV` = 0.0 (check, 2026-11-22).
 - **UNKNOWN** for the other 16 tail bytes: they are zero except in 105 notes (Ditty 76, Beat003vs 25, argontest003 4), where the first 8 bytes form a small f64 (for example 9.707, −7.68, 23.565).
-- **Fractional ticks**: positions and lengths are f64 and can be fractional (for example 102.953). Cubase rounds them on MIDI export. **VERIFIED** (plan, phase 2).
+- **Fractional ticks**: positions and lengths are f64 and can be fractional (for example 102.953). Cubase rounds them on MIDI export. **VERIFIED** (first investigation).
 - **Out-of-range values**: stored values aren't clamped. The orchestral project has one channel-pressure value of 201. **VERIFIED.**
 
 **Event properties seen** (census of 32,865 events in 52 fixtures, check 2026-11-22):
@@ -503,7 +504,7 @@ Evidence for this layout:
 | `ncda` (`adcn`) | notes | i64 | `0x20_0000_0000` in 16,685 notes. Otherwise the high u32 is 9–105 and the low 16 bits often equal the pitch. **UNKNOWN** |
 | `VOCE` (`ECOV`) | notes | i64 | 0–7, Ditty only (375 notes). **INFERRED**: a voice number |
 | `cuTy` (`yTuc`) | controllers, pitch bend | i64 | 1 or 3. The 12 events with 3 match the 12 `cuOb` objects. **INFERRED**: curve type |
-| `cuOb` (`bOuc`) | controllers, pitch bend | object | `MParamEventCurveRationalBezier`: the curve shape to the next point. Cubase renders the curve on export (c24: 2 CC1 and 12 pitch-bend points stored; 36 and 251 messages exported). **VERIFIED** (plan) |
+| `cuOb` (`bOuc`) | controllers, pitch bend | object | `MParamEventCurveRationalBezier`: the curve shape to the next point. Cubase renders the curve on export (c24: 2 CC1 and 12 pitch-bend points stored; 36 and 251 messages exported). **VERIFIED** (first investigation) |
 | `rAcS` (`ScAr`) | notes, score events, chord events | object (`0x22`) | `CmAttribCollection` of score attributes: articulation techniques (BBCSO: `pt.spiccato`, `PlaybackTechniqueID`), Omnivocal lyric text (`ScTextAttrib`, Beat003vs: "Kettles[k eh]"), `ChordData` |
 | two non-text keys (bytes `C2 CA D3 C6`, `C8 CD D0 CD`) | notes in Beat003vs, vocalfun (132) | `CmString`, i64 | The string is an Omnivocal syllable with phonemes ("Tea[t iy]") or empty; the int is always 1 |
 | `STSt`, `STLe` | notes, vocalfun only | f64 | **UNKNOWN** |
@@ -578,7 +579,7 @@ Evidence for this layout:
 
 ### 4.10 Markers
 
-- The marker track's `MListNode` holds its name ("Markers"), header fields, a u32 count, then `MMarkerEvent` / `MRangeMarkerEvent` objects. **VERIFIED** (c23 hex; plan).
+- The marker track's `MListNode` holds its name ("Markers"), header fields, a u32 count, then `MMarkerEvent` / `MRangeMarkerEvent` objects. **VERIFIED** (c23 hex).
 - Marker body: BOM string name · u32 id · u16 (0) · f64 start · f64 **length** (ticks; 0 for a plain marker). A range marker ends at start + length. **VERIFIED**: indy's six contiguous 32-beat sections each end where the next starts (`test_indy_range_markers_are_contiguous_sections`), and c23's cycle marker "Intro" covers bars 1–3 (0 + 12 beats).
 - Markers have a property list (`FAttributes` child); not read.
 - Cubase's MIDI export writes plain marker meta events at each start, including the start of a range. **VERIFIED** (c23, BBCSO).
@@ -586,7 +587,7 @@ Evidence for this layout:
 ### 4.11 Display bar offset
 
 - `PArrangeSetup`, i32 at body offset 84 (v8 and v9, both containers). 0 normally; −1 when the project shows a blank bar before bar 1 (c02-1). Ditty −3, indy −1, GA 0, Beat003vs −2, Scaler3Test −3. **VERIFIED** (`display_bar_offset`; `test_display_bar_offset`).
-- **The absolute timeline is unaffected, and Cubase's MIDI export ignores the offset.** Ditty's six-beat pickup sits at absolute beat 6, before its displayed bar 1 (beat 12), and its export has it at beat 6. **VERIFIED** (plan, phase 2).
+- **The absolute timeline is unaffected, and Cubase's MIDI export ignores the offset.** Ditty's six-beat pickup sits at absolute beat 6, before its displayed bar 1 (beat 12), and its export has it at beat 6. **VERIFIED** (first investigation).
 
 ### 4.12 Chord track (not read; hypothesis)
 
@@ -608,17 +609,17 @@ The reader only reports "Chord track events are not imported". The rest of this 
 
 | Material | What is known | Status |
 | --- | --- | --- |
-| Pattern Editor parts | `MPatternEvent` placements hold named records `Start`, `Length` (ticks), `priority`, `vertical`, `patternNr` (an index into a pattern bank). Definitions are named records elsewhere (`Lanes`, `LaneInfo`, `NrOfSteps`, `Steps`, `Velocity`, `StepResolution`, `ActivePattern`), probably in the track's mixer object | **VERIFIED** (indy strings, check 2026-11-22; plan, phase 4). Not decoded. indy loses 644 drum notes that Cubase's export renders |
+| Pattern Editor parts | `MPatternEvent` placements hold named records `Start`, `Length` (ticks), `priority`, `vertical`, `patternNr` (an index into a pattern bank). Definitions are named records elsewhere (`Lanes`, `LaneInfo`, `NrOfSteps`, `Steps`, `Velocity`, `StepResolution`, `ActivePattern`), probably in the track's mixer object | **VERIFIED** (indy strings, check 2026-11-22; first investigation). Not decoded. indy loses 644 drum notes that Cubase's export renders |
 | Drum Track (16) | `MDrumTrackEvent`, same mixer object as an instrument track | Name and flags **VERIFIED**; its pattern part is skipped |
 | Omnivocal lyrics | Per note: `ScAr` with `ScTextAttrib` objects, and a hashed-key `CmString` with syllable and phonemes | **VERIFIED** to exist (Beat003vs, vocalfun); not imported |
 | Cubase 16 score lyrics | `MScoreEvent` with `ScLyricAttrib` in parts (vocalfun: 69) | **VERIFIED** to exist; stepped over |
 | Which Cubase has which lyrics | The final Omnivocal and its lyrics feature are Cubase 16 only; Cubase 15 doesn't support them. Beat003vs (15.0.30) was made with the Omnivocal beta, vocalfun (16.0.5) with the final version | **VERIFIED** (owner, 2026-12-12) |
-| ARA tracks | `AXtProjectTrackEvent`; the notes live inside the plug-in | **INFERRED** (plan, phase 4); not read, and not reported separately |
+| ARA tracks | `AXtProjectTrackEvent`; the notes live inside the plug-in | **INFERRED** (first investigation); not read, and not reported separately |
 | Audio | Audio tracks, events, pool, paths, hit points, fades, warp | Detected and reported as skipped |
 
 ### 4.14 Expression maps and articulations
 
-These findings are from this document's checks on BBCSO (check, 2026-11-22). The plan recorded the location as "not investigated".
+These findings are from this document's checks on BBCSO (check, 2026-11-22).
 
 - **Definitions** are named-record trees under `PInstrumentPool` (183 records there, and 249 in further named-record trees). They are `PSoundSlot` entries with `remote` (`PSlotThruTrigger`), `action` (`PSlotMidiAction` with `POutputEvent` status, data1, data2), a note changer, `name` (for example "Legato"), `color`, `slotType` and `visualIndexes`. There is no expression-map class. **VERIFIED.**
 - **Placed articulations in parts** are `MScoreEvent` objects written framed among the part's events:
@@ -631,7 +632,7 @@ These findings are from this document's checks on BBCSO (check, 2026-11-22). The
 
 ### 4.15 What the reader applies, and what it deliberately doesn't read
 
-**VERIFIED** (`import_cubase.py`; plan, phase 3 and decisions).
+**VERIFIED** (`import_cubase.py`).
 
 | Applied | Deliberately not read (reported) |
 | --- | --- |
@@ -679,11 +680,11 @@ The local orchestral file was saved by 16.0.5 (its `Version` archive says so) an
 
 ### 5.3 Per-save noise
 
-Two saves with no edits (c08 → c09) differ in 53–66 bytes (plan). The differences are named-record identities, the project's own file name in an `FNPath`, and a GUID string in `WindowLayouts`. **VERIFIED** (check, 2026-11-22). Single-field edits alter a similar number of bytes. Diffs between fixtures must filter this noise (`cpr_inspect.py diff` prints the owning object for each change).
+Two saves with no edits (c08 → c09) differ in 53–66 bytes (first investigation). The differences are named-record identities, the project's own file name in an `FNPath`, and a GUID string in `WindowLayouts`. **VERIFIED** (check, 2026-11-22). Single-field edits alter a similar number of bytes. Diffs between fixtures must filter this noise (`cpr_inspect.py diff` prints the owning object for each change).
 
 ### 5.4 Privacy note
 
-The arrangement stores the project's own path and file name (`FNPath`), media paths, and a machine GUID (`ComputerGuid`). **VERIFIED.** The plan's decision 3 accepted this for the committed fixtures.
+The arrangement stores the project's own path and file name (`FNPath`), media paths, and a machine GUID (`ComputerGuid`). **VERIFIED.** The owner accepted this for the committed fixtures (2026-11-15).
 
 ### Confidence and evidence (section 5)
 
@@ -715,30 +716,30 @@ High for the replace-by-rename pattern on this Mac: it was seen on every save of
 | Area | Cubase's MIDI export | Our reading | Label and evidence |
 | --- | --- | --- | --- |
 | Notes, positions, velocities | — | Match exactly on indy's four tracks in [3, 196) (663 notes), and on every track of GA's whole-song export (3,909 notes) | VERIFIED (`test_indy_export_matches…`, `test_ga_whole_song_matches…`) |
-| Fractional ticks | Rounded to whole ticks | Kept as fractions | VERIFIED (plan) |
+| Fractional ticks | Rounded to whole ticks | Kept as fractions | VERIFIED (first investigation) |
 | Muted notes | Left out | Left out | VERIFIED (GA kit 2,399) |
 | Muted parts and tracks | No events for them | Kept, marked muted | VERIFIED (GA muted tracks absent from export) |
 | Note tails past the part end | Kept (indy Texture Bed: 2 notes one beat longer) | Cut at the visible part end (project-wide clip-edge policy) | VERIFIED; policy deferred (roadmap) |
 | Release velocity when `OffV` = 0 | Note-on with velocity 0 (release 0): 39 of 46 matched Ditty notes; the other 7 show 64 | Note-off with velocity 1, from `round(1 + 126 × 0)`; the tail byte stores 0 | INFERRED (check, 2026-11-22). Minor; see Q5 |
 | Default release | 64 (Groove Agent tracks often 100, as stored) | From `OffV`, so the same | VERIFIED (GA export: kit 100, others 64) |
-| Controller and pitch-bend curves | Rendered as dense messages (c24: 36 CC1 and 251 bends) | Stored points only (2 and 12), with a warning | VERIFIED (plan, decision 6) |
-| Tempo ramps | A step every beat | A step every beat at the midpoint tempo, within about 0.02 BPM of Cubase's steps; GA identical | VERIFIED (plan; `DAWPROJECT_OTHER_PAIRS_FINDINGS`) |
+| Controller and pitch-bend curves | Rendered as dense messages (c24: 36 CC1 and 251 bends) | Stored points only (2 and 12), with a warning | VERIFIED (first investigation) |
+| Tempo ramps | A step every beat | A step every beat at the midpoint tempo, within about 0.02 BPM of Cubase's steps; GA identical | VERIFIED (first investigation; `DAWPROJECT_OTHER_PAIRS_FINDINGS`) |
 | Display offset | Ignored (absolute timeline) | Ignored; recorded | VERIFIED (Ditty pickup) |
 | Track transpose (MIDI Modifiers) | Applied | Applied (summed over slots) | VERIFIED (GA Prologue +24) |
 | Velocity shift, delay, other modifiers | **UNKNOWN** whether applied | Not applied; reported | — |
 | MIDI inserts (Arpache 5 etc.) | Rendered only with Export Inserts on | Not rendered | INFERRED (Ditty findings; export settings unconfirmed) |
 | Pattern Editor parts | Rendered as notes (indy: 644 drum notes) | Skipped | VERIFIED |
 | Expression-map articulations | Text events at each text-type articulation | Not imported | VERIFIED (BBCSO, section 4.14) |
-| Cycle markers | A marker at the start only | Start, plus a closing "name \|" marker (decision 4) | VERIFIED (c23) |
+| Cycle markers | A marker at the start only | Start, plus a closing "name \|" marker at the end, unless another marker or range starts there | VERIFIED (c23) |
 | Linear-time-base tracks | Exported, seconds converted at the tempo as saved | Imported the same way; a Source Info note names the track | VERIFIED (c26 and d8 baseline, note for note) |
-| Chord track | **UNKNOWN** (the plan expects it is not voiced unless converted to MIDI) | Skipped | — |
+| Chord track | **UNKNOWN** (expected: not voiced unless converted to MIDI) | Skipped | — |
 | Instrument stack naming | Stack name ("Instrument Stack 01") | Same | VERIFIED (c18is) |
 
 Cubase's **DAWproject** export, for comparison:
 
 - It keeps muted notes without marking them.
 - It reduces tempo ramps to one step at each ramp's end, while keeping positions in seconds, so positions drift after a ramp.
-- It omits controllers and pitch bend.
+- It omits controllers and pitch bend. Steinberg [confirmed in its forum](https://forums.steinberg.net/t/issue-dawproject-export-missing-midi-cc64-sustain-events-cubase-15-pro/1023436) that the export doesn't support MIDI controllers or note expression yet.
 - It rounds positions through seconds.
 
 **VERIFIED** (Ditty and other-pairs findings; GA tempo verified by the owner in Cubase, 2026-11-16).
@@ -753,8 +754,9 @@ High for the rows marked VERIFIED, which rest on exact comparisons in tests. The
 
 Each question says what would settle it. Where a Cubase experiment helps, it gives exact steps.
 
-**Conventions for all experiments** (from the plan's fixture rules):
+**Conventions for all experiments** (the same as for the c-series):
 
+- Change **one** thing per file. Start from an empty project with no template, 120 BPM, 4/4, unless the steps say otherwise.
 - Use Cubase 16.0.5 unless stated.
 - Save into a neutral folder with no audio.
 - Use **Save As** a new name for each step; never save over a previous file.
@@ -805,7 +807,7 @@ Each question says what would settle it. Where a Cubase experiment helps, it giv
 
 ### Q6. Cubase 13 and 14 correctness
 
-**Settled by.** Real projects from 13 and 14 **with MIDI parts**, each with a MIDI export made from the same version and the same session (plan, decision 2). argontest003 already decodes, but has no export. A 14 project with parts doesn't exist yet.
+**Settled by.** Real projects from 13 and 14 **with MIDI parts**, each with a MIDI export made from the same version and the same session. argontest003 already decodes, but has no export. A 14 project with parts doesn't exist yet.
 
 1. In Cubase 13 (and separately in 14), open a real project with MIDI parts, tempo changes and markers.
 2. Without changing anything, Save As `q6-cb13.cpr` (`q6-cb14.cpr`). Export MIDI from that version.
@@ -813,15 +815,15 @@ Each question says what would settle it. Where a Cubase experiment helps, it giv
 
 ### Q7. The tier 4 material that was never received
 
-The plan's fixture catalogue c27–c34 specifies these; the steps are as written there:
+Each changes one thing in the file before it, starting from c26, and needs a MIDI export, except c34:
 
-- c27: lanes and takes (comping)
+- c27: record two takes over the same bars in lanes, with one take active (comping)
 - ~~c28: Disable Track~~ and ~~c29: hidden track~~: answered by the DTracks fixtures (section 4.3, 2026-11-23)
-- c30: one-bar drum pattern
-- c31: Inspector Transpose +12
-- c32: velocity shift +20
-- c33: Arpache 5, exported twice
-- c34: chord track (Q2 supersedes it)
+- c30: a Pattern Editor part on a drum track, one bar, kick on 1 and 3, snare on 2 and 4 (Q12 has the rest of the pattern series)
+- c31: track transpose +12 in the Inspector, on the first track
+- c32: MIDI Modifiers, velocity shift +20
+- c33: Arpache 5 as a MIDI insert on the first track. Export twice: Export Inserts off (`c33.mid`) and on (`c33-inserts.mid`)
+- c34: a chord track with two chord events, not converted to MIDI (Q2 supersedes it)
 
 Add one step: **c32b**, the MIDI Modifiers slot bypassed with Transpose +12 left in it. That settles the bypass question in section 4.3.
 
@@ -862,35 +864,35 @@ These need no experiment unless a feature needs them:
 
 `VOCE` (Ditty only) and the tail f64 might be checked by asking the owner what Ditty uses (voices in the Score Editor? note detune?) before designing an experiment.
 
-### Q12. Other open items from the plan
+### Q12. Other open items
 
-- Pattern Editor rendering (decision 8, phase 4): its fixture requests are listed in the plan.
-- Controller curve shapes: decode `MParamEventCurveRationalBezier` and decide the rendering density (decision 6).
+- **Pattern Editor parts as notes.** The aim (owner, 2026-11-15) is to render them as accurately as possible from their start bars, including lanes of different lengths, with random events rendered as if played: a best effort first, then improve it.
+  - Cubase 14 has drum patterns only; 15 and later also have melodic ones. Whether those are stored differently is **UNKNOWN**.
+  - To check against: indy's MIDI export has its patterns rendered (Drum Core 596 notes, Drum Core = 48), and seqtest has a drum and a melodic pattern track.
+  - Fixtures needed, each with a MIDI export: a one-bar drum pattern with kick on 1 and 3; snare added on 2 and 4; one step's velocity changed; the step resolution changed; the pattern length changed; lanes of different lengths; a second pattern placed after the first; a muted pattern part; swing and any per-step extras in use (repeats, probability, conditions). Then the same for a melodic pattern.
+- Controller curve shapes: decode `MParamEventCurveRationalBezier` and decide the rendering density. Deferred by the owner (2026-11-15); Cubase's own export density is in section 6.2.
 - Lyrics import: Omnivocal `ScTextAttrib` and Cubase 16 `ScLyricAttrib` (scope to agree).
-- Inactive material rules (plan, "Current arrangement vs everything stored"): pending Q7 (lanes and takes). Disabled and hidden tracks: settled, section 4.3.
+- Inactive material (import only what plays, and report the rest): pending Q7 (lanes and takes). Disabled and hidden tracks: settled, section 4.3.
 
 ---
 
-## 8. Where the plans, the code and the evidence disagree
+## 8. Where the code comments and the evidence disagree
 
 None of these changes what the reader imports today, except where noted.
 
-1. **`MMidiPart` header (closed 2026-11-23).** Code and plan describe it as "uW, u32, uW (unknown)". The evidence shows u32 time base · W-byte tempo reference · W-byte signature reference (section 4.2), the same byte count. It matters for linear parts, where an f64 replaces the references and the current code reports a problem.
-2. **Linear time base (closed 2026-11-23).** The `PartEvent` docstring and the plan say "the part body layout differs; not decoded". The only difference is the header; the events then decode in seconds (c26, section 4.7).
-3. **Tempo and signature tracks "inside the I/O folder".** The plan, the `folder_path` docstring and `test_tempo_track_found_inside_or_outside_folders` read their byte position as folder placement ("GA has them loose; the other fixtures have tempo and signature inside the I/O folder").
+1. **`MMidiPart` header (closed 2026-11-23).** The code described it as "uW, u32, uW (unknown)". The evidence shows u32 time base · W-byte tempo reference · W-byte signature reference (section 4.2), the same byte count. It matters for linear parts, where an f64 replaces the references and the current code reports a problem.
+2. **Linear time base (closed 2026-11-23).** The `PartEvent` docstring said "the part body layout differs; not decoded". The only difference is the header; the events then decode in seconds (c26, section 4.7).
+3. **Tempo and signature tracks "inside the I/O folder".** The `folder_path` docstring and `test_tempo_track_found_inside_or_outside_folders` read their byte position as folder placement ("GA has them loose; the other fixtures have tempo and signature inside the I/O folder").
    - The evidence: in all 52 files checked, the `MTempoTrackEvent` is written inline at the first node header that references it. That is "Stereo Out" in the I/O folder for most files, and the chord track node in GA (section 2.4).
    - So the position says nothing about where the user put the track. The reader finds them by class, so imports are unaffected. The test asserts a fact about byte positions, not about folders.
 4. **ROOT strings.** The `_pstring` docstring says ROOT names "end `\0` only". In the fixtures they have no terminator at all (section 2.2).
 5. **MIDI Modifiers record.** The `_param_value` docstring says "`00 | u16 0x0206 | u32 3`". The bytes are the name's NUL, then u16 type 2 (container), u16 sub-kind 6, u32 count 3 (section 2.5). The code matches the literal bytes, so behaviour is right.
-6. **Property key spelling.** The plan lists `GLFX` (the on-disk byte order) beside `relP`, `OffV` and `HRDT` (the reader's reversed order). The code docstring calls the score-attribute key `ScAr` (on-disk), while the reader's dictionary key is `rAcS`. This document gives both forms (section 4.6).
-7. **Channel pressure.** The `DATA_BYTES` comment says channel pressure is "assumed, no fixture". The plan's spot-test notes and the orchestral project (1,853 events) confirm it.
-8. **`MTimeSignatureEvent`.** The plan lists it among the arrangement's classes. It occurs only as a class name inside the signature track's named-record tree, not as a binary object (section 4.9).
-9. **`MMidiTrack` version.** The plan says "v8, Cubase 16 fixtures only". v7 occurs in 13 and 15 (argontest003 has MIDI tracks) and decodes the same way.
-10. **The orchestral verify file's version.** `test_verify_out_of_range_value_skipped_not_fatal` and `samples/project-cubase-phases/README.md` say 15.0.5. The local copy now reports **16.0.5** (RIFF), consistent with being re-saved during mirror-mode step 0. It still imports 605 notes with the out-of-range warning (check, 2026-11-22).
-11. **Release velocity at 0.** The plan gives `OffV` as (v − 1) / 126, which can't represent 0. Cubase stores 0.0 for a release of 0 (the tail byte is 0) and exports velocity-0 note-offs. The reader produces 1 (section 6.2, Q5).
-12. **`HRDT`.** The plan gives it as "velocity in the same form" ((v − 1) / 126) for notes and value / 128 for aftertouch. Both scalings occur for notes, even within one file (section 4.6). The reader doesn't use it.
-13. **The "Score Editor symbols" warning.** In BBCSO the skipped `MScoreEvent`s are mostly expression-map articulation texts that Cubase exports (section 4.14), not only Score Editor symbols.
-14. **Part events inside a track version (found 2026-11-23, CLOSED).** d8 baseline's "musical" track is on track version v2; its other version (v1) is an `MTrackVariation` holding a part event (a linear part at 2.0 s, 14 notes, named without the "(D)" of the active parts). The active version's parts sit on the track itself; Cubase's editor and its MIDI export (re-exported 2026-11-23 to confirm) show only those. Owner decision: import only the active version. The reader leaves out part events inside an `MTrackVariation`. Seen on one fixture only, so which of several versions is active is not tested beyond this case.
+6. **Property key spelling.** The code docstring calls the score-attribute key `ScAr` (on-disk), while the reader's dictionary key is `rAcS`. This document gives both forms (section 4.6).
+7. **Channel pressure.** The `DATA_BYTES` comment says channel pressure is "assumed, no fixture". The orchestral project (1,853 events) confirms it.
+8. **The orchestral verify file's version.** `test_verify_out_of_range_value_skipped_not_fatal` and `samples/project-cubase-phases/README.md` say 15.0.5. The local copy now reports **16.0.5** (RIFF), consistent with being re-saved during mirror-mode step 0. It still imports 605 notes with the out-of-range warning (check, 2026-11-22).
+9. **Release velocity at 0.** `OffV` is (v − 1) / 126, which can't represent 0. Cubase stores 0.0 for a release of 0 (the tail byte is 0) and exports velocity-0 note-offs. The reader produces 1 (section 6.2, Q5).
+10. **The "Score Editor symbols" warning.** In BBCSO the skipped `MScoreEvent`s are mostly expression-map articulation texts that Cubase exports (section 4.14), not only Score Editor symbols.
+11. **Part events inside a track version (found 2026-11-23, CLOSED).** d8 baseline's "musical" track is on track version v2; its other version (v1) is an `MTrackVariation` holding a part event (a linear part at 2.0 s, 14 notes, named without the "(D)" of the active parts). The active version's parts sit on the track itself; Cubase's editor and its MIDI export (re-exported 2026-11-23 to confirm) show only those. Owner decision: import only the active version. The reader leaves out part events inside an `MTrackVariation`. Seen on one fixture only, so which of several versions is active is not tested beyond this case.
 
 ---
 
