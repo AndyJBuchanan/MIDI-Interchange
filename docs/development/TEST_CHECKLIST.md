@@ -14,19 +14,7 @@ Sample files are in `samples/`. Start each section with **File ▸ New**. On Win
 
 ## Being tested now
 
-### `feature/track-drag-out`
-
-The arrow on each track header, **Save This Track…** and **Save Track Ranges…** in the track menu (click the colour box). Passed by the owner on the Mac, 2026-12-13.
-
-- [x] Open a project of your own with a part that starts later than bar 1. Drag that track's arrow (beside the controller box) into **Cubase** and drop it at bar 1. One track arrives, named after it, with its parts at the right bars. Do the same in **Reason**.
-- [x] Drag across the ruler to make two ranges, then drag the same arrow again: still the whole track.
-- [x] Open a Reason song with many muted clips, such as `reason-check/Day01-0-3(14).reason`, and drag **Nice Strings** (4 of its 9 clips are muted) into a DAW: only the clips that aren't muted arrive. Press the track's **M** and drag again: the same result. The arrow on **Guide Track**, where every clip is muted, is grey, and its tooltip says why.
-- [x] Open `assembly/seven_tracks_A-G.mid` and drag track A's arrow to a Finder folder: `A.mid`. Click the name, type a new one and, without pressing Return, drag the arrow: the file has the new name.
-- [x] Make the lanes as short as they go (⌥ and the wheel): the arrow moves up beside ✕. Make them tall again: it goes back beside the controller box. It's easy to grab in both places.
-- [x] In `assembly/seven_tracks_A-G.mid`, make two ranges, from 1.1.000 to 5.1.000 (bars 1 to 4) and from 9.1.000 to 13.1.000 (bars 9 to 12), with **Trim leading/trailing silence** off. Under each **Export** setting, open track A's menu and use **Save Track Ranges**: its wording follows the setting, and it's greyed for **Whole workspace**. Save tracks A and B one by one as **(concatenated)**, and import both at bar 1 in a DAW: they line up.
-- [x] Set **Export** to **Ranges · separate files** and save track A's ranges twice to the same folder. The second time, the app lists the files and asks before replacing them, and **Cancel** changes nothing. Do the same with **Save MIDI…**. (On the Mac, only the app asked.)
-- [x] **File ▸ Open & Mirror MIDI/Project File…**, choose a project, and drag one of its tracks out.
-- [x] Open `assembly/bass_part_E_long.mid` and ⌘-click the clip at bar 2 to split it. Drag across the ruler to make a range from 2.1.000 to 3.1.000 (bar 2), and drag that range's arrow into a DAW. Three notes arrive, the first one short, and none of them hangs or runs on. Before this fix there was a fourth, at the very start, that never stopped.
+Nothing at the moment.
 
 ## 1. Dropping files
 
@@ -57,6 +45,8 @@ Open `assembly/seven_tracks_A-G.mid`. Each track repeats its own shape: once a b
 - [ ] Click each range's padlock to lock it, then untick tracks so the first has only A and B, the second only C and D, the third only E and F. What's left out is hatched.
 - [ ] Set **Export** to **Ranges · separate files** and drag the **Drag MIDI out** tile to a Finder folder. Three files arrive: `Range 1.mid`, `Range 2.mid` and `Range 3.mid`.
 - [ ] Drag the arrow at the right of the second range's header to a different folder. Only `Range 2.mid` arrives.
+- [ ] Drag the arrow on track A's header (beside the controller box) to a Finder folder. One file arrives, `A.mid`, with the whole track in it, not just the ranges.
+- [ ] With **Export** still on **Ranges · separate files**, press **Save MIDI…** and save twice to the same folder with the same name. The second time, the app lists the files and asks before replacing them, and **Cancel** changes nothing. On the Mac only the app asked (2026-12-13). On Windows, note whether the save dialog asks a question of its own first.
 - [ ] Set **Export** to **Ranges · rebase & concatenate** and press **Save MIDI…**. The suggested name joins the three range names.
 - [ ] **File ▸ New**, then drop `Range 1.mid`, `Range 2.mid` and `Range 3.mid` one at a time at bar 1. You get six tracks: A and B with their shape once a bar, C and D twice, E and F three times.
 
@@ -67,7 +57,8 @@ Use a project of your own. Listen to each result as well as looking at it.
 - [ ] Drag two or three parts out of Cubase, one at a time, and drop each on its own track here at the right bar. Names and notes are right.
 - [ ] Trim a clip so its edge cuts through a long note, then drag everything into **Cubase** with the **Drag MIDI out** tile. Tracks, positions and sounds are right, the cut note stops at the edge, and nothing hangs.
 - [ ] Drag one range into **Cubase** by its arrow. Only that range arrives, with the right tracks.
-- [ ] Do the last two steps with **Reason**.
+- [ ] Drag a track that starts later than bar 1 into **Cubase** by the arrow on its header, and drop it at bar 1. One track arrives, named after it, with its parts at the right bars.
+- [ ] Do the last three steps with **Reason**.
 - [ ] Open `reason-check/2_assembled_two_channels.mid` and drag it into Reason: the track arrives as two tracks, one for each channel. Here, click the track's colour box ▸ **Export MIDI channel** ▸ **1** and drag it again: one track. Reason may add a **Controller #254** lane, which is a known fault.
 - [ ] Open `reason-check/curves for simplify.reason`. Save it as MIDI twice, without and with **Simplify controller data**, and import both into Reason. The curves match, and the second has far fewer points.
 
