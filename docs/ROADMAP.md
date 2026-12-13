@@ -8,7 +8,7 @@ Updated 2026-12-13.
 
 - **Chord track** (agreed 2026-12-06, for 0.6.0): tag a marker/text track of chord names as a chord track (or read Cubase's own), and export or drag it out as block chords. See [the plan](plans/0.6.0/chord-track.md); earlier notes in the [Cubase chord plan](plans/0.4.0/cubase-chord-track.md). Its actions go on the track menu, on the colour box.
 
-- **Drag handle on the track header** (agreed 2026-12-10, for 0.6.0): a handle on each track header to drag that single track out as MIDI. Today a single track can only be saved to a file. Found while testing the chord track.
+- **Drag handle on the track header** (agreed 2026-12-10, for 0.6.0): a handle on each track header to drag that single track out as MIDI. Today a single track can only be saved to a file. Found while testing the chord track. It also changes **Save This Track…** to save the whole track always, and adds **Save Track Ranges** to the track menu, with a few fixes to Trim and to saving separate files. See [the plan](plans/0.6.0/track-drag-out.md).
 
 - **Range exports leave out empty tracks** (agreed 2026-12-09; its own branch, agreed 2026-12-12; no version set): a track that a range includes is written today even when it has nothing in that range. Leave it out. The agreed plan is on the abandoned chord branch: `git show 8081677:docs/plans/0.6.0/range-export-empty-tracks.md`. It was built there as `a72160d` and passed the owner's testing, but that code also handles chord tracks, so it can't be taken as it is. One of its decisions has since changed: it left whole exports alone, but a track with only muted clips is now to be left out of those too (see Small behaviour changes below).
 
@@ -39,7 +39,7 @@ Updated 2026-12-13.
   - **New Track on a track's only clip:** it looks as if nothing happened, but the track's colour, export channel and mute are reset.
   - **Empty undo step:** clicking a clip or range edge without moving it adds one.
   - **Escape doesn't cancel a clip drag** within the timeline.
-  - **Trim silence drops a lyric at the end:** a lyric exactly at the end of the content is left out of the export.
+  - **Trim silence drops a lyric at the end:** a lyric exactly at the end of the content is left out of the export. Agreed 2026-12-13: to be fixed with the drag handle on the track header.
   - **Restoring a trimmed clip can start it before bar 1:** this happens when the trimmed clip was moved close to bar 1. A whole export then squeezes the early events onto bar 1, some as zero-length notes. To decide: what restoring should do there.
   - **A lyrics or marker track loses its "meta" label:** dragging a clip with notes or controllers across the track, without dropping it there, is enough.
   - **Open… tooltip is out of date:** it mentions only MIDI and DAWproject files, not Cubase or Reason projects.
