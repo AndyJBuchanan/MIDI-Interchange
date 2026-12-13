@@ -1,6 +1,6 @@
 # Roadmap: outstanding work
 
-All outstanding features and fixes, agreed or not, are listed here and only here. Each feature gets its own plan in [plans/](plans) and its own branch when it is picked up. When something is finished, remove it from this list; its plan records how it was done.
+All outstanding features and fixes, agreed or not, are listed here and only here. Each feature gets its own plan in [plans/](plans) and its own branch when it is picked up. When something is finished, remove it from this list. [APP.md](APP.md) says what the app does now, and the [release history](development/RELEASE_HISTORY.md#old-plans) says where to find old plans.
 
 Updated 2026-12-12.
 
@@ -55,6 +55,8 @@ Updated 2026-12-12.
   - **Smaller app:** leave out the Qt plugins the app doesn't use. The notes put the app at about 100 MB and say this could save a lot.
   - **Intel Mac version:** an Intel or universal build. The Mac app runs only on Apple silicon today.
 
+- **Licence file** (noted 2026-11-12): the repository has no licence file. Whether to add one, and which, is still to be decided. A MIT Licence is likely.
+
 - **Export/drag filename decoration** (speculative, 2026-11-16: not sure it's needed):
   - Names are mostly fixed today: a range name, a join of range names such as "Verse + Chorus", or `Range N`.
   - Possible: decoration, at least bar numbers (range start–end) or other distinguishing details.
@@ -96,7 +98,7 @@ Updated 2026-12-12.
   - See [the recorded results](investigation/INTEROP_FINDINGS.md#esc-during-incoming-drags-studio-report-2026-11-12).
 - **Clicking a greyed-out range checkbox:**
   - On an unlocked range, this does nothing for now (agreed 2026-11-12).
-  - A possible change: the click locks the range and applies the change in one step. See [the mute/solo plan](plans/0.2.2/mute-solo.md).
+  - A possible change: the click locks the range and applies the change in one step.
 - **Keys and modifiers:**
   - Review the UI's keyboard shortcuts and drag modifiers as a whole. Shift on clip move/copy now bypasses snap on the source track and preserves original time on another/new track.
 
@@ -105,7 +107,7 @@ Updated 2026-12-12.
 Not planned yet. These options exist, or are planned, in code but have no UI. They're collected here so a settings page can expose them later.
 
 - **Include disabled Cubase tracks** (planned reader option `include_disabled`, default off): see [the plan](plans/0.5.0/cubase-disabled-tracks.md).
-- **Show Markers** (QSettings `show_markers`, default on): the marker row in the timeline header. It also has a toolbar button. See [the timeline management plan](plans/0.3.0/timeline-management.md).
-- **Session persistence:** internal enable/disable setting, default on. Gate session restoration and saving; expose a switch here later if needed. See [the plan](plans/0.3.0/session-persistence.md).
+- **Show Markers** (QSettings `show_markers`, default on): the marker row in the timeline header. It also has a toolbar button.
+- **Session persistence:** internal enable/disable setting, default on. Gate session restoration and saving; expose a switch here later if needed. See [The saved session](APP.md#the-saved-session).
 - **Notes that started before an edge** (`ExportOptions.partial_notes`, default on): they sound from a range or clip-trim edge, or are dropped.
 - **What a drop replaces** (`Placement.compare_full_extent`, default visible edges): a dropped clip replaces one whose trimmed start and end match, or one whose full extent matches.

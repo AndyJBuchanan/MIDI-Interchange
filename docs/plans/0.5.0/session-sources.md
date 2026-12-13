@@ -31,7 +31,7 @@ Source details (file, path, format and version, import time, tempo, warnings suc
 
 ### The solo
 
-- One undo step, like any other mute or solo action. Undo restores the previous solo set, and the mute states that solo overrode, through the existing rules (see [mute-solo.md](../0.2.2/mute-solo.md)).
+- One undo step, like any other mute or solo action. Undo restores the previous solo set, and the mute states that solo overrode, through the existing rules (see [APP.md](../../APP.md#tracks-and-workspace)).
 - If the solo set is already exactly those tracks, nothing changes and no undo step is made. The dialog still closes.
 - Unlocked ranges follow the new solo result, as they do for any solo change.
 - A muted track that's part of the source's set is soloed and exports, as soloing a muted track does today.

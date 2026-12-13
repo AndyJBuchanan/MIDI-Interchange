@@ -34,7 +34,7 @@ Two things hold throughout:
 
 | Operation | Clips | Tracks | Ranges |
 |---|---|---|---|
-| **Mute, solo** (track) | No change | Any solo overrides all mutes, which are kept underneath. Muting a soloed track ends its solo. | Unlocked ranges follow; locked ones don't |
+| **Mute, solo** (track) | No change | Any solo overrides all mutes, which are kept underneath and return when the solo ends. **Clear All Mutes** clears those too. Muting a soloed track ends its solo, and unmuting it doesn't bring the solo back. | Unlocked ranges follow; locked ones don't |
 | **Merge tracks** | All move across, keeping times, trims and mutes. Overlaps stay. | The target keeps its settings; the other track and its settings go | The target's place applies |
 | **Remove track** | Go with it | Settings go too | Stay |
 | **Reorder** | No change | Changes export order, and which of several same-named tracks a drop joins | No change |
@@ -223,10 +223,12 @@ Time is an exact fraction of a quarter note, never ticks or seconds. Ticks are w
 
 - `core/session.py` reads, checks and writes the file. `ui/session.py` decides when, and `main.py` starts it. A `MainWindow` on its own saves nothing.
 - It saves on quit. While you work, it saves changes at most every two minutes, once you have been idle for 15 seconds with no drag or dialog open.
+- Quitting during a drag, during the restore at start-up, or while opened files are still queued waits until that ends, then saves and closes. Anything new that mustn't be interrupted goes in `close_blocked` in `ui/session.py`.
 - `SCHEMA_VERSION` decides whether a file can be read, not the app version. Older versions are upgraded in memory, and the file changes at the next save. A file that can't be read is set aside until a clean quit or the next start, and the app starts empty.
 - **Changing a saved field:** update `RECORDS`, the checks, the upgrade and the tests together. Raise the version if an old file would be read wrongly or refused. First save an old-format file and its exports in `tests/fixtures/`, as for versions 1 and 3.
 - Saving runs on another thread and shares event lists, sources and tempo maps with the live workspace. Replace them; never change them.
 - The session must hold all the music. Original files may be gone, so a reader can't leave anything to fetch later.
+- Uninstalling on Windows leaves the session, on purpose, so reinstalling restores it.
 - Files are in Qt's `AppLocalDataLocation`: `session.json`, `session.running` (there while the app runs, and after a crash), `instance.lock`, `session-rejected-<id>.json` and `mirror-log.txt`. Tests must use temp folders instead.
 
 ### Mirror mode
