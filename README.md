@@ -24,7 +24,7 @@ The current release is **[v0.5.0-pre](https://github.com/AndyJBuchanan/MIDI-Inte
 - **Skip the export step with supported DAW project versions.** Open a Cubase or Reason project straight from its file and take the arrangement from there.
 - **Collect from apps that give MIDI out a clip at a time.** Drag Cubase parts in one by one and drop each on its track at the bar it belongs to.
 - **Round trips.** Send tracks to another app (Staccato.ai, for example), then drop what comes back on one of its tracks: every part lands back on its own track, even when the app has renamed the song.
-- **Hand on exactly what the next app needs.** Mark ranges, choose which tracks each range sends, and drag the result straight into the next app, or into a folder.
+- **Hand on exactly what the next app needs.** Mark ranges, choose which tracks each range sends, and drag the result straight into the next app, or into a folder. Or drag out a single track.
 - **Keep what matters intact.** Notes cut cleanly at range edges with nothing stuck, instrument and controller settings are carried into each range, and lyrics, markers and other MIDI data survive.
 
 ## How to use it
@@ -344,7 +344,7 @@ Key: ✓ works · ◐ works within limits (see notes) · — the app doesn't sup
 | App | Into MIDI Interchange (macOS) | From MIDI Interchange (macOS) | Into (Windows) | From (Windows) | Notes |
 |---|---|---|---|---|---|
 | Cubase 16 | ◐ | ✓ | ☐ | ☐ | Cubase drags out one clip at a time (a Cubase limitation; also true when dragging to the Finder). A drag into Cubase doesn't set its tempo (possibly normal for a drag into an open project); opening the saved file does |
-| Reason 14 | — | ◐ | ☐ | ☐ | Reason doesn't drag MIDI out; open the song directly, or export it as MIDI. Dragging into Reason works, whole and by range, but it splits a track that mixes MIDI channels into one track per channel, and a drag doesn't set its tempo |
+| Reason 14 | — | ◐ | ☐ | ☐ | Reason doesn't drag MIDI out; open the song directly, or export it as MIDI. Dragging into Reason works, whole, by range and by single track, but it splits a track that mixes MIDI channels into one track per channel, and a drag doesn't set its tempo |
 | RapidComposer 6 | — | ☐ | ☐ | ☐ | RapidComposer doesn't drag MIDI out; export a MIDI file instead |
 | Scaler 3 | ◐ | ◐ | ☐ | ☐ | Where it applies, e.g. the main page |
 | Staccato.ai | ✓ | ✓ | ☐ | ☐ | Round trips match tracks even when Staccato renames the song |
