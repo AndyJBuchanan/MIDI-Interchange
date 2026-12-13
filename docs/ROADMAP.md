@@ -12,7 +12,7 @@ Updated 2026-12-13.
 
 - **Range exports leave out empty tracks** (agreed 2026-12-09; its own branch, agreed 2026-12-12; no version set): a track that a range includes is written today even when it has nothing in that range. Leave it out. The agreed plan is on the abandoned chord branch: `git show 8081677:docs/plans/0.6.0/range-export-empty-tracks.md`. It was built there as `a72160d` and passed the owner's testing, but that code also handles chord tracks, so it can't be taken as it is. One of its decisions has since changed: it left whole exports alone, but a track with only muted clips is now to be left out of those too (see Small behaviour changes below).
 
-- **Track menu on the colour pop-up** (agreed 2026-12-07; its own branch, agreed 2026-12-12; no version set): drop the track right-click menu and put its actions on the colour pop-up, with three small dots on the colour box to show it's a menu. Right-clicking a track header opens the same pop-up. Mute, Move Up and Move Down leave the menu, as the header already does them. The detailed decisions are on the abandoned chord branch, under "Part C: decisions": `git show 8081677:docs/plans/0.6.0/chord-track.md`. It was built there as `321b48a`, and the owner tested and liked it, but that code also moves the chord actions, so use it as a reference. The chord track's actions go on this menu when that feature is built.
+- **Track menu on the colour pop-up** (agreed 2026-12-07, for 0.6.0; its own branch, agreed 2026-12-12): drop the track right-click menu and put its actions on the colour pop-up, with three small dots on the colour box to show it's a menu. Right-clicking a track header opens the same pop-up. See [the plan](plans/0.6.0/track-menu.md). The chord track's actions go on this menu when that feature is built.
 
 - **Small behaviour changes** (agreed 2026-12-12, no version set): found while writing [APP.md](APP.md), which describes what the app does now and needs updating with each one.
   - **Markers in muted clips:** hide them from the marker row. Today they show there but don't export.
@@ -52,6 +52,8 @@ Updated 2026-12-13.
   - **Range header text is too dim:** it should be closer in brightness to the drag handle.
   - **Track tooltip shows too much on big Cubase projects:** for example, the names of 100 disabled tracks. Show only what's important; Source Info has the rest.
   - **Separate files, when only one is written:** the file is named after every range ("Range 1 + Range 2.mid") though it holds only one. Suggested: name it after the range it holds. Today this happens when the other ranges include no tracks; leaving out empty tracks (agreed, above) would make it more common.
+
+- **Scroll while reordering tracks** (2026-12-13): dragging a track's ⋮⋮ handle doesn't scroll the track list, so moving a track a long way takes several drags. Scroll when the drag reaches the top or bottom edge. Found while planning the track menu, which removes Move Up and Move Down.
 
 - **GitHub Actions build for the Windows app** (2026-12-06): build the Windows release on GitHub instead of by hand on the Windows PC. The owner has this working in the `MazieSaver2` project (`../MazieSaver2`), which is the reference. Open points for the plan: how it fits the release skill's "both platforms build one named commit" rule, signing and secrets (kept out of the repository), and whether the workflow also runs the test suite.
 
