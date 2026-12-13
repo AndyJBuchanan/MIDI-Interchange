@@ -18,9 +18,11 @@ This file is `AGENTS.md`, the name coding agents look for. `CLAUDE.md` is a one-
    - The plan includes the filled-in table.
    - "Plan this" means a written plan only. Read code only as far as the plan needs, and make **no code edits** until the owner has agreed the plan and says to implement. If edits were made by mistake, discard them when told.
    - Planning is done with the most capable model. Find the design questions and put them to the owner before any code is written: problems found while coding are expensive.
+   - **Before the build, a fresh session reviews the plan,** looking only for missing cases. It reads the plan, [docs/APP.md](docs/APP.md) and the code, and changes nothing. What it finds goes to the owner as questions.
 3. **Implement and test**, on a feature branch (see below), only when the owner says to build.
-   - Building is normally done in a **separate session on a cheaper model** (Sonnet), from the agreed plan. A planning session offers to hand over with a complete brief. It doesn't start building itself.
+   - Building is normally done in a **separate session, from the agreed plan, on the right model for the implementation's complexity**: not automatically a cheaper one. The brief says which model it recommends and why, and the owner confirms. A planning session offers to hand over with a complete brief. It doesn't start building itself.
    - A build session builds the plan. It doesn't fix or change anything beyond it without discussion or a direct instruction.
+   - **Stop after two failed fixes in the same area,** or when a fix would reverse an agreed decision. Go back to the design with the owner. Don't try a third fix.
 4. **Manual test** by the owner, usually. Manual checks go in [docs/development/TEST_CHECKLIST.md](docs/development/TEST_CHECKLIST.md) under **Being tested now**, headed with the feature's branch. The owner ticks the boxes. After the feature merges, keep only the steps worth repeating every release.
    - The rest of that checklist is run once, when a release is ready to publish. Don't ask for it before then, or treat its empty boxes as gaps: the owner uses the app for real work all the time.
 5. **Commit**, only when the owner says to.
@@ -32,6 +34,7 @@ When a feature is finished, remove it from the roadmap, save anything that only 
 
 - **Do only what the owner asked.** Don't fix, write or commit code unless told directly, or unless it has been discussed and agreed.
 - **Test results are not instructions.** "Checklist uploaded" or "notes are in the file" means: read the notes, summarise what you see, and wait. Don't start fixing.
+- **Answer every comment the owner makes after testing,** one by one, with one of: will fix (once agreed), a question, or disagree and why. Something the owner says they want is a request. Never file it as an "open decision" or a roadmap idea without asking.
 - **The owner's test reports stand.** Take what they say they did as exactly what they did. Don't offer theories that they dropped on the wrong track or clicked the wrong thing. If you can't reproduce a problem, say so plainly. Then make the app report its own reasoning (status bar, preview diagnostics), so the next studio run shows the cause.
 - **Never ask the owner to find old test files** (exports or temp files from earlier sessions). They're transient and usually gone. Build equivalent test data from what's known (`samples/`, screenshots, their notes) and say it's a stand-in. At most, ask them to *keep* files from a *future* run, in the checklist itself.
 - When unsure which of two readings the owner means, ask one short question. Don't act on the one you prefer.
@@ -108,4 +111,5 @@ In release notes, the README, the About box, tooltips and summaries:
 ## Reporting
 
 - Say what was actually done and verified. Report failures with their output. Say when something was skipped or couldn't be confirmed.
+- **Don't claim something is done or checked when it isn't. If you skip or only partly follow an instruction, tell the owner straight away and why.**
 - Don't claim a state you haven't checked, such as a PR's contents, a branch's position or a test result. Check it, then state it.
