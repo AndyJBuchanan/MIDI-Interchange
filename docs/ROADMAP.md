@@ -19,7 +19,7 @@ Updated 2026-12-13.
 
 - **Message for Reason 12.6 songs** (agreed 2026-12-13, no version set): the app refuses them and says they're encrypted, but the one we have isn't. Keep refusing them and asking for a re-save in Reason 13 or later, but don't say they're encrypted. The README's line about Reason 12 and earlier changes with it. Reading them isn't planned: checking that would need a 12.6 song with Reason's own MIDI export ([format notes](investigation/formats/REASON_FILE_FORMAT.md#8-other-open-questions), question 8.1).
 
-- **Lyrics from Cubase projects** (agreed 2026-12-12, no version set): read the lyrics when a `.cpr` project is opened directly. Today the notes come in without them, though lyrics in a MIDI file are kept. The details are still to be planned.
+- **Lyrics from Cubase projects** (agreed 2026-12-12, for 0.6.0): read the lyrics when a `.cpr` project is opened directly. Today the notes come in without them, though lyrics in a MIDI file are kept. See [the plan](plans/0.6.0/cubase-lyrics.md).
   - **Start from the final Omnivocal format:** `samples/project-cubase-phases/Verify/vocalfun001(16).cpr` (Cubase 16) has 69 lyric entries on its tracks. The final Omnivocal and its lyrics feature are new in Cubase 16; Cubase 15 doesn't support them (owner, 2026-12-12). `Beat003vs.cpr` (Cubase 15) was made with the Omnivocal beta, which stores lyrics differently. What's known of both is in the [Cubase format notes](investigation/formats/CUBASE_FILE_FORMAT.md), section 4.13.
   - **What Source Info says today:** it doesn't mention lyrics for either project. For the first it says only that Score Editor symbols and text aren't imported.
 
@@ -53,6 +53,14 @@ Updated 2026-12-13.
 - **Packaging ideas** (kept from the old design notes, 2026-12-12):
   - **Smaller app:** leave out the Qt plugins the app doesn't use. The notes put the app at about 100 MB and say this could save a lot.
   - **Intel Mac version:** an Intel or universal build. The Mac app runs only on Apple silicon today.
+
+- **Lyrics from the Cubase 15 Omnivocal beta** (owner, 2026-12-13, possibly in future): the beta kept its lyrics and sounds together in the **Text** field of notes, as in "Kettles[k eh]". They aren't read; the [lyrics plan](plans/0.6.0/cubase-lyrics.md) only reports them. `Beat003vs.cpr` is the one sample. To decide: how to tell lyrics from other text typed in that field.
+
+- **Choose the text encoding on export** (owner, 2026-12-13; likely to be needed): lyrics, markers and track names with accents or other special characters, written the way the receiving app reads them.
+  - **Why:** no single encoding suits every app. Cubase 16 writes Windows-1252 and misreads UTF-8 (owner's tests), so accents in a UTF-8 file from another app arrive wrong in Cubase. Most modern apps are thought to use UTF-8.
+  - **Possible:** an export option with three choices: as it came in, UTF-8, or Windows-1252 for Cubase.
+  - **To find out first:** which encoding Reason reads, whether Cubase treats track names as it does lyrics, and what to do with characters Windows-1252 doesn't have.
+  - **Reading more encodings,** such as Japanese Shift-JIS or Central European: only when a real file needs one. The [lyrics plan](plans/0.6.0/cubase-lyrics.md) has the app read UTF-8 and Windows-1252.
 
 - **Cubase controller curves** (put off 2026-11-15): a curve drawn between two points comes in as just the points. Cubase's own MIDI export writes the whole curve.
 
