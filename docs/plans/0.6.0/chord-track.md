@@ -128,7 +128,7 @@ Chords are useful MIDI material that most DAWs keep outside their MIDI parts: Cu
 - The block-chord preview is generated from the names, not stored.
 - Chord tracks can be reordered among themselves.
 - No "convert to a real MIDI track" action, and no chord editing: both are on the roadmap as enhancements.
-- The tag action is built so it can later move from the track menu to the colour pop-up (see the roadmap's track-menu item).
+- The tag action goes on the track menu, which is now the pop-up on the colour box (built 2026-12-13).
 - Cubase scale events come in as a separate, untagged text track named "<name> (scales)", which follows the chord track's mute (owner, 2026-12-07). This replaces leaving them out.
 - **Parsing is not limited to Cubase's spelling.** It accepts the common notations people use in markers and text, for example: `Cmaj7`, `CM7`, `C△7`; `Cm`, `Cmin`, `C-`, `Cm7`, `C-7`; `C7`, `C9`, `C13`, `C6`, `Cadd9`; `Cdim`, `C°`, `Cm7b5`, `Cø`; `Caug`, `C+`; `Csus`, `Csus2`, `Csus4`, `C7sus4`; alterations such as `C7b9` and `C7#11`; slash chords `C/E`; `♯` and `♭` as well as `#` and `b`; `X` and `N.C.` for no chord. Case of the note letter is accepted. The exact set is fixed by unit tests in the build, and unknown text is skipped, not guessed.
 

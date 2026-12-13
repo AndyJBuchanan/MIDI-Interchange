@@ -13,7 +13,16 @@ Sample files are in `samples/`. Start each section with **File ▸ New**. On Win
 
 ## Being tested now
 
-Nothing at the moment.
+### `feature/track-menu`: the track menu on the colour box
+
+Passed by the owner on the Mac, 2026-12-13. Open `assembly/seven_tracks_A-G.mid` for steps 1 to 5.
+
+- [x] The three dots are easy to see on colour boxes of a light colour, a dark colour, white and black (the last two swatches), with and without a channel number (set one with **Export MIDI channel**). *(Windows: at release time, with a two-digit channel.)*
+- [x] Click a colour box and use each action once: a swatch, **More colours…**, **Export MIDI channel**, **Rename**, **Merge Into**, **Use This Track's Tempo Map**, **Save This Track…**, **Source Info…**, **Remove Track**. Each does what it says, and ⌘Z undoes each change in one step.
+- [x] Right-click a track's header, then its name: the same pop-up both times. With the pointer over a clip, press **M**: it mutes, so the keyboard is back with the timeline. Click a name to edit it, then right-click: cut, copy and paste. Close that menu: you can carry on typing.
+- [x] Right-click an empty part of a lane: nothing. Right-click a clip: clip actions only, with no **Track:** submenu.
+- [x] ⌥-scroll over the timeline to make the lanes as short as they go: the colour box and its dots are clear, and the file name line is gone. Make them tall again: the line comes back, not cut off at the end.
+- [x] Mirror a project, open a track's pop-up, then save in the DAW: the timeline updates and the pop-up still works.
 
 ## 1. Dropping files
 
@@ -61,7 +70,7 @@ Use a project of your own. Listen to each result as well as looking at it.
 
 Use a recent project of your own for each DAW, and leave it open in the DAW. This matters most after Cubase or Reason has been updated.
 
-- [ ] Drop the **Cubase** project on an empty workspace. Clip positions, names, mutes and tempo match Cubase. Right-click a track ▸ **Source Info…** lists what was left out.
+- [ ] Drop the **Cubase** project on an empty workspace. Clip positions, names, mutes and tempo match Cubase. Right-click a track's header ▸ **Source Info…** lists what was left out.
 - [ ] The same with a **Reason** song.
 - [ ] Both DAWs can still save their project afterwards.
 - [ ] Drag a range from each import back into its own DAW. It sounds like the original.

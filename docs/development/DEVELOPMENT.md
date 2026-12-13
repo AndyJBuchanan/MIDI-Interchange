@@ -325,7 +325,7 @@ How the code fits together, the data model, the saved session and mirror mode ar
 - Import and export regression tests usually go in `tests/test_roundtrip.py` and `tests/test_export.py`.
 - Compare file names with `os.path` or `pathlib`, never `split("/")`, which fails on Windows.
 - Mirror mode tests use an injected clock and their own executor, never real waits.
-- `QMenu.exec` can't be patched in PySide6. Subclass `QMenu` and patch `main_window.QMenu`.
+- `QMenu.exec` can't be patched in PySide6. Subclass `QMenu` and patch `main_window.QMenu`, or `track_panel.QMenu` for the track menu.
 - Anything that installs an application-wide event filter must remove it when it's hidden or closed, as `Timeline` does. Every event passes through every filter, and leaked ones once took the suite from 40 seconds to 11 minutes.
 - The single-instance tests open local sockets, which a restricted environment may refuse.
 

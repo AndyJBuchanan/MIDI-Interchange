@@ -15,6 +15,8 @@ Two things hold throughout:
 - **Nothing is linked.** A clip edit changes one clip. Clips from the same file, including a separate track of lyrics or markers, stay where they are.
 - **Everything in a clip travels with it:** notes, controllers, lyrics and markers.
 
+**Where the actions are.** A clip's menu (right-click the clip) holds clip actions only. A track's menu holds its actions, with the colour and export channel, and opens from the colour box on its header (marked with three dots) or a right-click on the header or name; a name being edited gives its text menu instead. Opening a track's menu first saves a name still being typed, as its own undo step. An empty part of a lane has no menu.
+
 ### Clips
 
 | Operation | Clip | Track | Ranges |
@@ -37,7 +39,7 @@ Two things hold throughout:
 | **Mute, solo** (track) | No change | Any solo overrides all mutes, which are kept underneath and return when the solo ends. **Clear All Mutes** clears those too. Muting a soloed track ends its solo, and unmuting it doesn't bring the solo back. | Unlocked ranges follow; locked ones don't |
 | **Merge tracks** | All move across, keeping times, trims and mutes. Overlaps stay. | The target keeps its settings; the other track and its settings go | The target's place applies |
 | **Remove track** | Go with it | Settings go too | Stay |
-| **Reorder** | No change | Changes export order, and which of several same-named tracks a drop joins | No change |
+| **Reorder** (only by dragging ⋮⋮) | No change | Changes export order, and which of several same-named tracks a drop joins | No change |
 | **Rename, colour, export channel** | Clip labels keep the old name | The name exports. An export channel puts all the track's channels on one, in exports only. | No change |
 | **Drop or import** | Each track from a MIDI file holds one clip; project files can give several. On a matching track, a clip with exactly the same visible start and end is replaced, and its mute is lost. | Dropped on a track: joins tracks with matching names, which keep their settings. Otherwise, and with **Open**, new tracks. Several files can be laid end to end, which ignores names. New tracks are unmuted and join any solo, but project files bring their own mute and solo, so an imported solo silences the rest. | New tracks join every range; unlocked ones then follow mute and solo |
 | **Choose a tempo map** | Keep their beat positions, so their time in seconds changes | No change | Keep their beat positions |
@@ -63,7 +65,7 @@ There is one tempo map. The first file that has one sets it; later files' maps a
 | **Save This Track** | Ignores mute and solo in a whole export. In a range export the range must include the track. |
 | **Trim silence** | Only notes and lyrics count as content. Text outside it is dropped, and so is a lyric exactly at its end. |
 | **Drag out** | The same files as **Save MIDI**. A range's arrow gives that range alone from bar 1, whatever the mode. Single clips and tracks can't be dragged out. Nothing in the workspace changes. |
-| **Mirror mode** | Starting replaces the workspace and clears undo. Clip, track, import and tempo map edits are refused. Ranges, mute and solo can be changed, without undo. Each save of the file replaces every clip and the tempo map. Tracks matched by name keep their id, colour, export channel, shown controller, and any mute or solo changed in the app. Ranges stay at the same times; new tracks join them all. |
+| **Mirror mode** | Starting replaces the workspace and clears undo. Clip, track, import and tempo map edits are refused. Ranges, mute and solo can be changed, without undo. Clips have no menu, and a track's menu holds only **Follow File's Mute/Solo**, **Save This Track…** and **Source Info…**. Each save of the file replaces every clip and the tempo map. Tracks matched by name keep their id, colour, export channel, shown controller, and any mute or solo changed in the app. Ranges stay at the same times; new tracks join them all. |
 | **Undo** | Covers clips, tracks, ranges, sources, the tempo map and the selected range. Not export settings, snap or view. One step per drag. **Known fault:** clicking a clip or range edge without moving it adds an empty step. |
 | **Save and reopen** | There is no workspace file to save. The session is saved when idle and on quit: all that undo covers, plus snap, view and export settings, except **Simplify controller data** (deliberate). Undo history and mirror mode aren't kept. |
 
@@ -106,6 +108,7 @@ Each absence was checked in the code on 2026-12-12. Planned items are in [ROADMA
 - Copy and paste MIDI. Cubase, Reason and Logic put nothing usable on the clipboard ([findings](investigation/INTEROP_FINDINGS.md#clipboard-investigation)).
 - Cancel a clip drag with Escape. Finish the drag, then undo.
 - Make or keep an empty track, or group tracks. Folders in a project are flattened.
+- Scroll the track list while a track is dragged by ⋮⋮ to reorder it.
 - Drag one track or one clip out. **Save This Track** writes a file.
 - Edit tempo, time signatures, markers or lyrics. You can only choose which file's tempo map to use, and it isn't shifted to where that file was placed.
 - Reorder or colour ranges. Their order is the order they were made, even when that isn't time order.
@@ -169,6 +172,7 @@ Code is in `midi_interchange/`, tests in `tests/`. These are the main files, not
 | Mute a clip | `ui/controller.py` | `test_dawproject.py` |
 | Mute and solo tracks; lock ranges | `core/document.py`, `ui/controller.py` | `test_mute_solo.py` |
 | Name, colour and reorder tracks; set an export channel | `ui/track_panel.py` | `test_track_export_channel.py`, `test_ui.py` |
+| The track menu on the colour box | `ui/track_panel.py`, `ui/main_window.py` | `test_track_menu.py` |
 | Make, name and edit ranges | `ui/timeline.py`, `ui/export_panel.py` | `test_ui.py` |
 | Choose the tracks in each range | `core/ranges.py`, `ui/timeline.py` | `test_range_exclusion.py` |
 | Export whole or by range; trim silence | `core/export_smf.py` | `test_export.py`, `test_export_assembly.py` |
@@ -302,6 +306,8 @@ Many reasons are in the code, at the top of `placement.py`, `names.py`, `export_
 - **The timeline comes first.** It is where the work happens, so keep it fast, and keep dialogs and set-up steps few.
 - **Simplify controller data** is off after a restart because it changes the data.
 - **The controller strip goes under a track's lane** and makes its row taller. It was once cut out of the lane itself. Short lanes had no room for it and always drew the line over the notes, so the button that switches between the two looked dead.
+- **The file name line on a track header is hidden in rows under 45 pixels,** with the controller box beside it. There isn't room for it, and it would cover the dots on the colour box.
+- **A mirrored save is applied even while a track's menu is open,** and the menu stays open. So the menu belongs to the window, not the header, which the save can remove.
 - **Shortcut hints must suit both platforms:** ⌘ and ⌥ on macOS, Ctrl and Alt on Windows, or name both.
 - **The Windows installer doesn't take over MIDI files.** It only adds the app to **Open with**.
 
