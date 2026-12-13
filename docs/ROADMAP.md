@@ -19,8 +19,6 @@ Updated 2026-12-13.
 
 - **Message for Reason 12.6 songs** (agreed 2026-12-13, no version set): the app refuses them and says they're encrypted, but the one we have isn't. Keep refusing them and asking for a re-save in Reason 13 or later, but don't say they're encrypted. The README's line about Reason 12 and earlier changes with it. Reading them isn't planned: checking that would need a 12.6 song with Reason's own MIDI export ([format notes](investigation/formats/REASON_FILE_FORMAT.md#8-other-open-questions), question 8.1).
 
-- **Licence file** (agreed 2026-12-13, no version set): the repository has none. Add one, probably the MIT licence (owner); confirm the choice when this is picked up.
-
 - **Lyrics from Cubase projects** (agreed 2026-12-12, no version set): read the lyrics when a `.cpr` project is opened directly. Today the notes come in without them, though lyrics in a MIDI file are kept. The details are still to be planned.
   - **Start from the final Omnivocal format:** `samples/project-cubase-phases/Verify/vocalfun001(16).cpr` (Cubase 16) has 69 lyric entries on its tracks. The final Omnivocal and its lyrics feature are new in Cubase 16; Cubase 15 doesn't support them (owner, 2026-12-12). `Beat003vs.cpr` (Cubase 15) was made with the Omnivocal beta, which stores lyrics differently. What's known of both is in the [Cubase format notes](investigation/formats/CUBASE_FILE_FORMAT.md), section 4.13.
   - **What Source Info says today:** it doesn't mention lyrics for either project. For the first it says only that Score Editor symbols and text aren't imported.
