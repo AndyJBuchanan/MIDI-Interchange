@@ -74,7 +74,7 @@ Use a recent project of your own for each DAW, and leave it open in the DAW. Thi
 - [ ] Press **Unmirror**. You can edit again, and saving in Cubase changes nothing here.
 - [ ] Do the same with a Reason song.
 - [ ] Mirror your largest project and save it. The app stays usable while it reads, and never shows half a project.
-- [ ] Only if mirror mode has changed: leave it mirroring for an hour of normal work, with a dozen saves. It stays quick, and its memory in Activity Monitor doesn't keep climbing.
+- [ ] Only if mirror mode has changed: leave it mirroring for an hour of normal work, with a dozen saves. It stays quick, and its memory in Activity Monitor doesn't keep climbing. (Last passed 2026-12-12.)
 
 If a save is missed, note the time and keep the log: **File ▸ Show Mirror Log**.
 

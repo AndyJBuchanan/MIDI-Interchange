@@ -3,8 +3,8 @@
 The new import replaces the sources, tracks and tempo map. Tracks are matched
 to the old ones by the rule placement uses for drops (placement.assign_tracks),
 so a matched track keeps its id: range selections and locks (``Range.excluded``
-holds track ids) keep applying. Ranges are kept by time. Design:
-docs/plans/0.5.0/mirror-mode.md.
+holds track ids) keep applying. Ranges are kept by time. See also
+docs/APP.md, "Mirror mode".
 """
 from __future__ import annotations
 

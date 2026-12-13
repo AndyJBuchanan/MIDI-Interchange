@@ -1,9 +1,10 @@
-"""Mirror mode: watch one file and re-read it when it has been saved (docs/plans/0.5.0/mirror-mode.md).
+"""Mirror mode: watch one file and re-read it when it has been saved.
 
 Polling, not QFileSystemWatcher: a save by temp file and rename drops a file watch,
 and one os.stat four times a second costs nothing. The signature (inode, size, mtime)
 catches both ways the DAWs save (Cubase replaces the file, Reason writes in place).
-A change is read only once it has stayed the same for SETTLE seconds, on a worker
+A change is read only once it has stayed the same for SETTLE seconds, because Reason
+writes in place and a save could be caught half done. Reading is on a worker
 thread; the result is applied on the main thread, from poll().
 """
 from __future__ import annotations

@@ -57,6 +57,8 @@ Updated 2026-12-13.
   - **Smaller app:** leave out the Qt plugins the app doesn't use. The notes put the app at about 100 MB and say this could save a lot.
   - **Intel Mac version:** an Intel or universal build. The Mac app runs only on Apple silicon today.
 
+- **Choose how much Simplify controller data thins** (noted 2026-11-18): the limit is fixed at one step for controllers, as constants in `core/simplify.py`.
+
 - **Export/drag filename decoration** (speculative, 2026-11-16: not sure it's needed):
   - Names are mostly fixed today: a range name, a join of range names such as "Verse + Chorus", or `Range N`.
   - Possible: decoration, at least bar numbers (range start–end) or other distinguishing details.
@@ -106,7 +108,7 @@ Updated 2026-12-13.
 
 Not planned yet. These options exist, or are planned, in code but have no UI. They're collected here so a settings page can expose them later.
 
-- **Include disabled Cubase tracks** (planned reader option `include_disabled`, default off): see [the plan](plans/0.5.0/cubase-disabled-tracks.md).
+- **Include disabled Cubase tracks** (reader option `include_disabled`, default off): they come in muted.
 - **Show Markers** (QSettings `show_markers`, default on): the marker row in the timeline header. It also has a toolbar button.
 - **Session persistence:** internal enable/disable setting, default on. Gate session restoration and saving; expose a switch here later if needed. See [The saved session](APP.md#the-saved-session).
 - **Notes that started before an edge** (`ExportOptions.partial_notes`, default on): they sound from a range or clip-trim edge, or are dropped.

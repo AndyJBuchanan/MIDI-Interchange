@@ -539,7 +539,7 @@ def test_verify_drum_track_is_a_track_and_lyric_project_imports():
 
 
 # ---------------------------------------------------------------- disabled and hidden tracks
-# docs/plans/0.5.0/cubase-disabled-tracks.md; format: CUBASE_FILE_FORMAT.md section 4.3
+# Format: CUBASE_FILE_FORMAT.md section 4.3
 
 DT = PHASES / 'DTracks'
 DISABLED_B = 'Track "Pianoteq 9 B" is disabled in Cubase; not imported'

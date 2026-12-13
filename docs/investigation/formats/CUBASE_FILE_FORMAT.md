@@ -24,7 +24,7 @@ Offsets are decimal unless written `0x…`. "Archive offset" means a byte offset
 | `tests/test_cpr_inspect.py`, `tests/test_import_cubase.py` | Regression tests pinning the findings to fixtures |
 | `docs/plans/0.4.0/cubase-import.md` | The investigation record and decisions (phases 1 to 4) |
 | `docs/investigation/DAWPROJECT_DITTY_FINDINGS.md`, `docs/investigation/DAWPROJECT_OTHER_PAIRS_FINDINGS.md` | Cubase's MIDI and DAWproject exports compared |
-| `docs/plans/0.5.0/mirror-mode.md`, "Step 0 results" | How Cubase writes the file on save |
+| The owner's save log, 2026-11-22 ("step 0") | How Cubase writes the file on save (section 5) |
 | Checks run for this document | Read-only Python against the fixtures with `cpr_format`. They are flagged "(check, 2026-11-22)" |
 
 ### Fixtures
@@ -299,7 +299,7 @@ High for the header, chunks, strings, the object framing, identities and back-re
 | `MMidiTrack` v7/7/7/8 | Child of a MIDI track event | Mixer channel of a MIDI track: output port, input port, a u32, flags | Flags located by structure | c17, c17m, argontest003 |
 | `MDeviceTrackEvent` v0 | In the I/O folder | Input/output channel tracks (for example "Stereo Out") | Not read | `tree` c02 |
 | `MMidiPartEvent` v2 | In a track's `MListNode` | A part placed on the timeline: flags, start, length, content offset, contents | Decoded | `part_event_info`; c10–c16 |
-| `MMidiPart` (`MPartNode`) v2 | Inside `MMidiPartEvent`, or back-referenced | Part contents: name, node header, event-class table, events | Decoded (musical time); linear layout found, not in the reader | `decode_part_events`; section 4.6 |
+| `MMidiPart` (`MPartNode`) v2 | Inside `MMidiPartEvent`, or back-referenced | Part contents: name, node header, event-class table, events | Decoded, in musical and linear time | `decode_part_events`; section 4.6 |
 | `MMidiEvent` v2 | Base class | Common MIDI event fields | Base | census |
 | `MMidiNote` (`MMidiEvent`) v1 | In parts | Note | Decoded | tier 1 tests |
 | `MMidiController` v0 | In parts | Control change | Decoded | c24, c25, Ditty |
@@ -397,7 +397,7 @@ Both a track's `MListNode` and a part's `MMidiPart` start with the same header:
 
 - **Name**: the first field of the track's `MListNode`. **VERIFIED**: GA, Ditty and indy names match their DAWproject tracks (plan).
 - **Order**: the reader orders tracks by file position. **INFERRED** to be Project window order. Tier 2 gives `Lead` before `MIDI 01` as created (`test_tier2_midi_track_channel`), but no fixture reorders tracks.
-- **Time base**: the u32 after the name in the `MListNode` (section 4.2). Only c26's Lead track is linear. **VERIFIED** (`track_time_base_linear`, `test_tier3_linear_time_base_track_reported_not_imported`).
+- **Time base**: the u32 after the name in the `MListNode` (section 4.2). In the fixtures, c26's Lead track, d8's track and one of d8 baseline's are linear. **VERIFIED** (`track_time_base_linear`, `test_tier3_linear_time_base_track_imported_through_the_tempo_ramp`).
 - **Mute and solo**: a u32 **channel state flags** word in the mixer-channel object. Bit 0 = solo, bit 2 = mute. **VERIFIED** on c14, c17s, c17m, c18fm and GA's two muted tracks. Every instrument and MIDI track in every fixture yields a value with only those bits (`test_state_flags_every_fixture_track`). It is located by structure, not by name (`state_flags_offset`):
   - `MInstrumentTrack` (v9–v11): the flags follow the **last** MIDI input *port record* in the body's final 512 bytes. A port record is `00 03` · C string id · `00 00` · C string name. For the default input both strings are "All MIDI Inputs".
     - What follows the flags varies: a u16 count (0 or 1) with optional BOM strings (Ditty's Groove Agent names its pattern), 14 bytes and `FF`×8; a u32 count and the track's own name (BBCSO, 15.0.10); or `FF FF FF FF 00 00 00 00` (Beat003vs).
@@ -641,21 +641,22 @@ These findings are from this document's checks on BBCSO (check, 2026-11-22). The
 | Muted notes dropped | Score events (articulations, symbols, lyrics) |
 | MIDI Modifiers **transpose** (summed over slots) added to pitches | MIDI Modifiers velocity shift and delay (read, reported, not applied); other modifiers; MIDI inserts (for example Arpache 5); instruments |
 | Tempo points (ramps stepped once per beat at the midpoint tempo); signatures | Controller curve shapes (`cuOb`): only stored points imported |
-| Markers (cycle markers: start, plus a closing "name \|" marker) | Linear-time-base tracks |
-| Display offset recorded, not applied | SysEx, and anything after it in that part |
-| Fractional ticks kept as exact fractions (denominator ≤ 10⁶) | Automation, expression maps, track versions, ARA |
+| Markers (cycle markers: start, plus a closing "name \|" marker) | SysEx, and anything after it in that part |
+| Display offset recorded, not applied | Automation, expression maps, ARA |
+| Fractional ticks kept as exact fractions (denominator ≤ 10⁶) | Parts in inactive track versions (not reported) |
+| Linear-time-base tracks, converted at the tempo as saved (section 4.7) | |
 
 ### Confidence and evidence (section 4)
 
 - **High**: parts, trims, mute (part, track, folder, note), shared copies, event layout, tempo points and ramps, signatures, markers, display offset, the node header. Each rests on a one-change fixture and a test, and most also on agreement with Cubase's MIDI export.
-- **Medium**: the linear-time-base layout (one fixture, exact consumption, values consistent with c07), and the articulation storage (one large project, exact match with its export).
+- **Medium**: the linear-time-base layout (c26 and d8 baseline, both matching Cubase's export), and the articulation storage (one large project, exact match with its export).
 - **Low**: the chord encoding, the meaning of `TLID`, and the remaining property keys.
 
 ---
 
 ## 5. How Cubase writes the file on save
 
-Source: `docs/plans/0.5.0/mirror-mode.md`, "Step 0 results". This was an owner-run log on the owner's MacBook (2026-11-22), with each folder polled every 50 ms. The Cubase version wasn't recorded.
+Source: a log the owner ran on their MacBook (2026-11-22, called "step 0" in this document), with each folder polled every 50 ms. The Cubase version wasn't recorded. To repeat it, for example on Windows, the script `watch_save.py` is in an old plan: `git show 99008ef:docs/plans/0.5.0/mirror-mode.md`.
 
 | Observation | Detail | Label |
 | --- | --- | --- |
@@ -791,7 +792,7 @@ Each question says what would settle it. Where a Cubase experiment helps, it giv
 
 ### Q4. Linear time base in the reader
 
-**Status.** Answered by the build (section 4.7): the layout decodes and the conversion through the tempo map matches the exports for a part after a ramp (c26) and after a tempo change (d8 baseline). Still untested: a linear part that itself spans a tempo change.
+**Status.** Answered by the build (section 4.7): the layout decodes and the conversion through the tempo map matches the exports for a part after a ramp (c26) and after a tempo change (d8 baseline). Still untested: a linear part that itself spans a tempo change or starts inside a ramp; one that is looped or extended before its content; a linear track in a folder or with a muted part; and Cubase 14.
 
 1. Open `c26.cpr`. Move the Lead part so that it starts before bar 3 and ends after bar 5, spanning the tempo change and ramp. Save As `q4-linear-span.cpr`. Export MIDI as `q4-linear-span.mid`.
 

@@ -23,7 +23,7 @@ Byte offsets are from the start of the structure named. All integers are **big-e
 | `tools/reason_inspect.py` | Research CLI: `copies`, `tree`, `tracks`, `diff` (run as `PYTHONPATH=. .venv/bin/python tools/reason_inspect.py ...`) |
 | `tests/test_reason_format.py`, `tests/test_import_reason.py` | Synthetic-file tests, plus every fixture with a Reason MIDI export checked against it |
 | `docs/plans/0.4.0/reason-import.md` | The investigation record: phases 0 to 2, decisions, evidence |
-| `docs/plans/0.5.0/mirror-mode.md` | Step 0: how Reason writes a file on save |
+| The owner's save log, 2026-11-22 ("step 0") | How Reason writes a file on save (section 6) |
 | `docs/investigation/INTEROP_FINDINGS.md`, `docs/ROADMAP.md` | Clipboard capture; open Reason items |
 | `samples/reason-probe/` | The r-series (r01 to r27, one change per file) and `mute-tests`, `rampy`, mostly with Reason MIDI exports |
 | `samples/reason-check/` | Real songs with Reason MIDI exports. **`Aug01-01-03.reason` is live** (the owner's Reason saves to it) and was not used: scratch copies were used instead |
@@ -168,7 +168,7 @@ What is established:
 
 **The current copy is the one named by the header slot with the higher generation.** This is section 7's result, with the evidence and its limits. In short:
 
-- It matches every ordering known from ground truth, including the Aug01 bar 16 file, where the rule the reader uses today (the verified copy on the highest index page) picks the wrong copy.
+- It matches every ordering known from ground truth, including the Aug01 bar 16 file, where the reader's old rule (the verified copy on the highest index page) picked the wrong copy. The reader has used the header since 2026-11-22.
 - It has not yet been confirmed by opening a crafted file in Reason (section 7.6).
 
 **Confidence and evidence (section 2):** layout and index: very high. Allocation and alternation: high for Aug01; inferred in general. Truncation: observed, rule unknown.
@@ -415,14 +415,14 @@ Known differences from Reason's own MIDI export (**VERIFIED** unless marked):
 
 ## 6. How Reason writes the file on save
 
-From `docs/plans/0.5.0/mirror-mode.md`, step 0 (owner-run on the development MacBook, 2026-11-22; Reason version not recorded; files `Aug01-01-03.reason` 3.1 MB and `DumDum001-9_mix2(14)-folders.reason` 9.4 MB; folder polled every 50 ms):
+From a log the owner ran (called "step 0" in this document; on the development MacBook, 2026-11-22; Reason version not recorded; files `Aug01-01-03.reason` 3.1 MB and `DumDum001-9_mix2(14)-folders.reason` 9.4 MB; folder polled every 50 ms):
 
 - **In place.** The inode never changed, and no temp, backup or extra files appeared. **VERIFIED** (step 0 log).
 - **Fast.** Each write showed as a single change within one 50 ms poll at these sizes. Because it is in place, a reader could in principle catch a write half-done. **VERIFIED** observation; the risk is INFERRED.
 - **mtime-only changes happen:** Aug01 changed its mtime four times with the size unchanged; DumDum once, then once more with a size change (9,437,236 → 8,650,804 bytes, about five seconds later). **VERIFIED**. Whether Reason rewrote identical bytes or only touched the file is **UNKNOWN**.
 - **Combined with section 2** (**INFERRED**): a save writes new song pages and a new index page into free pages, rewrites one header slot, and sometimes shortens the file. **UNKNOWN**: the order of these writes (the safe order would be data, then index, then slot) and whether a reader racing a save can see a slot that names an index not yet written. A torn song stream would fail its `Hash`.
 
-**A consequence worth knowing** (**INFERRED**): a reader that picks the highest index page, as `current_song` does today, gets the **previous** save whenever the new one lands on the lower page set. In Aug01 that is every other save. Whether this accounts for all of the misses reported in the mirror-mode studio run (`docs/plans/0.5.0/mirror-mode.md`, "Diagnostics") is not established here.
+**A consequence worth knowing** (**INFERRED**): a reader that picks the highest index page gets the **previous** save whenever the new one lands on the lower page set. In Aug01 that is every other save. `current_song` did this until 2026-11-22, when the first studio run of mirror mode missed about nine in ten clip moves in that song. It now follows the header (section 7), and the owner's Reason checks of mirror mode then passed. Whether the old rule explains every miss wasn't established.
 
 ---
 
@@ -430,7 +430,7 @@ From `docs/plans/0.5.0/mirror-mode.md`, step 0 (owner-run on the development Mac
 
 ### 7.1 The question
 
-A file often holds two complete, hash-verified songs. Reason opens the right one, so the information must be in the file. The reader takes "the verified copy whose index is on the highest page" (`reason_format.current_song`). That rule was adopted because it fitted every case known at the time (plan, Phase 1).
+A file often holds two complete, hash-verified songs. Reason opens the right one, so the information must be in the file. Until 2026-11-22 the reader took "the verified copy whose index is on the highest page", because that fitted every case known at the time. `reason_format.current_song` now uses the answer below, and falls back to the old rule only when the header names no intact copy.
 
 ### 7.2 Answer found: the header's two slots, higher generation wins
 
@@ -522,7 +522,7 @@ The rule Reason uses is almost certainly **"the header slot with the higher gene
 | 8.10 | **Embedded sample streams:** layout beyond the first bytes | Not needed for MIDI; only if samples are ever wanted |
 | 8.11 | **The strongest-curve gap** (k ≈ 12) | Plan's proposed r28 fixture |
 | 8.12 | **Controller #254 lane** that Reason adds when importing a channel-overridden file (INTEROP_FINDINGS) | About Reason's MIDI import, not this format; deferred by agreement |
-| 8.13 | **Test fixtures don't model the slots.** The synthetic builder in `tests/test_reason_format.py` (`container`) writes slot 0 with a zero CRC and slot 1 as zeros. A future reader that checks slots will need the builder updated | Noted for whoever implements a change; not a format question |
+| 8.13 | **Test fixtures and the header slots.** Closed: `container` in `tests/test_reason_format.py` now takes `slots`, and the tests cover both slots, a bad CRC and a slot naming no intact copy | Nothing left to settle |
 
 ---
 

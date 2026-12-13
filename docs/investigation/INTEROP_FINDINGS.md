@@ -35,6 +35,21 @@ The matching original-channel and overridden drag files were inspected: the lead
 
 Known, non-blocking interoperability issue, accepted by the user. Workaround: delete the unwanted automation lane in Reason. No MIDI filtering or further investigation is planned in this feature.
 
+### Controller data in an imported MIDI file (tested by hand, 2026-11-18)
+
+Found while testing **Simplify controller data**, which worked in both. The versions weren't noted.
+
+| Application | What it does with controller data |
+|---|---|
+| Cubase | Imports it as steps. The lane can be switched to ramp mode, where the simplified data matches the original curves very well |
+| Reason | Imports it as steps, with no known way to turn them into curves. Simplified data gives far fewer points |
+
+Reason's own **Automation Cleanup** preference also removes points. Whether it applies to controller data imported from MIDI hasn't been tested.
+
+### One range dragged out by its arrow (tested by hand, 2026-12-05)
+
+With several ranges set, one was dragged into Cubase and into Reason. In both, only that range arrived, at the drop point, with the right name and tracks. A locked range brought its own choice of tracks.
+
 ### DAWs and their hosted plugins (tested by hand, macOS, reported 2026-11-10)
 
 Dragging MIDI between a DAW and a VST plugin running inside it (for example Scaler 3 or RapidComposer as a plugin). The plugin-to-host column is assumed still true, and wasn't rechecked on 2026-12-12:

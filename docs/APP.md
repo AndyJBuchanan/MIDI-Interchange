@@ -123,7 +123,7 @@ Each absence was checked in the code on 2026-12-12. Planned items are in [ROADMA
 - The original file. Its name, path and details are kept, not its bytes.
 - A history of what happened. Messages pass through the status bar. Only mirror mode keeps a log.
 
-**Not read from projects:** audio, instruments, plug-ins, device automation, and anything the DAW generates as it plays, such as Cubase pattern parts and MIDI inserts, or Reason pattern and Player devices. From DAWproject files, controllers aren't read either. **Source Info** lists what was left out.
+**Not read from projects:** audio, instruments, plug-ins, device automation, and anything the DAW generates as it plays, such as Cubase pattern parts and MIDI inserts, or Reason pattern and Player devices. From DAWproject files, controllers aren't read either. **Source Info** lists what was left out, except parts in inactive Cubase track versions, which it doesn't mention.
 
 **Lyrics:** those in a MIDI file are kept, including one exported from Cubase. Those in a Cubase project aren't read yet when you open it directly, and Source Info doesn't say so clearly (support is on the [roadmap](ROADMAP.md)).
 
@@ -216,6 +216,7 @@ Time is an exact fraction of a quarter note, never ticks or seconds. Ticks are w
 - `Track.source_id` is only where the track began. Clips move, so use `Clip.source_id` or `Track.source_ids()`.
 - `Range.excluded` lists the tracks left out, so a track it doesn't know is included.
 - After changing a track's clips, call `refresh_channels`.
+- Rows can differ in height. Use `Timeline.row_y`, `row_h`, `lane_top` and `lane_at`, never `i * lane_h`. The track panel follows the timeline's `rowsChanged` signal.
 - Widgets change the workspace only through `Controller`. Most of its methods add the undo step. `add_range`, `update_range` and the `_live` methods don't: the caller calls `checkpoint()` first.
 - A new reader is one entry in `READERS`. Open, drops and mirror mode then all use it.
 
@@ -233,7 +234,7 @@ Time is an exact fraction of a quarter note, never ticks or seconds. Ticks are w
 
 ### Mirror mode
 
-- `ui/mirror.py` watches the file and reads it; the top of the file explains how. It checks the file on a timer because Cubase replaces the file when it saves and Reason writes into it. `core/mirror.py` decides what survives a save.
+- `ui/mirror.py` watches the file and reads it; the top of the file explains how. It checks the file on a timer because Cubase replaces the file when it saves and Reason writes into it ([Cubase](investigation/formats/CUBASE_FILE_FORMAT.md#5-how-cubase-writes-the-file-on-save), [Reason](investigation/formats/REASON_FILE_FORMAT.md#6-how-reason-writes-the-file-on-save)). `core/mirror.py` decides what survives a save.
 - Reading runs on another thread. `MirrorWatcher.poll` applies the result on the main thread. It drops a result that a newer save has overtaken, and skips a save that left the file's contents the same.
 - Every editing method must call `Controller._blocked` first. `checkpoint`, undo and redo do nothing while mirroring.
 - The controller remembers each track's mute and solo as the file last saved them. That is how it tells the user's changes from the file's.
@@ -286,6 +287,7 @@ Many reasons are in the code, at the top of `placement.py`, `names.py`, `export_
 **Reading projects**
 
 - **The DAW's own MIDI export of the same project is the reference.** So notes muted in Cubase's editors are left out, and its track transpose is applied. What the app can't read is reported, never invented.
+- **Import what the DAW would play.** Tracks disabled in Cubase are left out, because nothing on them can sound, and so are inactive track versions. Muted tracks come in muted. Tracks that are only hidden come in as normal.
 - **Don't repair or remove duplicates from what a DAW wrote.** Most of the differences found in Cubase's DAWproject files were already in the files.
 - **Notes are cut at clip edges,** though Cubase lets some ring past the end of a part. Changing that is [deferred](ROADMAP.md#later-after-more-real-world-use), as it affects trims, loops and ranges.
 - **Cubase's bar offset is recorded but not applied,** because Cubase's MIDI export doesn't apply it either.
@@ -295,6 +297,7 @@ Many reasons are in the code, at the top of `placement.py`, `names.py`, `export_
 
 - **The timeline comes first.** It is where the work happens, so keep it fast, and keep dialogs and set-up steps few.
 - **Simplify controller data** is off after a restart because it changes the data.
+- **The controller strip goes under a track's lane** and makes its row taller. It was once cut out of the lane itself. Short lanes had no room for it and always drew the line over the notes, so the button that switches between the two looked dead.
 - **Shortcut hints must suit both platforms:** ⌘ and ⌥ on macOS, Ctrl and Alt on Windows, or name both.
 - **The Windows installer doesn't take over MIDI files.** It only adds the app to **Open with**.
 
