@@ -47,6 +47,14 @@ shift by the same amount, so relative alignment is never changed. Two details:
   ends are otherwise exclusive. One at the range's own end stays out.
 * A range without notes or lyrics that holds anything else (controllers,
   markers, ...) is kept at its full length; one with nothing at all goes.
+
+Omnivocal lyrics: a lyric read from a Cubase project keeps its sounds in
+brackets after the word, and each later note the word is held over has a lyric
+that marks it. An export leaves both out unless ``omnivocal_lyrics`` is on,
+whatever track the clip is on now. When it is, a held word's sounds are shared
+between its notes in the same exported part of the clip (events.omnivocal_lyrics);
+a later note whose word isn't in that part gets no lyric. Lyrics from any other
+file are written as they came, brackets and all.
 """
 from __future__ import annotations
 
@@ -54,7 +62,7 @@ import math
 import os
 from bisect import bisect_left
 from collections import Counter
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from enum import Enum
 from fractions import Fraction
 from typing import Iterable
@@ -62,7 +70,8 @@ from typing import Iterable
 import mido
 
 from .document import Clip, Track, Workspace
-from .events import MODE_CCS, Event, Msg, display_text, is_note_off, is_note_on, pair_notes
+from .events import (MODE_CCS, Event, Msg, display_raw, is_note_off, is_note_on, meta_text, pair_notes,
+                     is_added, is_held, omnivocal_lyrics, split_lyric)
 from .names import range_label, safe_filename, saveable_filename
 from .ranges import Range, merge_ranges
 from .simplify import simplify_midi
@@ -86,6 +95,7 @@ class ExportOptions:
     trim: bool = False
     partial_notes: bool = True
     simplify_controllers: bool = False      # thin dense controller streams (core/simplify.py)
+    omnivocal_lyrics: bool = False          # lyrics from Cubase projects: keep the sounds, shared between held notes
 
 
 @dataclass
@@ -125,6 +135,7 @@ def _build_exports(ws: Workspace, opts: ExportOptions) -> list[ExportResult]:
     ranges = [r for r in (ws.ranges if opts.ranges is None else opts.ranges) if not r.is_empty]
     mode = opts.mode if ranges else ExportMode.WHOLE
     tracks = export_tracks(ws, opts.track_ids, None if mode is ExportMode.WHOLE else ranges)
+    tracks = _with_export_lyrics(ws, tracks, opts.omnivocal_lyrics)
 
     if mode is ExportMode.WHOLE:
         if opts.trim:
@@ -161,6 +172,69 @@ def _build_exports(ws: Workspace, opts: ExportOptions) -> list[ExportResult]:
         label = range_label(r.name, i)
         results.append(ExportResult(label, _segmented(ws, in_range, segs, opts, preserve=False, end=end)))
     return results
+
+
+def has_project_lyrics(ws: Workspace, clip: Clip) -> bool:
+    """Whether the clip's lyrics are in the form ``split_lyric`` takes apart:
+    it came from a Cubase project. Goes by the clip's own file, not its track."""
+    src = ws.source(clip.source_id)
+    return src is not None and src.input_format == "cubase"
+
+
+class _ProjectLyric(Event):
+    """A lyric still in the project's own form: ``_omnivocal_msgs`` gives what to write for it, once the
+    exported part of its clip is known."""
+    __slots__ = ()
+
+
+def _omnivocal_msgs(clip: Clip, lo: Fraction | None = None, hi: Fraction | None = None) -> dict[int, Msg]:
+    """What to write for each ``_ProjectLyric`` of the clip in [lo, hi) (None = unbounded), by the event's
+    id. One that isn't there is left out: a held note whose word isn't in that part, or a hyphen the
+    project has where no note starts."""
+    lyrics = [ev for ev in clip.events if isinstance(ev, _ProjectLyric) and (lo is None or ev.time + clip.offset >= lo)
+              and (hi is None or ev.time + clip.offset < hi)]
+    if not lyrics:
+        return {}
+    starts = {ev.time for ev in clip.events if is_note_on(ev.msg)}
+    words: list[list[Event]] = []                       # each with the held notes after it
+    for ev in lyrics:
+        if not is_held(ev.msg.text):
+            words.append([ev])
+        elif words and ev.time > words[-1][-1].time and ev.time in starts:
+            words[-1].append(ev)
+    return {id(ev): ev.msg.copy(text=text) for word, *held in words
+            for ev, text in zip([word, *held], omnivocal_lyrics(word.msg.text, [h.msg.text for h in held]))}
+
+
+def _with_export_lyrics(ws: Workspace, tracks: list[Track], omnivocal: bool) -> list[Track]:
+    """The tracks with their project lyrics as an export needs them: words only,
+    or (``omnivocal``) ready for ``_omnivocal_msgs``. Tracks, clips and events that
+    change are copies, as the originals are shared."""
+    done: dict[int, list[Event]] = {}       # id of an event list -> the list to export, shared as the original is
+
+    def for_export(ev: Event) -> Event | None:
+        if ev.msg.type != "lyrics":
+            return ev
+        if omnivocal:
+            return _ProjectLyric(ev.time, ev.msg, ev.seq)
+        if is_added(ev.msg.text):
+            return None
+        word, _sounds, space = split_lyric(ev.msg.text)
+        return ev if word + space == ev.msg.text else Event(ev.time, ev.msg.copy(text=word + space), ev.seq)
+
+    def clip_for_export(clip: Clip) -> Clip:
+        if not has_project_lyrics(ws, clip) or not any(ev.msg.type == "lyrics" for ev in clip.events):
+            return clip
+        if id(clip.events) not in done:
+            done[id(clip.events)] = [out for ev in clip.events if (out := for_export(ev)) is not None]
+        return replace(clip, events=done[id(clip.events)])
+
+    out = []
+    for track in tracks:
+        clips = [clip_for_export(c) for c in track.clips]
+        changed = any(a is not b for a, b in zip(clips, track.clips))
+        out.append(replace(track, clips=clips) if changed else track)
+    return out
 
 
 def export_tracks(ws: Workspace, track_ids: list[str] | None = None,
@@ -391,8 +465,11 @@ def _whole(ws: Workspace, tracks: list[Track], partial_notes: bool = True) -> mi
         for ci, clip in enumerate(track.clips):
             if clip.is_trimmed or clip.muted:
                 continue
+            written = _omnivocal_msgs(clip)
             for ev in clip.events:
-                items.append(_Item(clip.offset + ev.time, (0, ci, ev.seq), ev.msg))
+                msg = written.get(id(ev)) if isinstance(ev, _ProjectLyric) else ev.msg
+                if msg is not None:
+                    items.append(_Item(clip.offset + ev.time, (0, ci, ev.seq), msg))
         items.extend(_extract_clips([c for c in track.clips if c.is_trimmed], whole, 0, partial_notes))
         out_tracks.append((track, items, track.end))
     conductor = _tempo_items(ws.tempo_map, [whole], preserve=True)
@@ -454,8 +531,13 @@ def _extract_clips(clips: list[Clip], seg: _Segment, si: int, partial_notes: boo
             # (then the segment can even be of no length). Keep lyrics there.
             full_hi = clip_window(clip, s, seg.full_end)[1]
             if lo <= seg.end and (full_hi is None or seg.end < full_hi):
-                items.extend(_Item(out_time(seg.end), (si, 1, ev.seq), ev.msg) for ev in clip.events
-                             if ev.msg.type == "lyrics" and ev.time + off == seg.end)
+                for ev in clip.events:
+                    if ev.msg.type == "lyrics" and ev.time + off == seg.end:
+                        if not isinstance(ev, _ProjectLyric):
+                            items.append(_Item(out_time(seg.end), (si, 1, ev.seq), ev.msg))
+                        elif not is_held(ev.msg.text):          # a held note isn't here, nor a later one
+                            text, = omnivocal_lyrics(ev.msg.text, [])
+                            items.append(_Item(out_time(seg.end), (si, 1, ev.seq), ev.msg.copy(text=text)))
         if seg.end is not None and lo >= seg.end:
             continue
         cut_end = clip.end if clip.trim_end < clip.length else None   # settings after a trimmed end are gone
@@ -473,12 +555,17 @@ def _extract_clips(clips: list[Clip], seg: _Segment, si: int, partial_notes: boo
                 # the same time, even when both share the original on-event.
                 items.append(_Item(out_time(end_t), (si, -1, n.on.seq),
                                    mido.Message("note_off", channel=n.channel, note=n.pitch, velocity=0)))
+        written = _omnivocal_msgs(clip, lo, hi)
         for ev in clip.events:
             m = ev.msg
             if (is_note_on(m) or is_note_off(m)) and id(ev) not in orphan_ids:
                 continue
             t = ev.time + off
             if t >= lo and (hi is None or t < hi):
+                if isinstance(ev, _ProjectLyric):
+                    m = written.get(id(ev))
+                    if m is None:
+                        continue
                 items.append(_Item(out_time(t), (si, 1, ev.seq), m))
             elif t < lo and (cut_end is None or t < cut_end):
                 k = _state_key(m)
@@ -531,11 +618,12 @@ def _ts_msg(c) -> mido.MetaMessage:
 def encode_meta_text(display: str, original_raw: str) -> str:
     """Return the latin-1 'raw' string mido should write for a display name.
 
-    Unchanged names are written with their original bytes; edited names are
-    written as UTF-8 (the de-facto standard in current DAWs).
+    Unchanged names are written with their original bytes; a project's name has
+    none, so one mido can't hold is written like its other text (``meta_text``).
+    Edited names are written as UTF-8 (the de-facto standard in current DAWs).
     """
-    if original_raw and display == display_text(mido.MetaMessage("track_name", name=original_raw)):
-        return original_raw
+    if original_raw and display in (original_raw, display_raw(original_raw)):
+        return original_raw if all(c <= "\xff" for c in original_raw) else meta_text(original_raw)
     return display.encode("utf-8").decode("latin-1")
 
 

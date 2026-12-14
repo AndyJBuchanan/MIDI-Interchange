@@ -59,12 +59,25 @@ and c23 a cycle marker `Intro` over bars 1 to 3. c24's CC1 ramp and pitch bend, 
 sustain, are in the MIDI track's part at bar 1. c26 switches the Lead track to
 linear time base.
 
+## Tier 5 (2026-12-13 and 2026-12-14)
+
+Lyrics, Cubase 16.0.5, each with its MIDI export.
+
+- `lyrics-test`: one Omnivocal track with two parts. A three-syllable word ("wonderful"),
+  "café" in one part and "cafe" in the other, and a lyric on a muted note.
+- `lyrics-test-2`: two tracks with notes off the grid, the second on linear time base.
+  "don’t" with a curly apostrophe, "cœur" and "歌", which the export writes as "?".
+- `held-sounds`: six tracks. "Omnivocal 01" has "twinkle" over three notes, with a hyphen typed
+  on the second. Tracks A to E came in from a test MIDI file: A to D have lyrics with sounds
+  in brackets already, and E has words only.
+
 ## Verify (2026-11-15)
 
 Real projects from the user's spot test. Committed: `Beat003vs.cpr` (15.0.30;
 Omnivocal lyric properties, varied mixer tail), `seqtest-001.cpr` (16.0.5; a
 drum and a melodic Pattern Editor track) and `vocalfun001(16).cpr` (16.0.5;
-Omnivocal score lyrics, a Drum Track, an ARA Synthesizer V track). Kept local
+Omnivocal score lyrics, a Drum Track, an ARA Synthesizer V track; its MIDI
+export was added 2026-12-13). Kept local
 and ignored by git (size): BBCSO Woodwinds (15.0.10, 25 MB), an orchestral
 project (15.0.5, 173 MB) and Scaler3Test (14.0.20). Tests skip files that are
 absent.

@@ -721,3 +721,563 @@ def test_verify_orchestral_most_tracks_disabled():
     path = verify('orchestral-import-test-01.cpr')
     _, tracks, _ = read(path)
     assert len(tracks) == 25
+
+
+# ---------------------------------------------------------------- lyrics
+# Format: CUBASE_FILE_FORMAT.md section 4.13. Cubase's own MIDI export is the reference.
+
+TIER5 = PHASES / 'Tier 5'
+LYRICS, LYRICS2 = TIER5 / 'lyrics-test.cpr', TIER5 / 'lyrics-test-2.cpr'
+LYRICS_UNREAD = 'Some lyrics could not be read and are not imported'
+SOUNDS_UNREAD = 'The pronunciation of some lyrics could not be read and is not imported'
+NOTE_TEXTS = 'Text stored on notes, such as Cubase 15 Omnivocal beta lyrics, is not imported'
+SYMBOLS = 'Score Editor symbols and text in parts (including expression-map articulation texts) are not imported'
+LYRIC_MESSAGES = {LYRICS_UNREAD, SOUNDS_UNREAD, NOTE_TEXTS, SYMBOLS}
+
+
+def lyric_messages(source):
+    return LYRIC_MESSAGES & set(source.warnings)
+
+
+def lyrics_of(midi):
+    """{track: [(tick at 480 PPQ, bytes without the zeros Cubase adds, a note starts there, after it)]}.
+    The last is None when no note starts at the lyric's tick."""
+    out = {}
+    for t in midi.tracks:
+        name, now, words, starts = '', 0, [], {}
+        for i, m in enumerate(t):
+            now += m.time
+            if m.type == 'track_name':
+                name = m.name
+            elif m.type == 'lyrics':
+                words.append((now, i, m.text.encode('latin-1').rstrip(b'\0')))
+            elif m.type == 'note_on' and m.velocity:
+                starts.setdefault(now, i)
+        if words:
+            out[name] = [(round(F(at * 480, midi.ticks_per_beat)), text, starts[at] > i if at in starts else None)
+                         for at, i, text in words]
+    return out
+
+
+def workspace(source, tracks):
+    ws = Workspace()
+    ws.add_import(source, tracks, preserve_track_state=True)
+    return ws
+
+
+def app_export(source, tracks, **options):
+    return build_exports(workspace(source, tracks), ExportOptions(**options))[0].midi
+
+
+def words(track):
+    """(beat, text as held) of every word of a track, hidden ones too."""
+    return [(at, text) for at, text in all_lyrics(track) if text.strip() != '[-]']
+
+
+def all_lyrics(track):
+    """``words``, and the marks on the later notes a word is held over."""
+    return [(c.offset + e.time, e.msg.text) for c in track.clips for e in c.events if e.msg.type == 'lyrics']
+
+
+@pytest.mark.parametrize('path, tracks, total', [(VERIFY / 'vocalfun001(16).cpr', 5, 69), (LYRICS, 1, 10),
+                                                 (TIER5 / 'held-sounds.cpr', 6, 18)])
+def test_lyrics_match_cubase_midi_export(path, tracks, total):
+    """Every lyric, in bytes and position, each before the note it is sung on."""
+    if not path.exists():
+        pytest.skip(f'{path.name} is not in the repository (local verify file)')
+    source, found, _ = read(path)
+    mine, cubase = lyrics_of(app_export(source, found)), lyrics_of(mido.MidiFile(path.with_suffix('.midi')))
+    assert mine == cubase
+    assert len(mine) == tracks and sum(map(len, mine.values())) == total
+    assert all(before is not False for rows in mine.values() for _, _, before in rows)
+    assert not lyric_messages(source)
+
+
+def test_lyrics_of_muted_notes_come_in_without_the_notes():
+    source, (track,), _ = read(LYRICS)
+    (rows,) = lyrics_of(app_export(source, [track])).values()
+    assert [(at, before) for at, text, before in rows if text == b'silent '] == [(4800, None), (8640, None)]
+    assert 'Muted notes are not imported' in source.warnings
+
+
+def test_lyrics_off_the_grid_on_linear_time_base_and_with_special_characters():
+    source, tracks, _ = read(LYRICS2)
+    mine, cubase = lyrics_of(app_export(source, tracks)), lyrics_of(mido.MidiFile(LYRICS2.with_suffix('.midi')))
+    assert [[at for at, _, _ in rows] for rows in mine.values()] == [[3840, 4353, 4800, 5242], [3867, 4320, 4767, 5280]]
+    for name, rows in cubase.items():
+        assert rows[2][1] == b'? '                                      # Cubase's export loses it
+        rows[2] = (rows[2][0], '歌 '.encode(), rows[2][2])
+        assert mine[name] == rows
+    assert [text for _, text, _ in mine['Omnivocal 01']][:2] == [b'don\x92t ', b'c\x9cur ']
+    assert not lyric_messages(source)
+
+
+def test_a_held_word_is_only_on_its_first_note():
+    _, tracks, _ = read(verify('vocalfun001(16).cpr'))
+    held = 0
+    for t in music(tracks):
+        at = {beat for beat, _ in words(t)}
+        if at:
+            held += sum(1 for n in notes(t) if n[0] not in at and n[0] < max(at))
+    assert held > 0                                                     # notes with no word of their own
+
+
+REEVE = [    # vocalfun001(16), Omnivocal Reeve: what the owner heard in Cubase and chose, 2026-12-14
+    (4800, 'Living[l ih] '), (5280, '[v ih ng] '), (5760, 'on[aa n] '), (6240, 'the[dh ah] '), (6720, 'edge[eh] '),
+    (7320, '[eh jh] '), (8640, 'Who[hh uw] '), (9120, 'dares[d eh r z] '), (9600, 'look[l uh k] '),
+    (10080, 'down[d aw] '), (10560, '[aw n] '), (11520, 'Down![d aw n] '), (12240, 'down[d aw n] '),
+    (12960, 'down[d aw] '), (13440, '[aw n] '), (14400, 'too[t uw] '), (14880, 'high[hh ay] '),
+    (15360, 'Down![d aw n] '), (16080, 'down[d aw n] '), (16800, 'down[d aw n] '), (17760, 'too[t uw] '),
+    (18240, 'far[f aa] '), (18720, '[aa] '), (18960, '[aa r] ')]
+
+
+def test_omnivocal_lyrics_share_held_words_between_their_notes():
+    source, tracks, _ = read(verify('vocalfun001(16).cpr'))
+    off = lyrics_of(app_export(source, tracks))
+    on = lyrics_of(app_export(source, tracks, omnivocal_lyrics=True))
+    assert on['Omnivocal Reeve'] == [(at, text.encode(), True) for at, text in REEVE]       # each before its note
+    held = [text for rows in on.values() for _, text, _ in rows if text.startswith(b'[')]
+    assert len(held) == 21                          # a length is stored for 21 lyrics, covering 21 later notes
+    for name, rows in on.items():
+        assert not any(b'-' in text for _, text, _ in rows)
+        assert [(at, text.split(b'[')[0].strip()) for at, text, _ in rows if not text.startswith(b'[')] == [
+            (at, text.strip()) for at, text, _ in off[name]]
+        starts = {n[0] * 480 for n in notes(by_name(tracks)[name])}
+        assert {at for at, _, _ in rows} >= starts                                          # every note has one
+    # the notes are the same either way
+    for a, b in zip(app_export(source, tracks).tracks, app_export(source, tracks, omnivocal_lyrics=True).tracks):
+        assert note_rows_of(a) == note_rows_of(b)
+
+
+def note_rows_of(track):
+    now, out = 0, []
+    for m in track:
+        now += m.time
+        if not m.is_meta:
+            out.append((now, m.copy(time=0)))
+    return out
+
+
+def test_text_on_notes_is_reported_and_notes_are_as_before():
+    source, tracks, _ = read(verify('Beat003vs.cpr'))
+    assert lyric_messages(source) == {NOTE_TEXTS}
+    assert not any(words(t) for t in tracks)
+    assert note_count(by_name(tracks)['Omnivocal Chorus']) == 20
+
+
+def test_symbols_alone_are_not_called_lyrics():
+    source, tracks, _ = read(verify('BBCSO_Woodwinds101-App01-MacBook.cpr'))
+    assert lyric_messages(source) == {SYMBOLS}
+    assert not any(words(t) for t in tracks)
+
+
+def test_sounds_are_held_in_brackets_after_the_word():
+    _, (track,), _ = read(LYRICS)
+    assert [text for _, text in words(track)][:5] == [
+        'won[w ah n]', 'der[d er]', 'ful[f ah l] ', 'caf\xe9[k ae f] ', 'silent[s ay l ah n t] ']
+    _, tracks, _ = read(LYRICS2)
+    assert [text.encode('latin-1') for _, text in words(tracks[0])] == [
+        b'don\x92t[d ow n t] ', b'c\x9cur[k er] ', '歌 '.encode(), b'plain[p l ey n] ']
+
+
+# -- projects patched in place: every replacement keeps its length ------------
+
+def patched(path, *changes):
+    data = path.read_bytes()
+    for old, new, count in changes:
+        assert len(old) == len(new) and old in data
+        data = data.replace(old, new, count)
+    source, tracks = import_cubase(None, path.name, data)
+    return source, tracks
+
+
+def lyric_bytes(name, kind, value):
+    return len(name + b'\0').to_bytes(4, 'big') + name + b'\0' + kind.to_bytes(2, 'big') + value
+
+
+def syllable(n):
+    return lyric_bytes(b'syllableType', 1, n.to_bytes(8, 'big'))
+
+
+def part_events(path):
+    """(offset in the file of each part event's flags, its contents) in file order."""
+    from midi_interchange.core import cpr_format as cf
+    c = cf.read_container(str(path))
+    wk, _ = cf.walk_archive(c, 'Arrangement1', skip=cf.READER_SKIP)
+    base = c.archive('Arrangement1').offset
+    return [(base + o.body_at, cf.part_event_info(wk, o)) for o in sorted(wk.objects.values(), key=lambda o: o.tag_at)
+            if o.cls.name == 'MMidiPartEvent']
+
+
+def with_part(path, index, *, flags=None, window=None, identity=None):
+    """The project with one part event's own fields changed."""
+    import struct
+    at, _ = part_events(path)[index]
+    data = bytearray(path.read_bytes())
+    if flags is not None:
+        data[at:at + 2] = flags.to_bytes(2, 'big')
+    if window is not None:
+        data[at + 2:at + 26] = struct.pack('>ddd', *window)
+    if identity is not None:
+        data[at + 26:at + 34] = identity.to_bytes(8, 'big')
+    return import_cubase(None, path.name, bytes(data))
+
+
+def test_a_damaged_lyric_is_left_out_and_the_rest_comes_in():
+    _, (good,), _ = read(LYRICS)
+    source, (track,) = patched(LYRICS, (syllable(2), syllable(9), 1))       # the first "der"
+    assert lyric_messages(source) == {LYRICS_UNREAD}
+    assert words(track) == [w for i, w in enumerate(words(good)) if i != 1]
+    assert notes(track) == notes(good)
+
+
+@pytest.mark.parametrize('old, new, count', [                                  # two: X-SAMPA, then the mnemonic
+    (b'\x05w\0\xef\xbb\xbf', b'\x05[\0\xef\xbb\xbf', 2),                     # a bracket in a sound
+    (b'\x05w\0\xef\xbb\xbf', b'\x05\0\0\xef\xbb\xbf', 2),                    # no mnemonic
+    (b'phonemeSegment\0\0\x02\0\x05\0\0\0\x03', b'phonemeSegment\0\0\x02\0\x05\0\0\0\x7f', 1),     # damaged
+])
+def test_a_word_whose_sounds_cannot_be_read_comes_in_alone(old, new, count):
+    _, (good,), _ = read(LYRICS)
+    source, (track,) = patched(LYRICS, (old, new, count))
+    assert lyric_messages(source) == {SOUNDS_UNREAD}
+    assert words(track)[0] == (4, 'won') and words(track)[1:5] == words(good)[1:5]
+    assert notes(track) == notes(good)
+
+
+def test_a_lyric_with_no_note_and_a_separate_accent():
+    """As no sample has them: "silent" becomes "cafe" and a combining accent (the same six bytes), at a
+    position where there is no note."""
+    import struct
+    old = struct.pack('>dd', 2880.0, 16777215.0)
+    source, (track,) = patched(LYRICS, (b'silent\0', 'café\0'.encode(), 1),
+                               (old, struct.pack('>dd', 3001.5, 16777215.0), 1))
+    rows = lyrics_of(app_export(source, [track]))['Omnivocal 01']
+    assert (4922, b'caf\xe9 ', None) in rows
+    assert not lyric_messages(source)
+
+
+def test_a_muted_part_keeps_its_lyrics_and_exports_none():
+    source, (track,) = with_part(LYRICS, 0, flags=2)
+    assert [c.muted for c in track.clips] == [True, False] and len(words(track)) == 10
+    (rows,) = lyrics_of(app_export(source, [track])).values()
+    assert [at for at, _, _ in rows] == [5760, 6240, 6720, 7680, 8640]
+
+
+def test_a_trimmed_part_hides_its_words_and_restoring_brings_them_back():
+    (_, whole), *_ = part_events(LYRICS)
+    source, (track,) = with_part(LYRICS, 0, window=(whole.start + 480, 1920.0, whole.offset + 480))
+    ws = workspace(source, [track])
+    (rows,) = lyrics_of(build_exports(ws)[0].midi).values()
+    assert [(at, text) for at, text, _ in rows][:3] == [(2400, b'der'), (2880, b'ful '), (3840, b'caf\xe9 ')]
+    assert rows[3][0] == 5760                                               # "silent" is hidden too
+    clip = track.clips[0]
+    assert ws.restore_clip(clip.id)
+    (rows,) = lyrics_of(build_exports(ws)[0].midi).values()
+    assert [text for _, text, _ in rows][:5] == [b'won', b'der', b'ful ', b'caf\xe9 ', b'silent ']
+
+
+def test_a_part_extended_before_its_content_keeps_lyrics_on_their_notes():
+    (_, whole), *_ = part_events(LYRICS)
+    source, (track,) = with_part(LYRICS, 0, window=(whole.start - 960, whole.length + 960, whole.offset - 960))
+    assert track.clips[0].start == 2
+    (rows,) = lyrics_of(app_export(source, [track])).values()
+    assert rows == lyrics_of(mido.MidiFile(LYRICS.with_suffix('.midi')))['Omnivocal 01']
+
+
+def test_shared_copies_share_their_lyrics():
+    """The second part's contents replaced by a reference to the first's."""
+    (_, first), _ = part_events(LYRICS)
+    source, (track,) = with_part(LYRICS, 1, identity=first.part.body_at - 8)
+    a, b = track.clips
+    assert a.events is b.events
+    (rows,) = lyrics_of(app_export(source, [track])).values()
+    assert [text for _, text, _ in rows] == [b'won', b'der', b'ful ', b'caf\xe9 ', b'silent '] * 2
+    _, (noisy,) = import_cubase(None, 'x.cpr', LYRICS.read_bytes())
+    assert words(track)[:5] == words(noisy)[:5]
+
+
+def test_lyrics_in_an_inactive_track_version_are_left_out(monkeypatch):
+    from midi_interchange.core import cpr_format as cf
+    walk = cf.walk_archive
+
+    def in_a_version(*args, **kwargs):
+        wk, objs = walk(*args, **kwargs)
+        last = max((o for o in wk.objects.values() if o.cls.name == 'MMidiPartEvent'), key=lambda o: o.tag_at)
+        wk.objects[-1] = cf.Obj(-1, 'NEW', cf.ClassDef(0, 'MTrackVariation', 0, []), last.tag_at, last.end - last.tag_at)
+        return wk, objs
+    monkeypatch.setattr(cf, 'walk_archive', in_a_version)
+    _, (track,) = import_cubase(str(LYRICS), LYRICS.name)
+    assert [text for _, text in words(track)][3:] == ['caf\xe9[k ae f] ', 'silent[s ay l ah n t] ']
+
+
+def test_a_disabled_tracks_lyrics_come_in_only_with_it(monkeypatch):
+    from midi_interchange.core import cpr_format as cf
+    monkeypatch.setattr(cf, 'track_disabled_hidden', lambda wk, o: (True, False))
+    with pytest.raises(ImportError_, match='disabled in Cubase'):
+        import_cubase(str(LYRICS), LYRICS.name)
+    _, (track,) = import_cubase(str(LYRICS), LYRICS.name, include_disabled=True)
+    assert track.muted and len(words(track)) == 10
+
+
+# -- parts built by hand, in the RIFF (4-byte tags) and RIF2 (8) layouts ------
+
+BOM = b'\0\xef\xbb\xbf'
+
+
+def record(name, value):
+    if isinstance(value, int):
+        return lyric_bytes(name, 1, value.to_bytes(8, 'big'))
+    if isinstance(value, bytes):
+        return lyric_bytes(name, 8, len(value).to_bytes(4, 'big') + value)
+    sets = b''.join((2).to_bytes(4, 'big') + record(b'xsampa', s + BOM) + record(b'mnemonic', s + BOM) for s in value)
+    return lyric_bytes(name, 2, b'\0\x05' + len(value).to_bytes(4, 'big') + sets)
+
+
+def lyric(text, syllable_=0, sounds=None, duration=None, is_set=1):
+    out = [record(b'plainText', text.encode() + b'\0'), record(b'syllableType', syllable_), record(b'language', b'en\0')]
+    if duration is not None:
+        out += [record(b'duration', duration % 2**64), record(b'isDurationSet', is_set)]
+    if sounds is not None:
+        out.append(record(b'phonemeSegment', [s.encode() for s in sounds]))
+    return len(out).to_bytes(4, 'big') + b''.join(out)
+
+
+def hand_part(width, *score_events, notes=((0.0, 60),), length=480.0):
+    """(Walker, MMidiPart) for a part with score events of (position, ScLyricAttrib body), then notes of
+    (position, pitch) or (position, pitch, True) for a muted one."""
+    import struct
+    from midi_interchange.core import cpr_format as cf
+
+    def obj(name, body):
+        return (b'\xff' * width + (len(name) + 1).to_bytes(4, 'big') + name + b'\0\0\0'
+                + len(body).to_bytes(width, 'big') + body)
+    events = b''
+    for position, body in score_events:
+        scores = obj(b'CmAttribCollection', (1).to_bytes(4, 'big') + obj(b'ScLyricAttrib', body))
+        events += b'\0' + obj(b'MScoreEvent', b'\0\0' + struct.pack('>d', position) + b'\0' * (18 + width)
+                              + b'\0\x01' + b'ScAr' + b'\0\x22' + scores)
+    for at, pitch, *muted in notes:
+        events += (b'\x90' + struct.pack('>d', at) + bytes([0, pitch, 100]) + (cf.EVENT_MUTED * bool(muted)).to_bytes(4, 'big')
+                   + b'\0' * 2 + struct.pack('>d', length) + b'\0' * 17)
+    name = b'Hand' + BOM
+    data = obj(b'MMidiPart', len(name).to_bytes(4, 'big') + name + b'\0' * (4 + 2 * width)
+               + (len(score_events) + len(notes)).to_bytes(4, 'big') + b'\0' + events)
+    wk = cf.Walker(data, width)
+    (part,) = wk.walk(0, len(data))
+    return wk, part
+
+
+def hand_events(width, *score_events, **kwargs):
+    from midi_interchange.core.import_cubase import _clip_events
+    said = []
+    wk, part = hand_part(width, *score_events, **kwargs)
+    events = _clip_events(wk, part, 'Part "Hand"', said.append, [0])
+    return [(e.time, e.msg.text if e.msg.is_meta else e.msg.type) for e in events], said
+
+
+@pytest.mark.parametrize('width', [4, 8])
+def test_lyrics_in_both_file_variants(width):
+    got, said = hand_events(width, (0.0, lyric('twin', 1, ['t', 'w', 'ih', 'ng'])), (240.0, lyric('kle', 3, ['k', 'ah', 'l'])))
+    assert got == [(0, 'twin[t w ih ng]'), (0, 'note_on'), (F(1, 2), 'kle[k ah l] '), (1, 'note_off')]
+    assert said == []
+
+
+def held_marks(*score_events, linear=None, **kwargs):
+    """The lyrics of a part built by hand, as [(tick, text)]."""
+    from midi_interchange.core.import_cubase import _clip_events
+    wk, part = hand_part(8, *score_events, **kwargs)
+    timing = {} if linear is None else {'linear_zero': 0.0, 'points': linear}
+    events = _clip_events(wk, part, 'Part "Hand"', lambda message: None, [0], **timing)
+    for i, e in enumerate(events):                  # each comes before the notes at its own time
+        if e.msg.type == 'lyrics':
+            assert all(x.time < e.time or x.msg.type == 'lyrics' for x in events[:i])
+    return [(int(e.time * 480), e.msg.text) for e in events if e.msg.type == 'lyrics']
+
+
+FOUR = tuple((at, 60) for at in (0.0, 480.0, 960.0, 1440.0))
+
+
+def test_held_words_by_their_stored_length():
+    # up to the length, and not a note that starts where it runs out
+    assert held_marks((0.0, lyric('a', 0, ['ah'], 960)), notes=FOUR) == [(0, 'a[ah] '), (480, '[-] ')]
+    assert held_marks((0.0, lyric('a', 0, ['ah'], 961)), notes=FOUR) == [(0, 'a[ah] '), (480, '[-] '), (960, '[-] ')]
+    # none without a length, or with one that isn't set or makes no sense
+    for body in (lyric('a'), lyric('a', duration=960, is_set=0), lyric('a', duration=0), lyric('a', duration=-960)):
+        assert held_marks((0.0, body), notes=FOUR) == [(0, 'a ')]
+    assert len(held_marks((0.0, lyric('a', duration=2**62)), notes=FOUR)) == 4      # absurd, but harmless
+
+
+def test_held_notes_share_one_mark_and_muted_ones_have_none():
+    chord = ((0.0, 60), (480.0, 60), (480.0, 64), (960.0, 60, True), (1440.0, 60))
+    assert held_marks((0.0, lyric('a', duration=1920)), notes=chord) == [(0, 'a '), (480, '[-] '), (1440, '[-] ')]
+    # a chord with one note muted still has a note there
+    half = ((0.0, 60), (480.0, 60, True), (480.0, 64))
+    assert held_marks((0.0, lyric('a', duration=960)), notes=half) == [(0, 'a '), (480, '[-] ')]
+
+
+def test_a_held_word_stops_at_the_next_lyric():
+    assert held_marks((0.0, lyric('a', duration=1920)), (960.0, lyric('b')), notes=FOUR) == [
+        (0, 'a '), (480, '[-] '), (960, 'b ')]
+    # which can itself be held, and be between two notes
+    assert held_marks((0.0, lyric('a', duration=1920)), (700.0, lyric('b', duration=960)), notes=FOUR) == [
+        (0, 'a '), (480, '[-] '), (700, 'b '), (960, '[-] '), (1440, '[-] ')]
+
+
+def test_the_space_after_a_mark_follows_its_word():
+    assert held_marks((0.0, lyric('twin', 1, ['t'], 960)), (960.0, lyric('kle', 3, ['k'], 960)), notes=FOUR) == [
+        (0, 'twin[t]'), (480, '[-]'), (960, 'kle[k] '), (1440, '[-] ')]
+
+
+FIVE = (*FOUR, (1920.0, 60))
+
+
+def test_an_unfinished_syllable_is_held_until_the_next_lyric():
+    """Cubase stores no length for one, and nothing on the later notes."""
+    twin, kle = lyric('twin', 1, ['t', 'w', 'ih', 'ng'], 0, 0), lyric('kle', 3, ['k', 'ah', 'l'], 0, 0)
+    first = [(0, 'twin[t w ih ng]'), (480, '[-]')]
+    assert held_marks((0.0, twin), (960.0, kle), notes=FOUR) == [*first, (960, 'kle[k ah l] ')]     # which ends
+    assert held_marks((0.0, twin), (1440.0, kle), notes=FOUR) == [*first, (960, '[-]'), (1440, 'kle[k ah l] ')]
+    # a middle one too, one with a shorter length of its own, and one at the end of the part
+    assert held_marks((0.0, lyric('der', 2)), (960.0, kle), notes=FOUR)[:2] == [(0, 'der'), (480, '[-]')]
+    assert held_marks((0.0, lyric('a', 1, duration=480)), notes=FOUR) == [
+        (0, 'a'), (480, '[-]'), (960, '[-]'), (1440, '[-]')]
+    # a finished word or last syllable with no length is not
+    for kind in (0, 3):
+        assert held_marks((0.0, lyric('a', kind, None, 0, 0)), notes=FOUR) == [(0, 'a ')]
+
+
+def test_an_unfinished_syllable_and_a_typed_hyphen():
+    # the hyphen is the next lyric, and its own type says whether the word goes on
+    twin, kle = (0.0, lyric('twin', 1)), (1920.0, lyric('kle', 3))
+    assert held_marks(twin, (960.0, lyric('-', 2)), kle, notes=FIVE) == [
+        (0, 'twin'), (480, '[-]'), (960, '-[-]'), (1440, '[-]'), (1920, 'kle ')]
+    assert held_marks(twin, (960.0, lyric('-', 3)), kle, notes=FIVE) == [
+        (0, 'twin'), (480, '[-]'), (960, '-[-] '), (1920, 'kle ')]
+
+
+def test_twinkle_with_nothing_on_its_second_note_is_shared_between_its_three():
+    """As Cubase stores it when nothing is typed there. Made from held-sounds' "Omnivocal 01", with the hyphen
+    it has on the second note moved past the last one (a lyric with no note, so not a held one)."""
+    import struct
+    path = TIER5 / 'held-sounds.cpr'
+    data = bytearray(path.read_bytes())
+    at = data.rindex(struct.pack('>dd', 960.0, 16777215.0))
+    data[at:at + 8] = struct.pack('>d', 2880.0)
+    source, tracks = import_cubase(None, path.name, bytes(data))
+    off, on = (lyrics_of(app_export(source, tracks, omnivocal_lyrics=x))['Omnivocal 01'] for x in (False, True))
+    assert off == [(0, b'twin', True), (1920, b'kle ', True), (2880, b'-', None)]
+    assert on == [(0, b'twin[t w ih]', True), (960, b'[ih ng]', True), (1920, b'kle[k ah l] ', True)]
+
+
+def test_a_typed_hyphen_is_a_held_note_not_a_word():
+    from midi_interchange.core.events import is_added, is_held
+    got = held_marks((0.0, lyric('twin', 1, ['t', 'ih'])), (480.0, lyric('-', 2)), (960.0, lyric('kle', 3)), notes=FOUR)
+    assert got == [(0, 'twin[t ih]'), (480, '-[-]'), (960, 'kle ')]
+    assert [is_held(text) for _, text in got] == [False, True, False] and not any(is_added(text) for _, text in got)
+    # sounds stored with it are not a word's
+    assert held_marks((0.0, lyric('-', 0, ['ah'])), notes=FOUR) == [(0, '-[-] ')]
+    # a hyphen with anything else is a word
+    got = held_marks((0.0, lyric('[-]')), (480.0, lyric('-[-]')), (960.0, lyric('--')), notes=FOUR)
+    assert got == [(0, '[-][] '), (480, '-[-][] '), (960, '-- ')] and not any(is_held(text) for _, text in got)
+
+
+def test_a_typed_hyphen_and_a_stored_length_together():
+    # the word's length runs on past a hyphen, which the note under it has already
+    assert held_marks((0.0, lyric('a', duration=1920)), (480.0, lyric('-')), notes=FOUR) == [
+        (0, 'a '), (480, '-[-] '), (960, '[-] '), (1440, '[-] ')]
+    # a hyphen can be extended itself, up to the next word
+    assert held_marks((0.0, lyric('a')), (480.0, lyric('-', duration=1440)), (1440.0, lyric('b')), notes=FOUR) == [
+        (0, 'a '), (480, '-[-] '), (960, '[-] '), (1440, 'b ')]
+
+
+def test_a_held_word_in_a_linear_part():
+    """Positions are seconds there, and the length is taken as ticks. At 60 BPM, a note each second."""
+    from midi_interchange.core import cpr_format as cf
+    at_60 = [cf.TempoPoint(1.0, 0.0, 0.0, False)]
+    notes_ = tuple((float(at), 60) for at in range(4))
+    assert held_marks((0.0, lyric('a', duration=960)), notes=notes_, length=0.5, linear=at_60) == [
+        (0, 'a '), (480, '[-] ')]
+
+
+def test_a_word_whose_sounds_cannot_be_read_is_still_held():
+    body = lyric('a', 0, ['ah'], 960)[:-3]
+    assert held_marks((0.0, body), notes=FOUR) == [(0, 'a '), (480, '[-] ')]
+
+
+@pytest.mark.parametrize('text, sounds, held, off, on', [
+    ('a[b]', None, 'a[b][] ', 'a[b] ', 'a[b] '),                 # brackets of its own, no sounds
+    ('a[b]', ['ae'], 'a[b][ae] ', 'a[b] ', 'a[b][ae] '),         # and with sounds
+    ('a[b] ', None, 'a[b] [] ', 'a[b]  ', 'a[b]  '),             # ends in "] "
+    ('a[b] ', ['ae'], 'a[b] [ae] ', 'a[b]  ', 'a[b] [ae] '),
+    ('a]', None, 'a][] ', 'a] ', 'a] '),
+    ('plain', [], 'plain ', 'plain ', 'plain '),                 # an empty list of sounds
+])
+def test_a_words_own_brackets_are_kept(text, sounds, held, off, on):
+    from midi_interchange.core.events import split_lyric
+    (first, *_), said = hand_events(8, (0.0, lyric(text, 0, sounds)))
+    assert first == (0, held) and said == []
+    word, spoken, space = split_lyric(held)
+    assert word + space == off and (word + f'[{spoken}]' * bool(spoken)) + space == on
+
+
+@pytest.mark.parametrize('body, position', [
+    (lyric('word')[:30], 0.0),                                   # cut short before the word
+    (lyric('word', 4), 0.0), (lyric('word', -1 % 2**63), 0.0),   # a syllable type that doesn't exist
+    (lyric('word').replace(b'word', b'w\xffrd'), 0.0),           # not UTF-8
+    (lyric('word'), float('nan')), (lyric('word'), -480.0), (lyric('word'), 1e300),
+])
+def test_every_kind_of_damage_leaves_the_notes(body, position):
+    got, said = hand_events(8, (position, body), (0.0, lyric('next', 0, ['n'])))
+    assert got == [(0, 'next[n] '), (0, 'note_on'), (1, 'note_off')]
+    assert said == [LYRICS_UNREAD]
+
+
+def test_damage_after_the_word_keeps_the_word():
+    got, said = hand_events(8, (0.0, lyric('word', 0, ['w', 'er', 'd'])[:-3]))
+    assert got[0] == (0, 'word ') and said == [SOUNDS_UNREAD]
+
+
+# -- markers and sessions -----------------------------------------------------
+
+@pytest.mark.parametrize('path', [LYRICS2, VERIFY / 'vocalfun001(16).cpr', TIER5 / 'held-sounds.cpr'])
+def test_lyrics_and_sounds_are_saved_with_the_session(path):
+    source, tracks, _ = read(path)
+    ws, restored = workspace(source, tracks), Workspace()
+    restored.restore(decode(json.loads(json.dumps(encode(Session(ws.snapshot(), {}))))).workspace)
+    assert [all_lyrics(t) for t in restored.tracks] == [all_lyrics(t) for t in ws.tracks]
+    for on in (False, True):
+        a, b = (lyrics_of(build_exports(w, ExportOptions(omnivocal_lyrics=on))[0].midi) for w in (ws, restored))
+        assert a == b and a
+
+
+def test_a_marker_with_a_curly_apostrophe_exports_and_is_saved(tmp_path):
+    """Before 0.6.0 such a marker stopped both. "Verse" and "I\u2019m" are the same five bytes."""
+    from midi_interchange.core.events import display_text
+    from midi_interchange.core.session import SessionStore
+    source, tracks = patched(TIER3 / 'c23.cpr', (b'Verse' + BOM, 'I\u2019m'.encode() + BOM, 1))
+    (marker,) = [e.msg for e in by_name(tracks)['Markers'].clips[0].events if e.time == 4]
+    assert display_text(marker) == 'I\u2019m'
+    ws, restored = workspace(source, tracks), Workspace()
+    store = SessionStore(tmp_path)
+    store.save(Session(ws.snapshot(), {}))
+    restored.restore(store.load().workspace)
+    for w in (ws, restored):
+        found = [m.text for t in mido.MidiFile(file=_saved(w)).tracks for m in t if m.type == 'marker']
+        assert found == ['Intro', 'I\x92m', 'Intro |', 'Chorus']
+
+
+def _saved(ws):
+    import io
+    buf = io.BytesIO()
+    build_exports(ws)[0].midi.save(file=buf)
+    buf.seek(0)
+    return buf
+
+
+@pytest.mark.parametrize('name, written', [('don’t', b'don\x92t'), ('歌', '歌'.encode()), ('Café', b'Caf\xe9'),
+                                           ('Café', b'Caf\xe9')])
+def test_track_names_from_a_project_export(name, written):
+    source, (track,), _ = read(TIER1 / 'c07.cpr')
+    track.name = track.original_name = name
+    exported_ = mido.MidiFile(file=_saved(workspace(source, [track])))
+    assert exported_.tracks[1].name.encode('latin-1') == written

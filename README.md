@@ -91,7 +91,7 @@ Drop a saved **Cubase** or **Reason** project (or open it) and MIDI Interchange 
 
 | Format | What comes across |
 |---|---|
-| **Cubase 15 and 16** (`.cpr`) | MIDI parts with their trims and names, part and track mute and solo, shared copies, notes, controllers, pitch bend and program changes, tempo and time signatures, and markers. Notes muted in Cubase's editors are left out and the track transpose (MIDI Modifiers) is applied, as Cubase's own MIDI export does. |
+| **Cubase 15 and 16** (`.cpr`) | MIDI parts with their trims and names, part and track mute and solo, shared copies, notes, controllers, pitch bend and program changes, tempo and time signatures, markers, and Cubase 16 lyrics with their pronunciation. Notes muted in Cubase's editors are left out and the track transpose (MIDI Modifiers) is applied, as Cubase's own MIDI export does. |
 | **Reason 13 and 14** (`.reason`) | Each track's note lanes as one track, each clip holding exactly what Reason plays there: loops written out, overlapped parts left out, **Blocks** written out at each placement. Notes, mod wheel, pitch bend (curves too), sustain, expression and aftertouch, tempo and time signatures. Muted clips, lanes and Block placements arrive as muted clips. |
 | **DAWproject 1.0** (`.dawproject`) | Arrangement MIDI, clip positions and mute states, loops, stepped tempo changes, time signatures and markers, from Bitwig, Studio One, Cubase and others that export it. Only files from Cubase have been tested. |
 
@@ -105,7 +105,7 @@ The Cubase and Reason readers are checked against each DAW's own MIDI export of 
 
 - **Versions:** Cubase 15 and 16, and Reason 13 and 14. Other Cubase versions are refused with a clear message. Songs saved by Reason 12 and earlier are encrypted: open them in Reason 13 or later and save them again first. A future DAW update could change the format; if a project won't open, or something looks wrong, a copy of the project helps a lot in a bug report.
 - **MIDI only:** audio, instruments, plug-ins and device automation aren't imported, nor is anything a DAW generates at playback: Cubase Pattern Editor parts, the chord track and MIDI inserts, and Reason pattern devices and Player devices. They're listed in Source Info.
-- **Lyrics:** those in a MIDI file are kept, including one exported from Cubase. Those in a Cubase project aren't read yet when you open it directly.
+- **Lyrics:** those in a Cubase 16 project come in with the notes, placed as Cubase's own MIDI export places them. Each word's pronunciation comes too, shown under the word in lanes of the normal height or taller. A word sung over several notes shows on the first, with a hyphen on each later one, left out where there's no room for it. See **Omnivocal lyrics** in [Step 5](#step-5-hand-it-on) for sending the pronunciation on. Lyrics made with the Cubase 15 Omnivocal beta aren't read, and Source Info says so. Lyrics in a MIDI file are kept as they are, including one exported from Cubase.
 - **Disabled tracks:** a Cubase track switched off with Disable Track isn't imported, as Cubase plays nothing from it and leaves it out of its own MIDI export; a note in Source Info says which. Muted and hidden tracks still come in (hidden ones are noted).
 - **Linear time base:** a Cubase track set to the linear (seconds) time base comes in as an ordinary track, its positions converted to ticks at the project's tempo as saved, as Cubase's own MIDI export does; a note in Source Info says which tracks. It is not rescaled if you change the project's tempo later, but mirror mode converts again on each save.
 - **Approximations:** Cubase tempo ramps become a tempo step every beat, as Cubase's own MIDI export does. Folders are flattened, Reason's mixer mute and solo aren't read, and a Reason clip's hidden notes and loop structure can't be brought back once written out.
@@ -205,17 +205,25 @@ Each track's **Export MIDI channel** (Step 2) is applied to the output in every 
 
 Tick **Trim leading/trailing silence** to cut the output down to its first and last note (or lyric); every track moves by the same amount, so they stay aligned. A range that holds only other data, such as controllers or markers, is kept whole; one with nothing in it is removed.
 
-Tick **Simplify controller data** to thin dense controller streams (mod wheel, expression, pitch bend, aftertouch and other continuous controllers) to the fewest points that stay within one step of the original. DAW exports write curves as a value every 1/32 beat, which importing back into a DAW turns into a staircase of points; thinned, the same curve comes back as a few clean points. It's off by default because it changes the data. Notes, program changes, bank select and RPN/NRPN controllers are never touched, and large jumps are kept. It applies to dragging out as well as saving. Both Cubase and Reason import controller data as steps. Cubase can switch the lane to ramp mode, where the thinned curve matches the original very well; Reason has no way to turn the steps into curves, so there the thinned data simply gives far fewer, cleaner points.
+Tick **Simplify CC data** to thin dense controller streams (mod wheel, expression, pitch bend, aftertouch and other continuous controllers) to the fewest points that stay within one step of the original. DAW exports write curves as a value every 1/32 beat, which importing back into a DAW turns into a staircase of points; thinned, the same curve comes back as a few clean points. It's off by default because it changes the data. Notes, program changes, bank select and RPN/NRPN controllers are never touched, and large jumps are kept. It applies to dragging out as well as saving. Both Cubase and Reason import controller data as steps. Cubase can switch the lane to ramp mode, where the thinned curve matches the original very well; Reason has no way to turn the steps into curves, so there the thinned data simply gives far fewer, cleaner points.
+
+Tick **Omnivocal lyrics** when the MIDI is going to an Omnivocal track in Cubase 16. It adds the sounds of each word to lyrics read from a Cubase project, in brackets after it: `star[s t aa r]`. Cubase sings those sounds, and shows the brackets in the lyric too.
+
+- **A word held over several notes** has its sounds shared between them, a syllable to each: `Living[l ih]`, then `[v ih ng]`. A MIDI file can't say that a word is held, and without this Cubase starts the next one early. It comes out close to the original, not identical: the end of a word such as "down" can differ slightly.
+- **If a range or a trim cuts a held word,** its sounds are shared between the notes that are left. Later notes without the word itself get no lyric.
+- **A held word with no pronunciation** has a hyphen on each later note instead.
+
+Other apps would show the brackets as part of the words, so it's off by default, and off again each time you start the app. It applies to dragging out as well as saving. Lyrics from a MIDI file always go out as they came in. The box is greyed when nothing in the workspace has a pronunciation or a held word.
 
 Then either:
 
 - **Save MIDI…** (⌘S) to write files. For separate files, the name you choose gets each range's name added, and the app asks before replacing any that are already there.
-- Drag the **Drag MIDI out** tile straight into another app or a folder. The tile and the line beside the Trim box say how many tracks and files will go.
+- Drag the **Drag MIDI out** tile straight into another app or a folder. The tile and the line beside the tick boxes say how many tracks and files will go. When there's no room for the whole line it ends in “…”; hover over it to read the rest.
 
 **Just one range.** Each range has an **arrow** at the right-hand end of its header: drag it to hand on that range alone, as one MIDI file, without deleting or changing the others.
 
 - The range starts at bar 1 of the file, whatever the **Export** list says.
-- It sends the tracks that range includes, and the file is named after it (`Chorus.mid`, or `Range 3.mid` for an unnamed third range). The Trim and Simplify boxes apply.
+- It sends the tracks that range includes, and the file is named after it (`Chorus.mid`, or `Range 3.mid` for an unnamed third range). The Trim, Simplify and Omnivocal lyrics boxes apply.
 - On a long range that runs off screen, the arrow stays at the right of the part you can see. A range too narrow for both the padlock and the arrow shows only the padlock: zoom in.
 - The arrow is greyed when the range includes no tracks. Clicking it without dragging just selects the range.
 - It is for dragging only: **Save MIDI…** and the **Drag MIDI out** tile work from the Export list as before.
@@ -224,7 +232,7 @@ Then either:
 
 - It's always the whole track, whatever the **Export** list says and whether or not you have ranges. The file starts at bar 1, so drop it at bar 1 in the DAW and every part lands at its own bar.
 - A muted track, or one silenced by another track's solo, still goes out. Muted clips don't.
-- The Trim and Simplify boxes apply. With Trim on, the file starts at the first note or lyric, so the track's position is lost.
+- The Trim, Simplify and Omnivocal lyrics boxes apply. With Trim on, the file starts at the first note or lyric, so the track's position is lost.
 - The arrow is greyed when every clip on the track is muted or empty. Clicking it without dragging changes nothing.
 
 To save a track as a file, open its menu (click its colour box):
@@ -312,7 +320,8 @@ You can still make, move, rename, lock and delete ranges, choose which tracks a 
 | Lane height | ⌥ + wheel, or ⌘⇧= / ⌘⇧- (View ▸ Taller / Shorter Lanes) |
 | Choose an export mode | The Export list: whole workspace, keep positions, rebase & concatenate, separate files |
 | Trim silence | Tick Trim leading/trailing silence |
-| Thin controller curves | Tick Simplify controller data |
+| Thin controller curves | Tick Simplify CC data |
+| Send a vocal's pronunciation and held words to Cubase 16 | Tick Omnivocal lyrics |
 | See a controller's curve | **Controller** list on the toolbar (or View ▸ Controller); the icon buttons beside it switch lane / overlay and steps / joined lines |
 | Give one track its own controller | Click the box under its ✕ ▸ Follow view, None, or a controller. Red when it overrides |
 | Export | **Save MIDI…** (⌘S), or drag the **Drag MIDI out** tile into another app or a folder |

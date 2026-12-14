@@ -11,7 +11,14 @@ This file is `AGENTS.md`, the name coding agents look for. `CLAUDE.md` is a one-
 1. **Pick** the task. The owner chooses it. "Pick up", "let's do" or "time for" a feature means this step only: ask which task, then stop.
    - [docs/ROADMAP.md](docs/ROADMAP.md) is the **only** source of features. Only items under **Agreed, not started** can be picked and planned.
    - Items under **Suggested, not agreed** first need discussion and the owner's agreement. A version tag on them (for example "idea for 0.5.0") is not agreement. When offering tasks, say which section each sits in.
-2. **Discuss and plan.**
+2. **Gather the facts.** Before detailed planning or any implementation, find out what the work depends on and whether we actually know it.
+   - **Work out the full scope first.** List what must be true for this to work, from start to finish, and what could go wrong. Look for the problems; don't wait to run into them.
+   - **Separate what's known from what's assumed.** Something is known only if it's been checked against the real thing. Say which is which.
+   - **If anything important is assumed, investigate it first,** as a piece of work of its own, with its own findings in [docs/investigation/](docs/investigation). Try the uncertain parts cheaply before designing around them. Group the questions and tests that need the owner, so they aren't asked one at a time.
+   - **Plan only from the findings.** Anything still unknown is named in the plan, and the owner agrees to go ahead with it.
+   - **A surprise later means the investigation was incomplete.** Stop and look again at the whole area, not just the case that failed.
+   - Work that is already well understood doesn't need this. Say so, and why.
+3. **Discuss and plan.**
    - Agree the behaviour with the owner, then write the plan for review in `docs/plans/<feature>.md`, on the **release branch**.
    - **Before writing the plan, or the design questions for it,** read the code that owns the behaviour, and say what you read.
    - Go through every operation in the [docs/APP.md](docs/APP.md) tables and say what it does to the new feature. Any operation without an agreed answer is a question for the owner.
@@ -19,14 +26,14 @@ This file is `AGENTS.md`, the name coding agents look for. `CLAUDE.md` is a one-
    - "Plan this" means a written plan only. Read code only as far as the plan needs, and make **no code edits** until the owner has agreed the plan and says to implement. If edits were made by mistake, discard them when told.
    - Planning is done with the most capable model. Find the design questions and put them to the owner before any code is written: problems found while coding are expensive.
    - **Before the build, a fresh session reviews the plan,** looking only for missing cases. It reads the plan, [docs/APP.md](docs/APP.md) and the code, and changes nothing. What it finds goes to the owner as questions.
-3. **Implement and test**, on a feature branch (see below), only when the owner says to build.
+4. **Implement and test**, on a feature branch (see below), only when the owner says to build.
    - Building is normally done in a **separate session, from the agreed plan, on the right model for the implementation's complexity**: not automatically a cheaper one. The brief says which model it recommends and why, and the owner confirms. A planning session offers to hand over with a complete brief. It doesn't start building itself.
    - A build session builds the plan. It doesn't fix or change anything beyond it without discussion or a direct instruction.
    - **Stop after two failed fixes in the same area,** or when a fix would reverse an agreed decision. Go back to the design with the owner. Don't try a third fix.
-4. **Manual test** by the owner, usually. Manual checks go in [docs/development/TEST_CHECKLIST.md](docs/development/TEST_CHECKLIST.md) under **Being tested now**, headed with the feature's branch. The owner ticks the boxes. After the feature merges, keep only the steps worth repeating every release.
+5. **Manual test** by the owner, usually. Manual checks go in [docs/development/TEST_CHECKLIST.md](docs/development/TEST_CHECKLIST.md) under **Being tested now**, headed with the feature's branch. The owner ticks the boxes. After the feature merges, keep only the steps worth repeating every release.
    - The rest of that checklist is run once, when a release is ready to publish. Don't ask for it before then, or treat its empty boxes as gaps: the owner uses the app for real work all the time.
-5. **Commit**, only when the owner says to.
-6. **Push**, only when the owner asks, then open the PR. "Commit" alone doesn't mean push.
+6. **Commit**, only when the owner says to.
+7. **Push**, only when the owner asks, then open the PR. "Commit" alone doesn't mean push.
 
 When a feature is finished, remove it from the roadmap, save anything that only its plan says in the right document, then delete the plan. Do this on the feature branch, so it merges with the code. Git keeps the old plan. Record what the owner sees a DAW do in [docs/investigation/INTEROP_FINDINGS.md](docs/investigation/INTEROP_FINDINGS.md).
 

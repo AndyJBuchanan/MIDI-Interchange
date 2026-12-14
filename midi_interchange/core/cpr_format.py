@@ -421,9 +421,12 @@ def decode_part_events(wk: Walker, part: Obj) -> tuple[list[CprEvent], list[str]
                 if status is None:
                     # A full object of another class (e.g. MScoreEvent: Score
                     # Editor symbols, BBCSO verify file). Its length is
-                    # explicit, so step over it and keep decoding.
+                    # explicit, so step over it and keep decoding. Score
+                    # events are kept for score_lyric.
                     skipped = info.setdefault('skipped', {})
                     skipped[o.cls.name] = skipped.get(o.cls.name, 0) + 1
+                    if o.cls.name == 'MScoreEvent':
+                        info.setdefault('score_events', []).append(o)
                     p = o.end
                     continue
                 ev, q = parse_event_body(wk, o.body_at, status, o.end)
@@ -441,6 +444,132 @@ def decode_part_events(wk: Walker, part: Obj) -> tuple[list[CprEvent], list[str]
         if p != part.end:
             problems.append(f'{count} events end at {p}, part ends at {part.end} ({part.end - p} bytes left)')
     return events, problems, info
+
+
+# ------------------------------------------------------------------- lyrics
+
+def _take(d: bytes, p: int, n: int, limit: int) -> tuple[bytes, int]:
+    if p + n > limit:
+        raise ValueError(f'value at {p} runs past its object')
+    return d[p:p + n], p + n
+
+
+def _text(raw: bytes) -> str:
+    """A named record's string: UTF-8, ending in a zero byte, and some in a
+    byte order mark after that. Unlike _pstring, damaged text is an error."""
+    return raw.removesuffix(b'\0\xef\xbb\xbf').rstrip(b'\0').decode('utf-8')
+
+
+def iter_records(d: bytes, p: int, limit: int):
+    """Named records: u32 count | count x (u32 nameLen | name\\0 | u16 type |
+    value). Yields (name, value, offset after it) one by one, so what comes
+    before a damaged record can still be used. Types: 1 = i64, 4 = f64,
+    8 = u32 length and string, 2 = u16 list kind and a list; the only kind
+    known here is 5: u32 count, then that many sets of records like this one."""
+    raw, p = _take(d, p, 4, limit)
+    for _ in range(int.from_bytes(raw, 'big')):
+        raw, p = _take(d, p, 4, limit)
+        raw, p = _take(d, p, int.from_bytes(raw, 'big'), limit)
+        name = _text(raw)
+        raw, p = _take(d, p, 2, limit)
+        kind = int.from_bytes(raw, 'big')
+        if kind == 1:
+            raw, p = _take(d, p, 8, limit)
+            value = int.from_bytes(raw, 'big', signed=True)
+        elif kind == 4:
+            raw, p = _take(d, p, 8, limit)
+            value, = struct.unpack('>d', raw)
+        elif kind == 8:
+            raw, p = _take(d, p, 4, limit)
+            raw, p = _take(d, p, int.from_bytes(raw, 'big'), limit)
+            value = _text(raw)
+        elif kind == 2 and d[p:p + 2] == b'\x00\x05':
+            raw, p = _take(d, p + 2, 4, limit)
+            value = []
+            for _ in range(int.from_bytes(raw, 'big')):
+                entry, end = {}, p + 4
+                for key, item, end in iter_records(d, p, limit):
+                    entry[key] = item
+                value.append(entry)
+                p = end
+        else:
+            raise ValueError(f'unknown record type 0x{kind:04x} for {name!r} at {p}')
+        yield name, value, p
+
+
+@dataclass
+class Lyric:
+    position: float      # from the part's content start: ticks, or seconds in a linear part
+    text: str
+    syllable: int        # 0 a whole word, 1 its first syllable, 2 a middle one, 3 the last
+    sounds: str | None   # the mnemonics, "l ih v ih ng"; "" when none are stored, None when unreadable
+    duration: int = 0    # how long it is held, in ticks even in a linear part; 0 when none is stored
+
+    @property
+    def ends_word(self) -> bool:
+        return self.syllable in (0, 3)
+
+
+def _sounds(segments: list[dict]) -> str:
+    sounds = [s.get('mnemonic') for s in segments]
+    if any(not isinstance(s, str) or not s or '[' in s or ']' in s for s in sounds):
+        raise ValueError('a sound has no usable mnemonic')
+    return ' '.join(sounds)
+
+
+def score_lyric(wk: Walker, event: Obj) -> Lyric | None:
+    """The lyric an MScoreEvent holds, or None when it is something else (a
+    symbol or an articulation text). Raises ValueError when there is a lyric
+    but not its word. Cubase 16 lyrics only: the Cubase 15 Omnivocal beta kept
+    its words on the notes (note_text).
+
+    Body: u16 0 | f64 position | 18 bytes and W more | property list, where
+    'rAcS' is a CmAttribCollection with a ScLyricAttrib in it: named records,
+    among them plainText, syllableType, phonemeSegment (the sounds) and, when
+    isDurationSet is 1, duration."""
+    def find(o: Obj) -> list[Obj]:
+        return [f for ch in o.children for f in ([ch] if ch.cls.name == 'ScLyricAttrib' else find(ch))]
+
+    # what decode_part_events collects has no children: the walked object does
+    if not find(wk.objects.get(event.tag_at, event)):
+        return None
+    d = wk.d
+    position, = struct.unpack('>d', d[event.body_at + 2:event.body_at + 10])
+    scores = _props(wk, event.body_at + 28 + wk.w, event.end)[0].get('rAcS')
+    attribs = find(wk.objects[scores.tag_at]) if isinstance(scores, Obj) and scores.tag_at in wk.objects else []
+    if len(attribs) != 1:
+        raise ValueError(f'{len(attribs)} lyrics in one score event')
+    records: dict[str, object] = {}
+    at, whole = attribs[0].body_at, False
+    try:
+        for name, value, at in iter_records(d, at, attribs[0].end):
+            records[name] = value
+        whole = at == attribs[0].end
+    except ValueError:
+        pass                    # the word may have come before the damage
+    text, syllable = records.get('plainText'), records.get('syllableType')
+    if not isinstance(text, str) or syllable not in (0, 1, 2, 3):
+        raise ValueError('a lyric has no readable word')
+    sounds = None
+    if whole:
+        try:
+            sounds = _sounds(records.get('phonemeSegment', []))
+        except (ValueError, AttributeError, TypeError):
+            pass
+    duration = records.get('duration') if records.get('isDurationSet') == 1 else 0
+    return Lyric(position, text, syllable, sounds, duration if isinstance(duration, int) and duration > 0 else 0)
+
+
+NOTE_TEXT = b'\xc2\xca\xd3\xc6'[::-1].decode('latin-1')     # a hashed key, not letters
+
+
+def note_text(wk: Walker, event: CprEvent) -> str:
+    """A note's own Text field, "" when it has none. The Cubase 15 Omnivocal
+    beta kept its lyrics there; Cubase 16 notes hold an empty string."""
+    o = event.props.get(NOTE_TEXT)
+    if not isinstance(o, Obj) or o.cls.name != 'CmString':
+        return ''
+    return _pstring(wk.d, o.body_at)[0]
 
 
 PART_MUTED = 0x0002

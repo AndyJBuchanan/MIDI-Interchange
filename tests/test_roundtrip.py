@@ -5,7 +5,8 @@ from pathlib import Path
 import mido
 import pytest
 
-from midi_interchange.core.export_smf import build_exports
+from midi_interchange.core.events import display_text, meta_text
+from midi_interchange.core.export_smf import build_exports, encode_meta_text
 from midi_interchange.core.import_smf import import_smf_bytes
 from midi_interchange.core.document import Workspace
 
@@ -115,6 +116,33 @@ def test_renamed_track_written_utf8_and_unchanged_name_kept():
     names = [m.name for t in mf.tracks for m in t if m.type == "track_name"]
     assert names[0] == "Caf\xe9"  # original bytes kept
     assert names[1].encode("latin-1").decode("utf-8") == "ベース"
+
+
+def test_text_that_is_not_utf8_shows_as_windows_1252_and_exports_unchanged():
+    """As Cubase writes it: "don\u2019t" and "c\u0153ur" with zero bytes after them. Only what is shown changes."""
+    raw = ["don\x92t \0\0", "c\x9cur \0", "caf\xc3\xa9", "caf\xe9", "\x81", "a\0b\0"]
+    shown = ["don\u2019t ", "c\u0153ur ", "caf\xe9", "caf\xe9", "\x81", "a\0b"]
+    data = smf([track([(i, mido.MetaMessage("lyrics", text=x)) for i, x in enumerate(raw)] + note(0, 60, 0, 480),
+                      "don\x92t\0")])
+    ws = load(data)
+    assert [display_text(e.msg) for e in ws.tracks[0].clips[0].events if e.msg.type == "lyrics"] == shown
+    assert ws.tracks[0].name == "don\u2019t"
+    out = mido.MidiFile(file=__import__("io").BytesIO(roundtrip(data)))
+    assert [m.text for t in out.tracks for m in t if m.type == "lyrics"] == raw
+    assert [m.name for t in out.tracks for m in t if m.type == "track_name"] == ["don\x92t\0"]
+
+
+def test_a_name_kept_from_an_older_session_still_exports_its_own_bytes():
+    """Before 0.6.0 the app named this track "don\x92t", and a saved session keeps that name."""
+    assert encode_meta_text("don\x92t", "don\x92t") == "don\x92t"
+
+
+def test_text_from_a_project_is_written_as_cubase_does():
+    for text, written in (("caf\xe9", b"caf\xe9"), ("cafe\u0301", b"caf\xe9"), ("don\u2019t", b"don\x92t"),
+                          ("c\u0153ur", b"c\x9cur"), ("\u6b4c", "\u6b4c".encode()), ("plain", b"plain")):
+        assert meta_text(text).encode("latin-1") == written
+        msg = mido.MetaMessage("lyrics", text=meta_text(text))
+        assert display_text(msg) == ("caf\xe9" if text == "cafe\u0301" else text)
 
 
 def test_export_does_not_mutate_workspace():

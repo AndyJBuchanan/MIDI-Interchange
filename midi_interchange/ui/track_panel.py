@@ -11,6 +11,7 @@ from PySide6.QtWidgets import (QApplication, QColorDialog, QFrame, QGridLayout, 
 
 from ..core import controllers as ctlr
 from ..core.document import TRACK_COLORS, Track
+from ..core.events import display_raw
 from . import theme
 from .controller import Controller
 from .timeline import TOGGLE_PX, Timeline
@@ -255,7 +256,7 @@ class TrackHeader(QFrame):
         for handle in (self.drag_low, self.drag_top):
             handle.set_problem(problem)
         self._fit_info()
-        self.info.setToolTip(source_desc + (f"\nOriginal track name: {track.original_name}" if track.original_name else ""))
+        self.info.setToolTip(source_desc + (f"\nOriginal track name: {display_raw(track.original_name)}" if track.original_name else ""))
         self.name_edit.setEnabled(True)
         self._apply_mirror_state()
         self.name_edit.setStyleSheet(

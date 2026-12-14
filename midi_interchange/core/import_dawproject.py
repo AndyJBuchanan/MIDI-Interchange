@@ -16,7 +16,7 @@ from fractions import Fraction as F
 import mido
 
 from .document import Clip, Source, Track, new_id, track_channels
-from .events import Event
+from .events import Event, meta_text
 from .import_smf import ImportError_
 from .timing import TempoMap, TempoChange, TimeSigChange
 
@@ -305,7 +305,7 @@ def import_dawproject(path: str | None, name: str, data: bytes = b'', *, byte_si
         for group in arrangement.findall('Markers'):
             for marker in group.findall('Marker'):
                 markers.append(Event(clock.convert(_num(marker, 'time'), _unit(group)).limit_denominator(10**9),
-                                     mido.MetaMessage('marker', text=marker.get('name', '')), len(markers)))
+                                     mido.MetaMessage('marker', text=meta_text(marker.get('name', ''))), len(markers)))
         if markers:
             markers.sort(key=lambda e: (e.time, e.seq))
             if markers[0].time < 0 or markers[-1].time > 1_000_000:
