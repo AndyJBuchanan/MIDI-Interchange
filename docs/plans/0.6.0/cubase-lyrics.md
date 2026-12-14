@@ -1,12 +1,13 @@
 # Feature: lyrics from Cubase projects
 
-Status: **agreed by the owner** (2026-12-13). Still to be reviewed for missing cases by a fresh session, and not to be built until the owner says so. For 0.6.0, on its own branch, `feature/cubase-lyrics`, from `release/0.6.0`.
+Status: **design agreed by the owner** (2026-12-14). A fresh session reviewed it on 2026-12-13, and the owner's answers are included. The pronunciation part was redesigned after that and still needs its own review for missing cases. Not to be built until the owner says so. For 0.6.0, on its own branch, `feature/cubase-lyrics`, from `release/0.6.0`.
 
 ## What changes
 
 1. **Lyrics come in with the notes** when a Cubase 16 project is opened directly. Today only those in a MIDI file do.
-2. **Pronunciation can come in as a separate text track,** behind a flag in the code. Whether it's on is decided once the owner has seen real examples.
+2. **The pronunciation of each word comes in with it,** shown under the word. A new export tick box, **Include pronunciation**, sends it on to Cubase 16.
 3. **Source Info says what was left out,** with lyrics and score symbols no longer mixed together.
+4. **Accents and special characters:** words from a Cubase MIDI export show correctly in the app, and a marker or track name with a curly apostrophe no longer stops exporting or saving.
 
 ## Behaviour
 
@@ -18,29 +19,34 @@ Status: **agreed by the owner** (2026-12-13). Still to be reviewed for missing c
 - **They belong to the clip,** like its notes. They move, copy, trim, split, mute and export with it. Words hidden by a trimmed part stay hidden, and come back with **Restore full clip**.
 - **Muted notes:** the note isn't imported, as now, but its lyric is. That's what Cubase's export does.
 - **A lyric with no note at its position** is kept.
-- **Accented letters** are written as Latin-1, as Cubase's export does, because that's the only form Cubase reads correctly. UTF-8 arrives as "cafÃ©" (owner's test, 2026-12-13).
-  - **A word that Latin-1 can't hold,** such as one in Japanese or with a curly apostrophe ("don’t"), is written as UTF-8. The app shows it correctly and nothing is lost, but Cubase will garble it. What Cubase's own export does with these isn't known (manual check 7).
-  - The stray zero byte Cubase adds after an accented word isn't copied. It looks like a fault in its export.
 - **Any track counts,** not only Omnivocal ones, if its lyrics are stored in this form.
 - **A lyric that can't be read** is left out and reported. It never stops the notes coming in.
 - **Verses need no rule.** A second verse is more lyrics further along the timeline (owner, 2026-12-13).
 
-### Pronunciation track
+### Accents and special characters
 
-With the flag on, each track whose lyrics have a pronunciation gets a second track directly below it.
+Cubase's project stores words as UTF-8, which holds any language. Its MIDI export writes them as **Windows-1252**, an older form for Western European languages, and Cubase reads accents back in that form, not UTF-8.
 
-| | |
-|---|---|
-| **Name** | "Omnivocal Reeve (pronunciation)" |
-| **Contents** | One text event for each lyric, at the same position. No notes, so it's a meta track. |
-| **Text** | The sounds with spaces between them. "Living" gives `l ih v ih ng`. |
-| **Clips** | One for each part that has any, with the same position, length, trims, name and mute |
-| **Track mute and solo** | Copied from the vocal track, so a soloed vocal doesn't silence it |
-| **Type of event** | Text, not lyrics, so a singing app doesn't take it for words to sing |
+| Word | What Cubase exports | What the app writes |
+|---|---|---|
+| café, naïve, über | Windows-1252 | The same |
+| don’t (curly apostrophe), cœur | Windows-1252 | The same |
+| 歌 | "?" in the MIDI file. The word is correct in the Cubase project itself (owner, 2026-12-13). | UTF-8, so the word isn't lost. Cubase is expected to show it wrongly if this MIDI is taken back in, as it did with UTF-8 accents, but that hasn't been tested (manual check 3). |
 
-It's an ordinary track after that. Nothing links it to the vocal: moving one leaves the other where it is.
+- **An accent stored as a separate character** is joined to its letter first, so it fits Windows-1252.
+- **Stray zero bytes:** Cubase adds one or more after a word with special characters. It looks like a fault in its export, so they aren't copied.
+- **In the app:** text that isn't UTF-8 is now shown as Windows-1252, and zero bytes at its end aren't shown. Today "don’t" from a Cubase MIDI export shows wrongly. Only what's shown changes: the bytes of an imported MIDI file are still exported exactly as they came.
+- **Accepted:** a capital accented letter directly before a curly apostrophe or similar ("CAFÉ’S") shows wrongly, because those two bytes are also valid UTF-8. It still exports correctly.
 
-Cubase stores the sounds in two notations:
+**The fault being fixed with this** (owner agreed, 2026-12-13): a marker from a project with a character outside Latin-1, such as "don’t", makes MIDI export and saving the session fail. A track name like that makes export fail. Markers and unchanged track names from a project now follow the table above. A name edited in the app is still written as UTF-8, as now.
+
+### Pronunciation
+
+Cubase stores the sounds of each word as well as its spelling. They belong to the word, so they always follow the vocal (owner, 2026-12-13).
+
+- **Where they're kept:** in the lyric itself, in brackets after the word: `Living[l ih v ih ng]`. So whatever happens to a clip happens to its sounds too. There's no second track.
+- **Why brackets:** Cubase 16 reads them. The owner imported a file with deliberately wrong sounds, "cat[d ao g]", and Cubase used them. Sounds in a separate text event beside the lyric were ignored (2026-12-14).
+- **Notation:** Cubase stores two, and the mnemonic one is used, as in the test and the Omnivocal beta:
 
 | Word | Mnemonic | X-SAMPA |
 |---|---|---|
@@ -48,76 +54,107 @@ Cubase stores the sounds in two notations:
 | the | `dh ah` | `D V` |
 | star | `s t aa r` | `s t A r\` |
 
-The mnemonic one is used (owner, 2026-12-13). It's the notation the Omnivocal beta showed in brackets, as in "Kettles[k eh]".
+- **They're whatever Cubase stored,** right or wrong. It gives "café" as `k ae f`, without the last sound, and "cafe" as `k ah f ey`.
+- **A word with no stored sounds,** such as 歌, has no brackets.
+- **Spacing** is as for the words: "twin[t w ih ng]", then "kle[k ah l] ".
 
-**The flag:** it's on while the owner tests the branch, so there's something to judge. The owner then picks the setting it ships with, before the feature merges. It has no control in the app. It may become a setting if a settings page is made.
+**In the lanes,** the word shows without its brackets, with the sounds on a line below it, dimmer.
+
+| Lane height | Shows |
+|---|---|
+| 56 pixels or more (the normal height is 68) | Words, with their sounds below |
+| 40 to 55 | Words only |
+| Under 40 | Neither, as now |
+
+The exact height for the second line can change once the owner has seen it.
+
+**The tick box** sits beside **Simplify controller data**:
+
+| **Include pronunciation** | What's exported |
+|---|---|
+| Off (default) | Words only, the same as Cubase's own MIDI export |
+| On | The sounds too, in brackets, for Cubase 16. Other apps would show the brackets as part of the word. |
+
+- **It applies to every way out:** **Save MIDI…**, the drag tile, range arrows, track handles, **Save This Track…** and **Save Track Ranges…**.
+- **It's off after a restart,** like **Simplify controller data**, so a forgotten tick doesn't put brackets into another app's lyrics. **New** leaves it as it is, like the other export settings.
+- **It's greyed when no clip has sounds.** The tick is kept, and its tooltip says why it's greyed.
+- **It changes only lyrics read from a Cubase project.** Lyrics from a MIDI file are always exported as they came, and shown as they are, even if they have brackets of their own. So a file exported with the sounds and brought back in shows the brackets, and the tick box doesn't remove them. Accepted.
 
 ### Source Info
 
 | Project has | What it says |
 |---|---|
 | Lyrics, all read | Nothing |
-| Pronunciation, flag off | "The pronunciation stored with lyrics is not imported" |
 | Lyrics that couldn't be read | "Some lyrics could not be read and are not imported" |
 | Score symbols or articulation texts | Today's message, and only for these |
-| Lyrics from the Omnivocal beta in Cubase 15 | "Lyrics made with the Cubase 15 Omnivocal beta are not imported" |
+| Text in the **Text** field of notes, which is where the Cubase 15 Omnivocal beta kept its lyrics | "Text stored on notes, such as Cubase 15 Omnivocal beta lyrics, is not imported" |
 
 The language stored with each lyric isn't imported or mentioned.
 
 ## Decisions
 
-| Decision | Who and when |
-|---|---|
-| Spaces as Cubase exports them | Owner, 2026-12-13. Confirmed by the export of `vocalfun001(16)`. |
-| Held words aren't repeated after a cut | Owner, 2026-12-13 |
-| No rule for verses | Owner, 2026-12-13 |
-| Pronunciation as a separate text track, behind a flag; on or off decided from examples | Owner, 2026-12-13 |
-| Lyrics on muted notes are kept, as Cubase's MIDI export does. That export is the baseline unless there's a compelling reason otherwise. | Owner, 2026-12-13, changing the earlier answer once the export was seen |
-| Accents written as Latin-1 | From the owner's test, 2026-12-13, and the baseline rule. UTF-8 for words Latin-1 can't hold is a suggestion the owner hasn't seen yet. |
-| Beta lyrics aren't read, but are reported | Owner, 2026-12-13 |
-| The pronunciation track's name, place, mute and solo, and the mnemonic notation | Owner agreed with the plan, 2026-12-13 |
+All are the owner's, 2026-12-13 unless dated.
 
-**Not in this feature:** editing lyrics, the beta's lyrics, articulations as text (a separate idea), and a settings page.
+| Decision | Notes |
+|---|---|
+| Cubase's MIDI export is the baseline unless there's a compelling reason otherwise | So lyrics on muted notes are kept. This changed an earlier answer, once the export was seen. |
+| Spaces as Cubase exports them | |
+| Held words aren't repeated after a cut | |
+| No rule for verses | Asked again after the review's question about stacked lines; the answer stands |
+| Sounds always follow the vocal, so they're kept inside the lyric | 2026-12-13 and 2026-12-14. Replaces the separate track and the flag agreed earlier. |
+| Shown under the word; **Include pronunciation** tick box, off by default | 2026-12-14 |
+| Beta lyrics aren't read, but are reported, with the wording above | Reading them is on the roadmap as a suggestion |
+| The fault with special characters in markers and track names is fixed here | |
+
+**Details the owner hasn't been asked about:** the lane heights above, the tick box being off after a restart and greyed when there are no sounds, and text being shown as Windows-1252 (mentioned on 2026-12-13, not objected to).
+
+**Not in this feature:** editing lyrics or sounds, the beta's lyrics, articulations as text (a separate idea), and a settings page.
 
 ## What was checked
 
-Code read: `core/import_cubase.py`, `core/cpr_format.py`, `core/events.py`, `core/placement.py`, `core/mirror.py`, the rules at the top of `core/export_smf.py`, the lyric drawing in `ui/timeline.py`, and [APP.md](../../APP.md).
+Code read: `core/import_cubase.py`, `core/cpr_format.py`, `core/events.py`, `core/placement.py`, `core/mirror.py`, `core/document.py`, `core/export_smf.py`, `interchange/readers.py`, `ui/controller.py`, `ui/export_panel.py`, `ui/session.py`, the lyric drawing in `ui/timeline.py`, and [APP.md](../../APP.md).
 
-- **All 69 lyrics in `vocalfun001(16).cpr` match Cubase 16's MIDI export of it exactly,** in text (with the spaces) and position. In the export, every lyric comes before its note.
-- Omnivocal Reeve and Omnivocal Sophie each have 11 muted notes, which aren't in the export. None has a lyric.
-- The beta's lyrics can be told apart: of all the `.cpr` samples, only `Beat003vs.cpr` has text stored that way (20 notes). The exception is `orchestral-import-test-01.cpr`, which was too big for the check and wasn't scanned.
-
-**From the owner's small project,** `samples/project-cubase-phases/Tier 5/lyrics-test.cpr` (Cubase 16.0.5), against its MIDI export:
-
-| Question | Result |
+| Project | Result against Cubase 16's MIDI export |
 |---|---|
-| The middle syllable of a long word | Confirmed. "won-der-ful" is `syllableType` 1, 2, 3, and exports as "won", "der", "ful ". |
-| Accented letters | UTF-8 in the project. The export has Latin-1 and a stray zero byte: `63 61 66 E9 20 00`. Cubase reads Latin-1 back correctly, and not UTF-8 (owner's screenshots of `accent-test.mid`: café, naïve, über). |
-| A lyric on a muted note | **Exported,** though the note isn't: "silent " at both places |
-| Words hidden by a trimmed part | Not tested: the project has no trimmed part. It doesn't change the design, because the app already leaves out text outside a clip's edges. |
+| `Verify/vocalfun001(16).cpr` | All 69 lyrics the same, in text and position. Every lyric comes before its note. Two tracks have 11 muted notes each, none with a lyric. |
+| `Tier 5/lyrics-test.cpr` | All 10 the same. It has a three-syllable word, an accent, and a lyric on a muted note. |
+| `Tier 5/lyrics-test-2.cpr` | 6 of 8 the same, with notes off the grid on both tracks and linear time base on one. The other two are 歌: correct in the project, but "?" in the exported MIDI file. |
 
-The stored pronunciation is whatever Cubase worked out, right or wrong. It gives "café" as `k ae f`, without the last sound, and "cafe" as `k ah f ey`. The app brings it in as it is.
+- **Every lyric is at exactly its note's position,** off the grid and on linear time base too, where both are in seconds.
+- The tempo of `lyrics-test-2` is 120, so no linear sample with lyrics has another tempo. The notes' conversion is already tested at others, and lyrics use the same one.
+- **Text on notes:** of all the `.cpr` samples, only `Beat003vs.cpr` has any (20 notes).
+- **Sounds in brackets** were tested by the owner with whole words on an Omnivocal track in Cubase 16.
+- **The fault was reproduced** by putting such names into a sample project: a marker "don’t" stops export and saving, and track names "don’t" and "歌" stop export.
+
+**Not tested:**
+- Split words with sounds in brackets, such as "twin[t w ih ng]" and "kle[k ah l] " (manual check 5).
+- Words hidden by a trimmed part, shared copies, parts extended before their content, and muted parts. Lyrics use the same handling as the notes in these.
+- Lyrics in a RIFF project file (older projects re-saved in Cubase 16).
+- Whether Cubase reads a curly apostrophe or "œ" back correctly (manual check 3).
 
 ## Every operation in APP.md
 
-"As now" means the same as for lyrics from a MIDI file. The last column applies only with the flag on.
+"As now" means the same as for lyrics from a MIDI file. The sounds are part of the lyric, so wherever a lyric goes, they go.
 
-| Operation | Lyrics | Pronunciation track |
-|---|---|---|
-| Move, copy, duplicate, butt a clip | As now: they travel with it | Stays put. Its clips can be moved the same way. |
-| Trim, split, restore | As now. A held word isn't repeated after the cut. | Unaffected by a cut to the vocal |
-| Mute or delete a clip | As now | Unaffected. A part muted in Cubase arrives muted on both. |
-| Move to another track or New Track | As now | Its clips can be moved to the vocal track, which joins the two |
-| Mute, solo a track | As now | Has its own. Soloing the vocal in the app silences it. |
-| Merge, remove, reorder tracks | As now | Not removed or moved with the vocal |
-| Rename, colour, export channel | No effect on lyrics | Its own. An export channel does nothing, as it has no notes. |
-| Drop or import | A drop on a matching track brings the lyrics too, and replaces an identical clip as now | Matches a track of its own name, or is new. Several projects laid end to end line up by track position, so an extra track in one can shift its later tracks. |
-| Choose a tempo map, New | No change | No change |
-| Add, move, lock a range | No change | Joins every range, like any new track |
-| Export whole or ranges, Save This Track, Save Track Ranges, drag out | As now: each lyric inside exports | One more track in the file, with text and no notes. On its own, a file of text only. |
-| Trim silence | Lyrics count as content, so a range's content can start or end at one | Text doesn't count as content. Alone, the track is kept at its full length. |
-| Mirror mode | Each save brings the lyrics as they are then | Comes back with each save, matched by name. If the vocal loses its lyrics, the track goes. |
-| Undo, save and reopen | Nothing new. A session saved before this keeps its clips without lyrics until the project is imported again. | Nothing new |
+| Operation | Lyrics and their sounds |
+|---|---|
+| Move, copy, duplicate, butt a clip | As now: they travel with it |
+| Trim, split, restore | As now. A held word and its sounds aren't repeated after the cut. |
+| Mute or delete a clip | As now |
+| Move to another track or New Track | As now. The tick box still applies, as it goes by the file a clip came from, not its track. |
+| Mute, solo, merge, remove, reorder tracks | As now |
+| Rename, colour, export channel | No effect |
+| Drop or import, files end to end | As now. A drop on a matching track replaces an identical clip, sounds included. No extra tracks, so matching and end to end work as before. |
+| Choose a tempo map | No change |
+| New | No change. The tick stays as it is. |
+| Add, move, resize, lock a range | No change |
+| Export whole or ranges, separate files | Each lyric inside exports, with its sounds only if the box is ticked |
+| Save This Track, Save Track Ranges, drag out | The same |
+| Trim silence | Lyrics count as content, so a range's content can start or end at one. The box makes no difference to where it's cut. |
+| Simplify controller data | No effect |
+| Mirror mode | Each save brings the words and sounds as they are then, including a pronunciation corrected in Cubase. The box can be changed while mirroring, like the other export settings. |
+| Undo | Nothing new. The box isn't undone, like the other export settings. |
+| Save and reopen | Words and sounds are saved with the clip. The box isn't. A session saved before this keeps its clips without lyrics until the project is imported again. |
 
 ## How to build it
 
@@ -127,75 +164,102 @@ A lyric is an `MScoreEvent`, framed among the part's events. `decode_part_events
 
 | Where | What |
 |---|---|
-| Body + 2 | f64 position in ticks, from the part's content start |
-| Body + 36 in Cubase 16 (+ 32 in the 15.0.10 file) | Property list, read by `_props`. `rAcS` holds a `CmAttribCollection`. |
+| Body + 2 | f64 position from the part's content start: ticks, or seconds in a linear part |
+| Body + 28 + `wk.w` | Property list, read by `_props`. `wk.w` is the tag width: 8 in RIF2 files, 4 in RIFF. **Don't go by the Cubase version:** `orchestral-import-test-01.cpr` is 16.0.5 and RIFF. `rAcS` holds a `CmAttribCollection`. |
 | Inside that | `ScLyricAttrib` is a lyric. `ScTextAttrib` and `ScCoordAttrib` are articulations and symbols (all 669 in the BBCSO file). |
 
-`ScLyricAttrib` is named records ([format notes](../../investigation/formats/CUBASE_FILE_FORMAT.md), section 2.5):
+`ScLyricAttrib` is a u32 count and that many named records ([format notes](../../investigation/formats/CUBASE_FILE_FORMAT.md), section 2.5):
 
 | Record | Use |
 |---|---|
 | `plainText` | The word or syllable |
 | `syllableType` | 0 whole word, 1 first, 2 middle, 3 last |
-| `phonemeSegment` | A list, one entry for each sound, with `xsampa` and `mnemonic` strings. These end with a byte order mark to strip. |
+| `phonemeSegment` | The sounds. Type 2, list kind `0x0005`, which the format notes don't describe yet: a u32 count, then for each sound a u32 record count and its records, `xsampa` and `mnemonic`. These strings end with a zero byte and a byte order mark to strip. The list can be empty. |
 | `duration`, `isDurationSet`, `language`, `lineLocation`, `lineType`, `voiceLyricLineNumber`, `Visibility`, `SuppressPlayback` | Not used |
 
 ### Steps
 
-1. **`core/cpr_format.py`**
-   - `decode_part_events` also collects the `MScoreEvent` objects it steps over, in `info`.
-   - A small reader for the named records, and a function that returns a score event's lyric (position, text, syllable type, sounds), or None if it isn't one. Find `ScLyricAttrib` through the objects the walker has already parsed, not by searching bytes.
-2. **`core/import_cubase.py`**
-   - `_clip_events` adds lyrics to `out` **before** the notes, so that the sort puts each lyric ahead of its note. Use the same position conversion as the notes, so linear time base works.
-   - `mido` holds meta text as Latin-1. So a word that fits Latin-1 goes in as it is, and any other goes in as its UTF-8 bytes read as Latin-1. `display_text` already shows both correctly (tried on five words). Don't use `encode_meta_text`, which always writes UTF-8.
+1. **`core/events.py`**
+   - A function that gives the string `mido` should hold for a word: join separate accents (NFC), then its Windows-1252 bytes, or its UTF-8 bytes if it doesn't fit, read as Latin-1.
+   - `display_text` tries UTF-8, then Windows-1252, then Latin-1, and drops zero bytes at the end.
+2. **`core/cpr_format.py`**
+   - `decode_part_events` also collects the score events it steps over, in `info`. The objects `try_object` returns there have no children: look each one up in `wk.objects` by its `tag_at`.
+   - A small reader for the named records, and a function that returns a score event's lyric (position, text, syllable type, sounds), or None if it isn't one.
+3. **`core/import_cubase.py`**
+   - `_clip_events` adds lyrics to `out` **before** the notes, so that the sort puts each lyric ahead of its note. Use the same position conversion as the notes.
    - Catch errors for each lyric on its own.
-   - Return the pronunciation events beside the clip's events. Shared parts are kept in `shared`, so both go in, and both get the shift for a part extended before its content.
-   - Build the second track from them. Don't add it to `track_names`, which lists Cubase's own tracks.
-   - The flag is a constant at the top of the file, plus a `pronunciation` argument that defaults to it, so tests can use both settings.
-   - Split the score warning as in the table above, and add the beta one: a note whose properties hold a `CmString` that isn't empty.
+   - Add the sounds to the word: `word[sounds]`, then the space if there is one. If the word itself ends in "]" and has no sounds, add an empty `[]`, so that removing the last brackets never takes part of the word.
+   - Split the score warning as in the table above. For text on notes, look only at the property whose key is stored as bytes `C2 CA D3 C6`, holding a `CmString` that isn't empty, and check it before muted notes are skipped.
+   - `_markers` uses the new function for marker names.
+4. **`core/import_dawproject.py`:** its markers have the same fault. Use the same function.
+5. **`core/export_smf.py`**
+   - In `encode_meta_text`, an unchanged name that `mido` can't hold goes through the new function.
+   - `ExportOptions` gets `include_pronunciation`, off by default. When it's off, `build_exports` works from copies of the tracks in which the last brackets are removed from the lyrics of clips whose source has `input_format` "cubase". When it's on, only an empty `[]` is removed. Make new events and lists: the originals are shared and must not change. Copy only clips that have such lyrics.
+   - Keep the function that splits a lyric into word and sounds in `core/events.py`, so the export and the drawing use the same one.
+6. **`ui/timeline.py`:** `build_render` splits the lyrics of clips from Cubase projects, so it needs the clip's source as well. `_paint_texts` draws the second line and moves the first up to make room. Both lines are cut short at the next word, as now.
+7. **`ui/controller.py` and `ui/export_panel.py`:** the setting and tick box, done the same way as `simplify_controllers`. `ExportOptions` is made in four places in the controller, and all need it. Work out whether any clip has sounds once per change to the tracks, not on each repaint.
 
-Nothing changes in the model, the session file, the export code or the window.
+Nothing changes in the model, the session file, or how drops and mirroring work.
 
 ## Tests
 
-In `tests/test_import_cubase.py`, with the `verify` helper, which skips a file that isn't there:
+The reading tests go in `tests/test_import_cubase.py`, and the rest beside the tests for what they cover. The `verify` helper looks only in `Verify/`, so the `Tier 5` files need their own path.
 
-- Every lyric in `vocalfun001(16).cpr` equals its `.midi` export, in text and position, and comes before its note.
+**Against the exports,** comparing bytes after dropping zero bytes at the end:
+- All of `vocalfun001(16)` and `lyrics-test`, in text and position, each lyric before its note. "silent" is there twice, and its notes aren't.
+- `lyrics-test-2`: off the grid, linear time base, "don’t" and "cœur". 歌 is UTF-8 where Cubase has "?".
 - No lyric on the later notes of a held word.
-- `Beat003vs`: same notes as before, no lyrics, and the beta message.
-- BBCSO: no lyrics, the symbols message, and no beta message.
-- Flag off: no extra track, and its message. Flag on: tracks named and placed as above, text not lyrics, the same clip positions, trims and mutes.
-- A muted or soloed vocal passes that on to its pronunciation track.
-- `Tier 5/lyrics-test.cpr` against its export: the same words and positions, with "silent" there twice and its notes absent. The accented word is compared without the stray byte. Pronunciation: `k ae f` and `k ah f ey`.
-- Built by hand, as no sample has them: a lyric with no note, words that Latin-1 can't hold (a curly apostrophe, Japanese), shown correctly in the app, and a damaged lyric that leaves the notes intact.
-- Trim, split and range export of an imported clip keep the right words.
-- The saved session keeps the lyrics.
-- Mirroring: a second read matches both tracks by name.
+
+**Other samples:**
+- `Beat003vs`: same notes as before, no lyrics, and the message about text on notes.
+- BBCSO: no lyrics, the symbols message, and not the other one.
+
+**Pronunciation:**
+- Box off: the exports above match Cubase's. Box on: `Living[l ih v ih ng] `, `twin[t w ih ng]` then `kle[k ah l] `, `café[k ae f] `, `cafe[k ah f ey] `, and 歌 without brackets.
+- The box applies to all six ways out, in every export mode, with Trim on and off, and to an untrimmed and a trimmed clip.
+- A MIDI file with "cat[d ao g]" exports unchanged with the box on and off, and so does its clip after a move to a Cubase track.
+- A Cubase word that ends in "]" keeps it, with and without sounds.
+- Exporting leaves the workspace's events as they were.
+- The box: off after a restart, kept by **New**, greyed with no sounds, available again after an import, and usable while mirroring.
+- The lane shows both lines, words only, or neither, at the heights above, with no brackets. A clip from a MIDI file is drawn as before.
+
+**Built by hand or patched,** as no sample has them: a lyric with no note, a separate accent, a damaged lyric that leaves the notes intact, a trimmed, shared, muted and extended part, a RIFF file, inactive track versions, and `include_disabled`.
+
+**Special characters:**
+- `display_text` for UTF-8, Windows-1252 and zero bytes at the end, and an imported MIDI file still exports its original bytes.
+- A marker "don’t" from a Cubase project and from a DAWproject file: exports, and saves and reopens with the session.
+- Track names "don’t" and "歌" export.
+
+**In the app:** trim, split and range export of an imported clip keep the right words and sounds, the saved session keeps both, and a mirrored save brings a changed word.
 
 Run the full suite four times.
 
 ## Documents, on the feature branch
 
-- **README:** the Cubase row in the table of what each project brings, and the **Lyrics** note.
-- **[APP.md](../../APP.md):** the **Lyrics** paragraph, the flag under "In the code, with no control", and **Features**.
-- **[Cubase format notes](../../investigation/formats/CUBASE_FILE_FORMAT.md):** sections 4.13 and 4.15, what the lyric records hold, and the stray zero byte in section 6.2.
+- **README:** the Cubase row in the table of what each project brings, the **Lyrics** note, the new tick box where **Simplify controller data** is described, and the quick reference.
+- **Screenshots:** the export panel gets a new box, so every picture showing it changes. Remake them with `tools/make_readme_screenshots.py`.
+- **[APP.md](../../APP.md):** the **Lyrics** paragraph, the export rows, what **Save and reopen** leaves out, and **Features**.
+- **[Cubase format notes](../../investigation/formats/CUBASE_FILE_FORMAT.md):** sections 4.13 and 4.15, the lyric records, the `0x0005` list in section 2.5, and in section 6.2 the stray zero bytes and the lost characters.
+- **[Interop findings](../../investigation/INTEROP_FINDINGS.md):** Cubase 16 writes lyrics in a MIDI file as Windows-1252, and doesn't read UTF-8. It reads sounds in brackets after a word, but not in a text event beside it.
 - **[TEST_CHECKLIST.md](../../development/TEST_CHECKLIST.md):** the steps below.
-- **[Interop findings](../../investigation/INTEROP_FINDINGS.md):** Cubase 16 reads lyrics in a MIDI file as Latin-1, not UTF-8.
-- **Samples:** commit `Verify/vocalfun001(16).midi`, and `lyrics-test.cpr` and `lyrics-test.midi` from `Tier 5/`. Leave out its `Auto Saves` folder.
+- **Release notes for 0.6.0:** the fix for markers and track names, as it affects 0.5.0. Put it in the pull request's description too.
+- **Samples:** commit `Verify/vocalfun001(16).midi`, and `lyrics-test` and `lyrics-test-2` (`.cpr` and `.midi`) from `Tier 5/`. Leave out its `Auto Saves` folder.
 - **When finished:** remove the roadmap entry, and delete this plan.
 
 ## Manual checks for the owner
 
 For **Being tested now**. The builder tries each step first, or marks it "not tried".
 
-1. Open `vocalfun001(16).cpr`. The words show under the notes on the five Omnivocal tracks.
+1. Open `vocalfun001(16).cpr`. The words show under the notes on the five Omnivocal tracks, with their sounds below. Make the lanes shorter: the sounds go first, then the words.
 2. Drag an Omnivocal track into Cubase. The words arrive on the right notes.
-3. Split a vocal clip and move one half. Its words go with it.
-4. Look at the pronunciation tracks in the app, then drag one into Cubase and into Reason. Note what each does with it, then decide whether the flag ships on or off.
-5. Mirror the project, change a word in Cubase and save. The new word appears.
-6. Open `Beat003vs.cpr`. Source Info says its lyrics aren't imported.
-7. Open `lyrics-test.cpr` and drag its track into Cubase: "café" arrives with its accent. Then, in Cubase, change a word to "don’t" with a curly apostrophe (Option-Shift-]), save, and export the MIDI file. Keep both files, so we can see what Cubase writes.
+3. Open `lyrics-test-2.cpr` and drag its first track into Cubase. "don’t" and "cœur" arrive correctly. See what 歌 arrives as: it may be wrong, as Cubase doesn't read UTF-8 accents.
+4. Split a vocal clip and move one half. Its words and sounds go with it.
+5. In Cubase, change the pronunciation of a word so it's clearly wrong, and save. Open the project in the app, tick **Include pronunciation**, and drag the track back to an Omnivocal track in Cubase: it sings the wrong sounds, and the lyrics show no brackets. Include a split word, such as "twinkle" over two notes. With the box off, Cubase works out its own.
+6. Mirror the project, change a word in Cubase and save. The new word appears.
+7. Open `Beat003vs.cpr`. Source Info says that text stored on notes isn't imported.
+8. In Cubase, name a marker "don’t" with a curly apostrophe (Option-Shift-]) and save. Open the project in the app and save it as MIDI: it works.
+9. Rename a track "Café" in the app and drag it into Cubase. Note what name arrives. This isn't changed by the feature; it shows whether edited names need the same treatment.
 
 ## Building it
 
-**Recommended model: Sonnet 5.5**, for the owner to confirm. The storage format is already worked out, the change is mostly in two files, and Cubase's own export gives an exact check of the result. Build it in one part, in a separate session.
+**Recommended model: Opus 5.5**, for the owner to confirm. The reader itself is simple and has an exact check. But the work now also touches how all text is shown, what every export writes, and how names export, where a mistake would affect more than lyrics. Build it in one part, in a separate session.
