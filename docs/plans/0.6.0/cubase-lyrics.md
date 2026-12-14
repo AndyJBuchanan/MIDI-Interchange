@@ -1,6 +1,6 @@
 # Feature: lyrics from Cubase projects
 
-Status: **design agreed by the owner** (2026-12-14). A fresh session reviewed it on 2026-12-13, and the owner's answers are included. The pronunciation part was redesigned after that and still needs its own review for missing cases. Not to be built until the owner says so. For 0.6.0, on its own branch, `feature/cubase-lyrics`, from `release/0.6.0`.
+Status: **design agreed by the owner** (2026-12-14). Fresh sessions reviewed it on 2026-12-13 and, after the pronunciation part was redesigned, on 2026-12-14. The owner's answers are included. Not to be built until the owner says so. For 0.6.0, on its own branch, `feature/cubase-lyrics`, from `release/0.6.0`.
 
 ## What changes
 
@@ -56,19 +56,25 @@ Cubase stores the sounds of each word as well as its spelling. They belong to th
 
 - **They're whatever Cubase stored,** right or wrong. It gives "café" as `k ae f`, without the last sound, and "cafe" as `k ah f ey`.
 - **A word with no stored sounds,** such as 歌, has no brackets.
+- **If a word's sounds can't be read,** the word still comes in, without any of its sounds, and Source Info says so. That includes a sound with no mnemonic form, or one with a bracket in it.
 - **Spacing** is as for the words: "twin[t w ih ng]", then "kle[k ah l] ".
 
 **In the lanes,** the word shows without its brackets, with the sounds on a line below it, dimmer.
 
 | Lane height | Shows |
 |---|---|
-| 56 pixels or more (the normal height is 68) | Words, with their sounds below |
-| 40 to 55 | Words only |
+| 68 pixels (the normal height) or more | Words, with their sounds below |
+| 40 to 67 | Words only |
 | Under 40 | Neither, as now |
 
-The exact height for the second line can change once the owner has seen it.
+- **The notes make room:** where sounds show, the note area ends above the two lines, so low notes don't run through them. At the normal height that leaves the notes about 24 of their 44 pixels. Other tracks, and lanes showing words only, are as now.
+- **Words stay level:** if any clip on a track has sounds, all its words go on the upper line, including words without sounds and those from a MIDI file.
+- **A clip's last word and its sounds stop at the clip's edge.** Today a last word can run up to 200 pixels past it, over the next clip. This applies to lyrics and text from any file.
+- **On a greyed track,** the sounds use the existing fainter grey, so they still differ from the words.
 
-**The tick box** sits beside **Simplify controller data**:
+The exact height can change once the owner has seen it.
+
+**The tick box** sits beside **Simplify controller data**, which is renamed **Simplify CC data** to save space (owner, 2026-12-14). The summary beside them ("8 of 8 tracks…") shortens with "…" when the row is tight, and its tooltip has the full text. So the new box doesn't make the window's narrowest width any larger:
 
 | **Include pronunciation** | What's exported |
 |---|---|
@@ -76,7 +82,7 @@ The exact height for the second line can change once the owner has seen it.
 | On | The sounds too, in brackets, for Cubase 16. Other apps would show the brackets as part of the word. |
 
 - **It applies to every way out:** **Save MIDI…**, the drag tile, range arrows, track handles, **Save This Track…** and **Save Track Ranges…**.
-- **It's off after a restart,** like **Simplify controller data**, so a forgotten tick doesn't put brackets into another app's lyrics. **New** leaves it as it is, like the other export settings.
+- **It's off after a restart,** like **Simplify CC data**, so a forgotten tick doesn't put brackets into another app's lyrics. **New** leaves it as it is, like the other export settings.
 - **It's greyed when no clip has sounds.** The tick is kept, and its tooltip says why it's greyed.
 - **It changes only lyrics read from a Cubase project.** Lyrics from a MIDI file are always exported as they came, and shown as they are, even if they have brackets of their own. So a file exported with the sounds and brought back in shows the brackets, and the tick box doesn't remove them. Accepted.
 
@@ -86,6 +92,7 @@ The exact height for the second line can change once the owner has seen it.
 |---|---|
 | Lyrics, all read | Nothing |
 | Lyrics that couldn't be read | "Some lyrics could not be read and are not imported" |
+| Words whose sounds couldn't be read | "The pronunciation of some lyrics could not be read and is not imported" |
 | Score symbols or articulation texts | Today's message, and only for these |
 | Text in the **Text** field of notes, which is where the Cubase 15 Omnivocal beta kept its lyrics | "Text stored on notes, such as Cubase 15 Omnivocal beta lyrics, is not imported" |
 
@@ -103,12 +110,16 @@ All are the owner's, 2026-12-13 unless dated.
 | No rule for verses | Asked again after the review's question about stacked lines; the answer stands |
 | Sounds always follow the vocal, so they're kept inside the lyric | 2026-12-13 and 2026-12-14. Replaces the separate track and the flag agreed earlier. |
 | Shown under the word; **Include pronunciation** tick box, off by default | 2026-12-14 |
+| The notes make room for the sounds, words stay level, and a clip's last word stops at its edge | 2026-12-14, from the second review |
+| A word whose sounds can't be read still comes in | 2026-12-14, from the second review |
+| **Simplify controller data** becomes **Simplify CC data** | 2026-12-14 |
+| No allowance for an older version of the app opening a newer session | 2026-12-14. Sessions aren't meant to carry between versions that way. |
 | Beta lyrics aren't read, but are reported, with the wording above | Reading them is on the roadmap as a suggestion |
 | The fault with special characters in markers and track names is fixed here | |
 
-**Details the owner hasn't been asked about:** the lane heights above, the tick box being off after a restart and greyed when there are no sounds, and text being shown as Windows-1252 (mentioned on 2026-12-13, not objected to).
+**Details the owner was told about and hasn't objected to:** the tick box being off after a restart and greyed when there are no sounds, and text being shown as Windows-1252.
 
-**Not in this feature:** editing lyrics or sounds, the beta's lyrics, articulations as text (a separate idea), and a settings page.
+**Not in this feature:** editing lyrics or sounds, the beta's lyrics, articulations as text (a separate idea), and a settings page. Nor is the fault where a lyric or text event of exactly 128 bytes stops a saved session reopening: it's too unlikely to matter. If it's ever wanted, the easy fix is to pad such a text to 129 bytes (owner, 2026-12-14).
 
 ## What was checked
 
@@ -129,6 +140,7 @@ Code read: `core/import_cubase.py`, `core/cpr_format.py`, `core/events.py`, `cor
 **Not tested:**
 - Split words with sounds in brackets, such as "twin[t w ih ng]" and "kle[k ah l] " (manual check 5).
 - Words hidden by a trimmed part, shared copies, parts extended before their content, and muted parts. Lyrics use the same handling as the notes in these.
+- Lyrics in languages other than English. Every sample lyric is marked English.
 - Lyrics in a RIFF project file (older projects re-saved in Cubase 16).
 - Whether Cubase reads a curly apostrophe or "œ" back correctly (manual check 3).
 
@@ -151,7 +163,7 @@ Code read: `core/import_cubase.py`, `core/cpr_format.py`, `core/events.py`, `cor
 | Export whole or ranges, separate files | Each lyric inside exports, with its sounds only if the box is ticked |
 | Save This Track, Save Track Ranges, drag out | The same |
 | Trim silence | Lyrics count as content, so a range's content can start or end at one. The box makes no difference to where it's cut. |
-| Simplify controller data | No effect |
+| Simplify CC data | No effect |
 | Mirror mode | Each save brings the words and sounds as they are then, including a pronunciation corrected in Cubase. The box can be changed while mirroring, like the other export settings. |
 | Undo | Nothing new. The box isn't undone, like the other export settings. |
 | Save and reopen | Words and sounds are saved with the clip. The box isn't. A session saved before this keeps its clips without lyrics until the project is imported again. |
@@ -174,7 +186,7 @@ A lyric is an `MScoreEvent`, framed among the part's events. `decode_part_events
 |---|---|
 | `plainText` | The word or syllable |
 | `syllableType` | 0 whole word, 1 first, 2 middle, 3 last |
-| `phonemeSegment` | The sounds. Type 2, list kind `0x0005`, which the format notes don't describe yet: a u32 count, then for each sound a u32 record count and its records, `xsampa` and `mnemonic`. These strings end with a zero byte and a byte order mark to strip. The list can be empty. |
+| `phonemeSegment` | The sounds. Type 2, list kind `0x0005`, which the format notes don't describe yet: a u32 count, then for each sound a u32 record count and its records, `xsampa` and `mnemonic`. These strings end with a zero byte and a byte order mark to strip. The list can be empty, and the whole record can be missing, as it is for 歌. |
 | `duration`, `isDurationSet`, `language`, `lineLocation`, `lineType`, `voiceLyricLineNumber`, `Visibility`, `SuppressPlayback` | Not used |
 
 ### Steps
@@ -188,7 +200,7 @@ A lyric is an `MScoreEvent`, framed among the part's events. `decode_part_events
 3. **`core/import_cubase.py`**
    - `_clip_events` adds lyrics to `out` **before** the notes, so that the sort puts each lyric ahead of its note. Use the same position conversion as the notes.
    - Catch errors for each lyric on its own.
-   - Add the sounds to the word: `word[sounds]`, then the space if there is one. If the word itself ends in "]" and has no sounds, add an empty `[]`, so that removing the last brackets never takes part of the word.
+   - Add the sounds to the word: `word[sounds]`, then the space if there is one. If a word has no sounds but contains a bracket anywhere, add an empty `[]`, so that removing the last brackets never takes part of the word.
    - Split the score warning as in the table above. For text on notes, look only at the property whose key is stored as bytes `C2 CA D3 C6`, holding a `CmString` that isn't empty, and check it before muted notes are skipped.
    - `_markers` uses the new function for marker names.
 4. **`core/import_dawproject.py`:** its markers have the same fault. Use the same function.
@@ -196,8 +208,8 @@ A lyric is an `MScoreEvent`, framed among the part's events. `decode_part_events
    - In `encode_meta_text`, an unchanged name that `mido` can't hold goes through the new function.
    - `ExportOptions` gets `include_pronunciation`, off by default. When it's off, `build_exports` works from copies of the tracks in which the last brackets are removed from the lyrics of clips whose source has `input_format` "cubase". When it's on, only an empty `[]` is removed. Make new events and lists: the originals are shared and must not change. Copy only clips that have such lyrics.
    - Keep the function that splits a lyric into word and sounds in `core/events.py`, so the export and the drawing use the same one.
-6. **`ui/timeline.py`:** `build_render` splits the lyrics of clips from Cubase projects, so it needs the clip's source as well. `_paint_texts` draws the second line and moves the first up to make room. Both lines are cut short at the next word, as now.
-7. **`ui/controller.py` and `ui/export_panel.py`:** the setting and tick box, done the same way as `simplify_controllers`. `ExportOptions` is made in four places in the controller, and all need it. Work out whether any clip has sounds once per change to the tracks, not on each repaint.
+6. **`ui/timeline.py`:** `build_render` splits the lyrics of clips from Cubase projects, so it needs the clip's source as well. `_paint_texts` draws the second line and moves the first up to make room. Both lines are cut short at the next word, as now, or at the clip's edge, which is new. `track_layout` ends the note area above the two lines on tracks with sounds, so that drawing and clicking both follow it.
+7. **`ui/controller.py` and `ui/export_panel.py`:** rename the Simplify box, let the summary shorten, and add the setting and tick box, done the same way as `simplify_controllers`. `ExportOptions` is made in four places in the controller, and all need it. Work out whether any clip has sounds once per change to the tracks, not on each repaint.
 
 Nothing changes in the model, the session file, or how drops and mirroring work.
 
@@ -218,10 +230,13 @@ The reading tests go in `tests/test_import_cubase.py`, and the rest beside the t
 - Box off: the exports above match Cubase's. Box on: `Living[l ih v ih ng] `, `twin[t w ih ng]` then `kle[k ah l] `, `café[k ae f] `, `cafe[k ah f ey] `, and 歌 without brackets.
 - The box applies to all six ways out, in every export mode, with Trim on and off, and to an untrimmed and a trimmed clip.
 - A MIDI file with "cat[d ao g]" exports unchanged with the box on and off, and so does its clip after a move to a Cubase track.
-- A Cubase word that ends in "]" keeps it, with and without sounds.
+- A Cubase word with brackets of its own keeps them, with and without sounds, including one that ends in "] ".
+- Damaged sounds, a sound with no mnemonic, and a sound with a bracket in it: the word comes in alone, with the message.
 - Exporting leaves the workspace's events as they were.
 - The box: off after a restart, kept by **New**, greyed with no sounds, available again after an import, and usable while mirroring.
-- The lane shows both lines, words only, or neither, at the heights above, with no brackets. A clip from a MIDI file is drawn as before.
+- The lane shows both lines, words only, or neither, at the heights above, with no brackets. A track with no sounds is drawn as before, apart from a last word stopping at the clip's edge.
+- With sounds showing, notes end above the text, words without sounds are level with the others, and nothing is drawn past the clip's edge.
+- The export row's narrowest width is no larger than before, with several joined ranges.
 
 **Built by hand or patched,** as no sample has them: a lyric with no note, a separate accent, a damaged lyric that leaves the notes intact, a trimmed, shared, muted and extended part, a RIFF file, inactive track versions, and `include_disabled`.
 
@@ -236,7 +251,8 @@ Run the full suite four times.
 
 ## Documents, on the feature branch
 
-- **README:** the Cubase row in the table of what each project brings, the **Lyrics** note, the new tick box where **Simplify controller data** is described, and the quick reference.
+- **README:** the Cubase row in the table of what each project brings, the **Lyrics** note, the new tick box where **Simplify controller data** is described, the other places that name the Trim and Simplify boxes, and the quick reference.
+- **The new name, Simplify CC data:** README, APP.md, the roadmap and the test checklist. Published release notes and old findings keep the old name.
 - **Screenshots:** the export panel gets a new box, so every picture showing it changes. Remake them with `tools/make_readme_screenshots.py`.
 - **[APP.md](../../APP.md):** the **Lyrics** paragraph, the export rows, what **Save and reopen** leaves out, and **Features**.
 - **[Cubase format notes](../../investigation/formats/CUBASE_FILE_FORMAT.md):** sections 4.13 and 4.15, the lyric records, the `0x0005` list in section 2.5, and in section 6.2 the stray zero bytes and the lost characters.
@@ -250,7 +266,7 @@ Run the full suite four times.
 
 For **Being tested now**. The builder tries each step first, or marks it "not tried".
 
-1. Open `vocalfun001(16).cpr`. The words show under the notes on the five Omnivocal tracks, with their sounds below. Make the lanes shorter: the sounds go first, then the words.
+1. Open `vocalfun001(16).cpr`. The words show along the bottom of the clips on the five Omnivocal tracks, with their sounds below and the notes clear of both. Make the lanes shorter: the sounds go first, then the words.
 2. Drag an Omnivocal track into Cubase. The words arrive on the right notes.
 3. Open `lyrics-test-2.cpr` and drag its first track into Cubase. "don’t" and "cœur" arrive correctly. See what 歌 arrives as: it may be wrong, as Cubase doesn't read UTF-8 accents.
 4. Split a vocal clip and move one half. Its words and sounds go with it.
