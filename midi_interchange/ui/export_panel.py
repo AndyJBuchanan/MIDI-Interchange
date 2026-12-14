@@ -25,7 +25,8 @@ MODE_LABELS = [
 ]
 
 
-OMNIVOCAL_TIP = ("For an Omnivocal track in Cubase 16. Adds the sounds of each word in brackets after it,\n"
+OMNIVOCAL_TIP = ("Exports lyrics in a form that preserves as much information as possible for Omnivocal in\n"
+                 "Cubase 16. Each word has its sounds in brackets after it,\n"
                  "such as star[s t aa r]. A word held over several notes has them shared between the notes,\n"
                  "so it sounds close to the original, though not identical. Cubase uses the sounds, and\n"
                  "shows the brackets too. Other apps would show the brackets as part of the words.")
