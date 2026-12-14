@@ -30,6 +30,7 @@ EXCLUDED_FILL = QColor(20, 21, 24, 150)         # lane section a range excludes
 EXCLUDED_HATCH = QColor(120, 112, 90, 110)
 DISABLED = QColor("#5a5d64")
 LYRIC = QColor("#e7e7a0")
+LYRIC_SOUNDS = QColor("#a3a37c")                # a word's pronunciation, on the line under it
 TEMPO_COL = QColor("#7fc7ff")
 TS_COL = QColor("#b9a6ff")
 HOVER_LINE = QColor(255, 255, 255, 90)

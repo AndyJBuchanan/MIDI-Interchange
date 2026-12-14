@@ -104,6 +104,21 @@ def test_muted_clip_excluded_from_every_export(mode):
         assert notes == [61]
 
 
+def test_a_marker_with_a_curly_apostrophe_exports_and_is_saved():
+    """Before 0.6.0 such a marker stopped both."""
+    import mido
+    extra = '<Markers timeUnit="beats"><Marker time="2" name="don\u2019t"/><Marker time="3" name="歌"/></Markers>'
+    ws, restored = Workspace(), Workspace()
+    ws.add_import(*read(project(CLIP, extra=extra)))
+    restored.restore(decode(json.loads(json.dumps(encode(Session(ws.snapshot(), {}))))).workspace)
+    for w in (ws, restored):
+        buf = io.BytesIO()
+        build_exports(w, ExportOptions())[0].midi.save(file=buf)
+        buf.seek(0)
+        found = [m.text.encode('latin-1') for t in mido.MidiFile(file=buf).tracks for m in t if m.type == 'marker']
+        assert found == [b'don\x92t', '歌'.encode()]
+
+
 def test_registry_file_drop_uses_path_and_handles_large_media(tmp_path, app):
     path = tmp_path / 'large.dawproject'
     path.write_bytes(project(CLIP))

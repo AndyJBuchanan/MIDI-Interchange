@@ -10,6 +10,8 @@ from __future__ import annotations
 
 import os
 import struct
+from bisect import bisect_left, bisect_right
+from dataclasses import dataclass
 from datetime import datetime
 from fractions import Fraction as F
 
@@ -17,7 +19,7 @@ import mido
 
 from . import cpr_format as cf
 from .document import Clip, Source, Track, new_id, track_channels
-from .events import Event
+from .events import HELD, Event, held_lyric, is_note_on, join_lyric, meta_text
 from .import_smf import ImportError_
 from .timing import TempoChange, TempoMap, TimeSigChange
 
@@ -27,7 +29,10 @@ SUPPORTED_MAJOR = (15, 16)
 TICKS = 480                 # Cubase positions: ticks per quarter note
 MAX_TIME = 1_000_000        # quarter notes; session/workspace bound
 DEFAULT_RELEASE = 64
-SKIPPED_OBJECTS = {'MScoreEvent': 'Score Editor symbols and text in parts (including expression-map articulation texts) are not imported'}
+SCORE_SYMBOLS = 'Score Editor symbols and text in parts (including expression-map articulation texts) are not imported'
+LYRICS_UNREAD = 'Some lyrics could not be read and are not imported'
+SOUNDS_UNREAD = 'The pronunciation of some lyrics could not be read and is not imported'
+NOTE_TEXTS = 'Text stored on notes, such as Cubase 15 Omnivocal beta lyrics, is not imported'
 
 
 def _ticks(value: float) -> F:
@@ -106,6 +111,70 @@ def _message(e: cf.CprEvent, warn):
     return None
 
 
+@dataclass
+class _Lyric:
+    at: F
+    end: F              # where its stored length runs out; ``at`` when it has none
+    ends_word: bool
+    typed: bool         # only a hyphen: not a word, but a note the one before is held over
+    msg: mido.MetaMessage
+
+
+def _lyrics(wk: cf.Walker, score_events: list[cf.Obj], conv, warn) -> list[_Lyric]:
+    """The lyrics among a part's score events, at their positions, as Cubase's
+    MIDI export writes them, with the sounds kept in brackets after the word
+    (events.join_lyric). Each is read on its own: one that can't be read is
+    reported, and the rest of the part still comes in."""
+    out = []
+    for o in score_events:
+        try:
+            lyric = cf.score_lyric(wk, o)
+            if lyric is None:
+                warn(SCORE_SYMBOLS)
+                continue
+            at = _ticks(conv(lyric.position))
+            if at < 0:
+                raise ValueError('Lyric before its part')
+            end = at + _ticks(min(lyric.duration, MAX_TIME * TICKS))
+        except (ValueError, KeyError, IndexError, struct.error, OverflowError):
+            warn(LYRICS_UNREAD)
+            continue
+        if lyric.sounds is None:
+            warn(SOUNDS_UNREAD)
+        typed = lyric.text == HELD
+        text = (held_lyric(lyric.ends_word, typed=True) if typed
+                else join_lyric(meta_text(lyric.text), meta_text(lyric.sounds or ''), lyric.ends_word))
+        out.append(_Lyric(at, end, lyric.ends_word, typed, mido.MetaMessage('lyrics', text=text)))
+    return out
+
+
+def _held_notes(lyrics: list[_Lyric], starts: set[F]) -> list[tuple[F, mido.MetaMessage]]:
+    """A lyric (events.held_lyric) for each later note a word is held over: those that start (``starts``)
+    after it and before its stored length runs out, or the next word. Cubase stores no length for an
+    unfinished syllable: it is held until the next lyric, whatever that is. Notes that start together
+    share one. A note with a hyphen of the project's own has its lyric already; that hyphen can be held
+    over more notes itself."""
+    held = sorted((x for x in lyrics if x.end > x.at or not x.ends_word), key=lambda x: x.at)
+    if not held:
+        return []
+    notes = sorted(starts - {x.at for x in lyrics if x.typed})
+    every, words = sorted({x.at for x in lyrics}), sorted({x.at for x in lyrics if not x.typed})
+
+    def until(places: list[F], at: F) -> int:
+        """How many of the notes start before the first of ``places`` after ``at``."""
+        k = bisect_right(places, at)
+        return bisect_left(notes, places[k]) if k < len(places) else len(notes)
+
+    out: dict[F, mido.MetaMessage] = {}
+    for x in held:
+        stop = min(bisect_left(notes, x.end), until(words, x.at))
+        if not x.ends_word:
+            stop = max(stop, until(every, x.at))
+        for t in notes[bisect_right(notes, x.at):stop]:
+            out[t] = mido.MetaMessage('lyrics', text=held_lyric(x.ends_word))
+    return list(out.items())
+
+
 def _clip_events(wk: cf.Walker, part: cf.Obj, label: str, warn, counter, transpose: int = 0,
                  linear_zero: float | None = None, points=()) -> list[Event]:
     """Events in content time (quarter notes from the part's content zero).
@@ -130,9 +199,13 @@ def _clip_events(wk: cf.Walker, part: cf.Obj, label: str, warn, counter, transpo
     for problem in problems:
         warn(f'{label}: {problem}; later events in this part are not imported')
     for cls in info.get('skipped', {}):
-        warn(SKIPPED_OBJECTS.get(cls, f'Part objects of type {cls} are not imported'))
+        if cls != 'MScoreEvent':
+            warn(f'Part objects of type {cls} are not imported')
+    lyrics = _lyrics(wk, info.get('score_events', []), conv, warn)
     out: list[tuple[F, mido.Message]] = []
     for e in raw:
+        if cf.note_text(wk, e):
+            warn(NOTE_TEXTS)            # before muted notes are left out: theirs counts too
         if e.muted:
             # Muted in Cubase's editors: silent, and left out of its MIDI export
             # (GA's kit: all 2,399 flagged notes absent from the export).
@@ -167,6 +240,10 @@ def _clip_events(wk: cf.Walker, part: cf.Obj, label: str, warn, counter, transpo
                 warn(f'MIDI events of type 0x{e.status:02X} are not imported')
                 continue
             out.append((at, msg))
+    # Lyrics go first: the sort below keeps this order at equal times, so each
+    # one comes just before the note it is sung on, as in Cubase's MIDI export.
+    out[:0] = ([(x.at, x.msg) for x in lyrics]
+               + _held_notes(lyrics, {t for t, m in out if is_note_on(m)}))
     counter[0] += len(out)
     if counter[0] > MAX_EVENTS:
         raise ValueError('Project exceeds the MIDI event limit')
@@ -191,7 +268,7 @@ def _markers(wk: cf.Walker) -> list[Event]:
             if end not in starts:
                 out.append((end, f'{m.name} |'))
     out.sort(key=lambda x: x[0])
-    return [Event(t, mido.MetaMessage('marker', text=name), i) for i, (t, name) in enumerate(out)]
+    return [Event(t, mido.MetaMessage('marker', text=meta_text(name)), i) for i, (t, name) in enumerate(out)]
 
 
 class NoEnabledTracks(ImportError_):

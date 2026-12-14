@@ -4,7 +4,7 @@ from __future__ import annotations
 import os
 import sys
 
-from PySide6.QtCore import QMimeData, QPoint, QRect, Qt, QUrl, Signal
+from PySide6.QtCore import QMimeData, QPoint, QRect, QSize, Qt, QUrl, Signal
 from PySide6.QtGui import QColor, QDrag, QFontMetrics, QMouseEvent, QPainter, QPixmap
 from PySide6.QtWidgets import (QApplication, QCheckBox, QComboBox, QFrame, QHBoxLayout, QLabel,
                                QLineEdit, QPushButton, QToolButton, QVBoxLayout, QWidget)
@@ -23,6 +23,34 @@ MODE_LABELS = [
     (ExportMode.REBASE, "Ranges · rebase & concatenate"),
     (ExportMode.SEPARATE, "Ranges · separate files"),
 ]
+
+
+OMNIVOCAL_TIP = ("Exports lyrics in a form that preserves as much information as possible for Omnivocal in\n"
+                 "Cubase 16. Each word has its sounds in brackets after it,\n"
+                 "such as star[s t aa r]. A word held over several notes has them shared between the notes,\n"
+                 "so it sounds close to the original, though not identical. Cubase uses the sounds, and\n"
+                 "shows the brackets too. Other apps would show the brackets as part of the words.")
+NO_OMNIVOCAL_TIP = ("No clip has pronunciation or held words. They come in with the lyrics of Cubase 16\n"
+                    "projects.")
+
+
+class SummaryLabel(QLabel):
+    """One line of text that ends in "…" when the row is tight, rather than
+    keeping the window wide. Its tooltip and ``text()`` have it in full."""
+
+    def setText(self, text: str) -> None:
+        super().setText(text)
+        self.setToolTip(text)
+
+    def minimumSizeHint(self) -> QSize:
+        return QSize(self.fontMetrics().horizontalAdvance("…"), super().minimumSizeHint().height())
+
+    def paintEvent(self, _e) -> None:
+        p = QPainter(self)
+        p.setPen(self.palette().color(self.foregroundRole()))
+        p.drawText(self.rect(), Qt.AlignLeft | Qt.AlignVCenter,
+                   self.fontMetrics().elidedText(self.text(), Qt.ElideRight, self.width()))
+        p.end()
 
 
 class DragTile(QFrame):
@@ -223,11 +251,13 @@ class ExportPanel(QFrame):
         self.trim_cb = QCheckBox("Trim leading/trailing silence")
         self.trim_cb.setToolTip("Trims the assembled output as a whole; track alignment is kept")
         self.trim_cb.toggled.connect(ctl.set_trim)
-        self.simplify_cb = QCheckBox("Simplify controller data")
+        self.simplify_cb = QCheckBox("Simplify CC data")
         self.simplify_cb.setToolTip("Drops repeated controller values and thins curves to the fewest points "
                                     "within one step of the original. Changes the data.")
         self.simplify_cb.toggled.connect(ctl.set_simplify_controllers)
-        self.summary = QLabel()
+        self.omnivocal_cb = QCheckBox("Omnivocal lyrics")
+        self.omnivocal_cb.toggled.connect(ctl.set_omnivocal_lyrics)
+        self.summary = SummaryLabel()
         self.summary.setStyleSheet(f"color: {theme.TEXT_DIM.name()};")
         self.drag_tile = DragTile(ctl)
         self.drag_tile.dragFailed.connect(self.message)
@@ -243,6 +273,7 @@ class ExportPanel(QFrame):
         r2.addWidget(self.mode_combo)
         r2.addWidget(self.trim_cb)
         r2.addWidget(self.simplify_cb)
+        r2.addWidget(self.omnivocal_cb)
         r2.addWidget(self.summary, 1)
         r2.addWidget(self.drag_tile)
         r2.addWidget(self.save_btn)
@@ -309,6 +340,12 @@ class ExportPanel(QFrame):
         self.simplify_cb.blockSignals(True)
         self.simplify_cb.setChecked(self.ctl.simplify_controllers)
         self.simplify_cb.blockSignals(False)
+        self.omnivocal_cb.blockSignals(True)
+        self.omnivocal_cb.setChecked(self.ctl.omnivocal_lyrics)
+        self.omnivocal_cb.blockSignals(False)
+        useful = self.ctl.has_omnivocal_lyrics()
+        self.omnivocal_cb.setEnabled(useful)                # greyed, it keeps its tick
+        self.omnivocal_cb.setToolTip(OMNIVOCAL_TIP if useful else NO_OMNIVOCAL_TIP)
 
         n_en, n = len(self.ctl.export_tracks()), len(ws.tracks)
         mode = self.ctl.export_mode if ws.ranges else ExportMode.WHOLE

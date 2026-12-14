@@ -7,8 +7,9 @@ from PySide6.QtCore import QObject, Signal
 
 from ..core import controllers as ctlr
 from ..core.document import Track, Workspace
-from ..core.export_smf import (ExportMode, ExportOptions, ExportResult, build_exports, export_name,
-                               export_tracks, has_own_events)
+from ..core.events import is_held, split_lyric
+from ..core.export_smf import (ExportMode, ExportOptions, ExportResult, build_exports, clip_window, export_name,
+                               export_tracks, has_own_events, has_project_lyrics)
 from ..core.import_smf import ImportError_
 from ..interchange.readers import read_payload
 from ..core.mirror import carry_over
@@ -51,6 +52,7 @@ class Controller(QObject):
         self.export_mode = ExportMode.REBASE   # default (2026-11-10); with no ranges, export is whole
         self.trim = False
         self.simplify_controllers = False
+        self.omnivocal_lyrics = False
         # Controller display (view state, like zoom and Show Markers: never undoable).
         self.controller_show: str | None = None      # the picker; None is Off
         self.controller_overlay = False              # Lane (False) or Overlay
@@ -61,6 +63,9 @@ class Controller(QObject):
         self.file_drag_active = False  # transient native drag-out; never checkpoint mid-drag
         self._undo: list[tuple[dict, str | None]] = []
         self._redo: list[tuple[dict, str | None]] = []
+        self._clip_lyrics: dict[str, tuple] = {}
+        self._lyric_tracks: tuple[frozenset[str], bool] | None = None   # None: work it out when next asked
+        self.tracksChanged.connect(self._forget_lyrics)                 # first: later slots ask again
 
     # -- undo --------------------------------------------------------------
     def _blocked(self, what: str = "edit") -> bool:
@@ -670,6 +675,49 @@ class Controller(QObject):
     def snap_time(self, t: Fraction, bypass: bool = False) -> Fraction:
         return self.ws.tempo_map.snap(t, None if bypass else self.snap)
 
+    # -- lyrics from Cubase projects ----------------------------------------------
+    def _forget_lyrics(self) -> None:
+        self._lyric_tracks = None
+
+    def _omnivocal_parts(self, clip) -> tuple[bool, bool]:
+        """Whether a clip shows a lyric with sounds, and a word held over a later note (cached per clip, as
+        ``clip_controller_keys`` is)."""
+        stamp = (clip.trim_start, clip.trim_end, clip.length)
+        entry = self._clip_lyrics.get(clip.id)
+        if entry is None or entry[0] is not clip.events or entry[1] != stamp:
+            lo, hi = clip_window(clip, clip.full_start, None)
+            word = sounds = held = False
+            for ev in clip.events if has_project_lyrics(self.ws, clip) else ():
+                t = ev.time + clip.offset
+                if ev.msg.type != "lyrics" or t < lo or (hi is not None and t >= hi):
+                    continue
+                if is_held(ev.msg.text):
+                    held = held or word             # one whose word is hidden isn't exported
+                else:
+                    word = True
+                    sounds = sounds or bool(split_lyric(ev.msg.text)[1])
+            entry = self._clip_lyrics[clip.id] = (clip.events, stamp, (sounds, held))
+        return entry[2]
+
+    def _find_lyrics(self) -> tuple[frozenset[str], bool]:
+        """(``tracks_with_sounds``, ``has_omnivocal_lyrics``), worked out once per change to the tracks."""
+        if self._lyric_tracks is None:
+            live = {c.id for t in self.ws.tracks for c in t.clips}
+            for cid in [c for c in self._clip_lyrics if c not in live]:
+                del self._clip_lyrics[cid]
+            parts = {t.id: [self._omnivocal_parts(c) for c in t.clips] for t in self.ws.tracks}
+            self._lyric_tracks = (frozenset(tid for tid, clips in parts.items() if any(s for s, _ in clips)),
+                                  any(s or h for clips in parts.values() for s, h in clips))
+        return self._lyric_tracks
+
+    def tracks_with_sounds(self) -> frozenset[str]:
+        """The ids of the tracks showing lyrics with sounds."""
+        return self._find_lyrics()[0]
+
+    def has_omnivocal_lyrics(self) -> bool:
+        """Whether any clip has sounds or held words, so ``omnivocal_lyrics`` makes a difference."""
+        return self._find_lyrics()[1]
+
     # -- export ------------------------------------------------------------------
     def set_export_mode(self, mode: ExportMode) -> None:
         if mode is not self.export_mode:
@@ -686,11 +734,20 @@ class Controller(QObject):
             self.simplify_controllers = on
             self.exportSettingsChanged.emit()
 
+    def set_omnivocal_lyrics(self, on: bool) -> None:
+        if on != self.omnivocal_lyrics:
+            self.omnivocal_lyrics = on
+            self.exportSettingsChanged.emit()
+
+    def _shared_options(self) -> dict:
+        """The export settings every way out uses, whatever it exports."""
+        return dict(trim=self.trim, simplify_controllers=self.simplify_controllers,
+                    omnivocal_lyrics=self.omnivocal_lyrics)
+
     def export_options(self, track_ids: list[str] | None = None,
                        range_ids: list[str] | None = None) -> ExportOptions:
         ranges = None if range_ids is None else [r for r in self.ws.ranges if r.id in set(range_ids)]
-        return ExportOptions(mode=self.export_mode, track_ids=track_ids, ranges=ranges, trim=self.trim,
-                             simplify_controllers=self.simplify_controllers)
+        return ExportOptions(mode=self.export_mode, track_ids=track_ids, ranges=ranges, **self._shared_options())
 
     def build_exports(self, track_ids: list[str] | None = None,
                       range_ids: list[str] | None = None) -> list[ExportResult]:
@@ -706,8 +763,7 @@ class Controller(QObject):
         range's label, numbered by its place among all ranges). Only for a range that has tracks to
         export (``range_export_tracks``)."""
         r = self.ws.range(range_id)
-        opts = ExportOptions(mode=ExportMode.REBASE, ranges=[r], trim=self.trim,
-                             simplify_controllers=self.simplify_controllers)
+        opts = ExportOptions(mode=ExportMode.REBASE, ranges=[r], **self._shared_options())
         return build_exports(self.ws, opts), range_label(r.name, self.ws.ranges.index(r))
 
     # One track on its own: its header's drag handle and the two save items in its menu. It was picked on
@@ -720,8 +776,7 @@ class Controller(QObject):
     def build_track_export(self, track_id: str) -> tuple[list[ExportResult], str]:
         """The whole track from bar 1, whatever the export mode and ranges, and its file name. Only for a
         track without a ``track_export_problem``."""
-        opts = ExportOptions(mode=ExportMode.WHOLE, track_ids=[track_id], trim=self.trim,
-                             simplify_controllers=self.simplify_controllers)
+        opts = ExportOptions(mode=ExportMode.WHOLE, track_ids=[track_id], **self._shared_options())
         return build_exports(self.ws, opts), self.ws.track(track_id).name
 
     def _track_ranges(self, track_id: str) -> tuple[list[Range], list[Range]]:
@@ -753,7 +808,7 @@ class Controller(QObject):
         every, used = self._track_ranges(track_id)
         separate = self.export_mode is ExportMode.SEPARATE
         opts = ExportOptions(mode=self.export_mode, track_ids=[track_id], ranges=used if separate else every,
-                             trim=self.trim, simplify_controllers=self.simplify_controllers)
+                             **self._shared_options())
         track = self.ws.track(track_id)
         # several files: saving adds each range's name to the track's
         name = track.name if separate and len(used) > 1 else f"{track.name} - {export_name([track], used)}"

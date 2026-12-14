@@ -30,7 +30,7 @@ Offsets are decimal unless written `0x…`. "Archive offset" means a byte offset
 
 ### Fixtures
 
-56 Cubase containers were examined: 53 `.cpr` files under `samples/` and 3 Cubase auto-save `.bak` files in `samples/project-cubase-phases/Verify/Auto Saves/`.
+56 Cubase containers were examined: 53 `.cpr` files under `samples/` and 3 Cubase auto-save `.bak` files in `samples/project-cubase-phases/Verify/Auto Saves/`. The three `Tier 5` projects were added later, for lyrics (2026-12-13 and 2026-12-14).
 
 | Fixture | Cubase | Container | What it shows | Ground truth beside it |
 | --- | --- | --- | --- | --- |
@@ -48,7 +48,10 @@ Offsets are decimal unless written `0x…`. "Archive offset" means a byte offset
 | `Verify/orchestral-import-test-01.cpr` (local) | now 16.0.5 (see section 8) | RIFF | 173 MB, mostly plug-in state; one out-of-range aftertouch | None |
 | `DTracks/d0` to `d11` (no d3; `… baseline.cpr` enabled twins for d6, d7, d9, d10; `d9(15)` is an unrelated test) | 16.0.5 | RIF2 | Disabled, muted and hidden tracks: instrument, MIDI, drum and audio, in and out of a folder; a linear time base instrument track (d8); d8 baseline: a linear and a musical track, tempo changed after (160 to 140 BPM) | `.midi` for d0, d1, d2, d4, d5 and d8 baseline |
 | `Verify/seqtest-001.cpr` | 16.0.5 | RIF2 | Drum and melodic Pattern Editor parts only | None |
-| `Verify/vocalfun001(16).cpr` | 16.0.5 | RIF2 | Drum Track, Omnivocal, score lyrics, ARA track, chord track | None |
+| `Verify/vocalfun001(16).cpr` | 16.0.5 | RIF2 | Drum Track, Omnivocal, score lyrics, ARA track, chord track | `.midi` export (2026-12-13) |
+| `Tier 5/lyrics-test.cpr` | 16.0.5 | RIF2 | Lyrics: a three-syllable word, an accent, one on a muted note | `.midi` export |
+| `Tier 5/lyrics-test-2.cpr` | 16.0.5 | RIF2 | Lyrics off the grid and in a linear part; a curly apostrophe, œ and 歌 | `.midi` export |
+| `Tier 5/held-sounds.cpr` | 16.0.5 | RIF2 | Hyphens typed on held notes, and lyrics with sounds in brackets that came in from MIDI | `.midi` export |
 | `_archive/…` (`GA … -01x.cpr`, `delete-me-reimport.cpr`) | 15.0.30, 16.0.5 | RIFF, RIF2 | A re-save of GA; a scratch file | GA re-save has `.mid`, `.dawproject` |
 | `Verify/Auto Saves/BBCSO…-X-0n-(…).bak` (3) | 16.0.5 | RIFF | Cubase auto-saves of the BBCSO project | None |
 
@@ -227,7 +230,7 @@ A second encoding sits inside `FAttributes` objects, `StMedia::PAttributes` arch
 | type `0x0001` | i64 |
 | type `0x0004` | f64 |
 | type `0x0008` | string: u32 n · bytes (a C string or a BOM string); n = 0 for empty |
-| type `0x0002` | container: u16 sub-kind · u32 count · entries. Sub-kind `0x0006` = a struct of named records. Sub-kind `0x00C9` = a list of class-named objects |
+| type `0x0002` | container: u16 sub-kind · u32 count · entries. Sub-kind `0x0006` = a struct of named records. Sub-kind `0x00C9` = a list of class-named objects. Sub-kind `0x0005` = a list of record sets: each entry is a u32 record count and that many named records (a lyric's `phonemeSegment`, section 4.13) |
 | Class-named object (an entry) | u16 `0x0014` · u32 nameLen · class name`\0` (may start with `!`) · u64 identity · u32 record count · records |
 
 - **VERIFIED** for the instances decoded by hand (check, 2026-11-22):
@@ -309,9 +312,9 @@ High for the header, chunks, strings, the object framing, identities and back-re
 | `MMidiAfterTouch` v0 | In parts | Channel pressure | Decoded | orchestral: 1,853 events (check, 2026-11-22) |
 | `MMidiPolyPressure` v0 | In parts | Poly pressure | Assumed layout, never seen | `DATA_BYTES` comment |
 | `MMidiSysex` v0 | In parts | SysEx | **Not decoded** (variable length); decoding stops at the first one | `parse_event_body` raises |
-| `MScoreEvent` v1 | In parts, as framed objects | Score symbols and text, including expression-map articulation texts and Cubase 16 lyrics (`ScLyricAttrib`) | Stepped over; layout partly found (section 4.14) | BBCSO 669, vocalfun 69 |
+| `MScoreEvent` v1 | In parts, as framed objects | Score symbols and text, including expression-map articulation texts and Cubase 16 lyrics (`ScLyricAttrib`) | Lyrics decoded (section 4.13); the rest stepped over, layout partly found (section 4.14) | BBCSO 669, vocalfun 69 |
 | `MParamEventCurveRationalBezier` (`MParamEventCurveBase`) v0 | In controller and pitch-bend property `cuOb` | The curve shape between two stored points | Detected; not rendered | c24–c26, Ditty |
-| `CmAttribCollection`, `ScAttrib`, `ScTextAttrib`, `ScLyricAttrib`, `ScCommonAttrib` | In property `ScAr` of notes, score events and chord events | Score attributes: articulations, lyrics (Omnivocal), chord data | Not decoded | Beat003vs, BBCSO, vocalfun |
+| `CmAttribCollection`, `ScAttrib`, `ScTextAttrib`, `ScLyricAttrib`, `ScCommonAttrib` | In property `ScAr` of notes, score events and chord events | Score attributes: articulations, lyrics (Omnivocal), chord data | `ScLyricAttrib` decoded (section 4.13); the others not | Beat003vs, BBCSO, vocalfun |
 | `MTempoTrackEvent` v2/3/3/3 | Inline at the first node header that refers to it (section 4.2) | Tempo points and ramps, trailing tempo, properties | Points decoded | `tempo_points`; c19, c20, GA |
 | `MSignatureTrackEvent` v3 | Inline next to the tempo track | Time-signature points; an `FAttributes` child | Points decoded | `signature_points`; c21 |
 | `MTimeSignatureEvent` | Only as a class name inside the signature track's `FAttributes` tree | Signature events in attribute form | Not read | check, 2026-11-22 (indy) |
@@ -506,7 +509,7 @@ Evidence for this layout:
 | `cuTy` (`yTuc`) | controllers, pitch bend | i64 | 1 or 3. The 12 events with 3 match the 12 `cuOb` objects. **INFERRED**: curve type |
 | `cuOb` (`bOuc`) | controllers, pitch bend | object | `MParamEventCurveRationalBezier`: the curve shape to the next point. Cubase renders the curve on export (c24: 2 CC1 and 12 pitch-bend points stored; 36 and 251 messages exported). **VERIFIED** (first investigation) |
 | `rAcS` (`ScAr`) | notes, score events, chord events | object (`0x22`) | `CmAttribCollection` of score attributes: articulation techniques (BBCSO: `pt.spiccato`, `PlaybackTechniqueID`), Omnivocal lyric text (`ScTextAttrib`, Beat003vs: "Kettles[k eh]"), `ChordData` |
-| two non-text keys (bytes `C2 CA D3 C6`, `C8 CD D0 CD`) | notes in Beat003vs, vocalfun (132) | `CmString`, i64 | The string is an Omnivocal syllable with phonemes ("Tea[t iy]") or empty; the int is always 1 |
+| two non-text keys (bytes `C2 CA D3 C6`, `C8 CD D0 CD`) | notes in Beat003vs, vocalfun (132) | `CmString`, i64 | The string is the note's **Text** field. The Cubase 15 Omnivocal beta kept a syllable and its phonemes there ("Tea[t iy]", 20 notes in Beat003vs); in Cubase 16 it is empty. The reader only reports it. The int is always 1 |
 | `STSt`, `STLe` | notes, vocalfun only | f64 | **UNKNOWN** |
 
 **What the reader does with each kind** (`import_cubase._clip_events`). **VERIFIED.**
@@ -517,7 +520,8 @@ Evidence for this layout:
 - Out-of-range events are skipped with a warning.
 - The track's MIDI Modifiers transpose is added to note and poly-pressure pitches; a note pushed outside 0–127 is skipped.
 - SysEx stops decoding of that part, with a warning.
-- There are **no text or meta events** in MIDI parts. The event-class table only ever declares the seven MIDI classes. Text that Cubase *exports* comes from `MScoreEvent` objects (section 4.14). **VERIFIED.**
+- Lyrics come from the part's `MScoreEvent` objects and go just before the note at the same position (section 4.13).
+- There are **no text or meta events** in MIDI parts. The event-class table only ever declares the seven MIDI classes. Text that Cubase *exports* comes from `MScoreEvent` objects (sections 4.13 and 4.14). **VERIFIED.**
 
 ### 4.7 Time base and the linear layout
 
@@ -611,11 +615,36 @@ The reader only reports "Chord track events are not imported". The rest of this 
 | --- | --- | --- |
 | Pattern Editor parts | `MPatternEvent` placements hold named records `Start`, `Length` (ticks), `priority`, `vertical`, `patternNr` (an index into a pattern bank). Definitions are named records elsewhere (`Lanes`, `LaneInfo`, `NrOfSteps`, `Steps`, `Velocity`, `StepResolution`, `ActivePattern`), probably in the track's mixer object | **VERIFIED** (indy strings, check 2026-11-22; first investigation). Not decoded. indy loses 644 drum notes that Cubase's export renders |
 | Drum Track (16) | `MDrumTrackEvent`, same mixer object as an instrument track | Name and flags **VERIFIED**; its pattern part is skipped |
-| Omnivocal lyrics | Per note: `ScAr` with `ScTextAttrib` objects, and a hashed-key `CmString` with syllable and phonemes | **VERIFIED** to exist (Beat003vs, vocalfun); not imported |
-| Cubase 16 score lyrics | `MScoreEvent` with `ScLyricAttrib` in parts (vocalfun: 69) | **VERIFIED** to exist; stepped over |
+| Omnivocal beta lyrics (Cubase 15) | Per note: `ScAr` with `ScTextAttrib` objects, and a hashed-key `CmString` with syllable and phonemes | **VERIFIED** to exist (Beat003vs); reported, not imported |
+| Cubase 16 lyrics | `MScoreEvent` with `ScLyricAttrib` in parts; see below | **VERIFIED**; imported, with their sounds |
 | Which Cubase has which lyrics | The final Omnivocal and its lyrics feature are Cubase 16 only; Cubase 15 doesn't support them. Beat003vs (15.0.30) was made with the Omnivocal beta, vocalfun (16.0.5) with the final version | **VERIFIED** (owner, 2026-12-12) |
 | ARA tracks | `AXtProjectTrackEvent`; the notes live inside the plug-in | **INFERRED** (first investigation); not read, and not reported separately |
 | Audio | Audio tracks, events, pool, paths, hit points, fades, warp | Detected and reported as skipped |
+
+**How Cubase 16 stores a lyric** (`score_lyric`, `iter_records`). One `MScoreEvent` for each word or syllable, framed among the part's events:
+
+| Where in the body | What |
+| --- | --- |
+| +2 | f64 position from the part's content start: ticks, or seconds in a linear part |
+| +28 + W | Property list (section 2.6). `rAcS` holds a `CmAttribCollection`, with the `ScLyricAttrib` inside it. W is the tag width, 8 in RIF2 and 4 in RIFF |
+
+The `ScLyricAttrib` body is a u32 count and that many named records (section 2.5):
+
+| Record | Meaning |
+| --- | --- |
+| `plainText` | The word or syllable, UTF-8 |
+| `syllableType` | 0 whole word, 1 first syllable, 2 middle, 3 last |
+| `phonemeSegment` | The sounds: a list of sub-kind `0x0005`. Each entry has `xsampa` and `mnemonic` strings, ending in a zero byte and a BOM. The list can be empty, and the record can be missing (歌 has none) |
+| `duration`, `isDurationSet` | How long the word is held, in ticks, when `isDurationSet` is 1; otherwise both are 0, even for an unfinished syllable that is held. A whole number, so taken as ticks in a linear part too, which is **INFERRED**: no sample has one |
+| `language`, `lineLocation`, `lineType`, `voiceLyricLineNumber`, `Visibility`, `SuppressPlayback` | Not used |
+
+- A lyric is at exactly its note's position. A word held over several notes is stored once, on the first, with its `duration`. In vocalfun, 21 of the 69 lyrics have one, and together they cover every later note without a lyric (21). **VERIFIED.**
+- An unfinished syllable (`syllableType` 1 or 2) can be held with nothing stored to say so: `duration` and `isDurationSet` are 0, and the later note has no lyric. Cubase holds it until the next lyric. **VERIFIED** (a project of the owner's, not in the repository, and their test in Cubase, 2026-12-14).
+- A hyphen typed on a later note is a lyric of its own, with `plainText` "-", no sounds and no `duration`. Its `syllableType` says whether the word goes on after it: in held-sounds, 2 where "kle" follows as the last syllable, and 3 where the word ends. **VERIFIED.**
+- Brackets that came in with a lyric from a MIDI file, as in `cat[d ao g]`, stay in `plainText`, and the sounds in them are stored in `phonemeSegment` too. The `syllableType` is 0, even when the lyric arrived with no space after it, which without brackets gives 1 (held-sounds). **VERIFIED.**
+- **VERIFIED** against Cubase's MIDI export, in text and position: 69 of 69 lyrics in vocalfun, 10 of 10 in lyrics-test, 18 of 18 in held-sounds, and 6 of 8 in lyrics-test-2, whose other two are 歌 (section 6.2).
+- The RIFF layout (W = 4) is **INFERRED** from the other score events: no RIFF sample has a lyric. It's tested on a hand-built part only.
+- Every sample lyric is marked English, so other languages are **UNKNOWN**. Lyrics hidden by a trim, in shared copies and in muted parts go through the same code as the notes there, but no sample has them.
 
 ### 4.14 Expression maps and articulations
 
@@ -628,7 +657,7 @@ These findings are from this document's checks on BBCSO (check, 2026-11-22).
   - **VERIFIED**: the 617 text-type and 52 symbol-type score events account for all 669 of BBCSO's `MScoreEvent`s.
 - **These are what Cubase's MIDI export writes as text events.** On all 15 BBCSO tracks that carry text in the export, the text-type score events of unmuted parts match the exported text events **exactly** in text and position (within 1 tick): 426 events. Symbol-type events are not exported. **VERIFIED.** The other 18 tracks with score events are absent from that export altogether.
 - **Per-note articulations** ("attribute" type): notes carry `ScAr` collections naming a playback technique (`PlaybackTechniqueID` = `pt.spiccato`, `pt.user.Spic` …). **INFERRED**: per-note articulations. Whether Cubase exports them as text is **UNKNOWN**.
-- **Consequence**: the reader's warning "Score Editor symbols and text in parts are not imported" covers these articulations. The data needed for the roadmap item "Cubase expression-map articulations as text" is in the file and largely decoded.
+- **Consequence**: the reader's warning "Score Editor symbols and text in parts are not imported" covers these articulations, and no longer covers lyrics. The data needed for the roadmap item "Cubase expression-map articulations as text" is in the file and largely decoded.
 
 ### 4.15 What the reader applies, and what it deliberately doesn't read
 
@@ -639,7 +668,8 @@ These findings are from this document's checks on BBCSO (check, 2026-11-22).
 | Part window, trims, content offset (including negative) | Audio tracks and media |
 | Part mute → clip mute; track mute and solo; folder mute and solo folded into contained tracks | Pattern Editor parts (`MPatternEvent`) |
 | Shared copies share one event list | Chord track |
-| Muted notes dropped | Score events (articulations, symbols, lyrics) |
+| Muted notes dropped, but not their lyrics | Score events other than lyrics (articulations, symbols); text on notes, such as Omnivocal beta lyrics |
+| Cubase 16 lyrics, their sounds (mnemonic form) and how long each is held | A lyric's language and line |
 | MIDI Modifiers **transpose** (summed over slots) added to pitches | MIDI Modifiers velocity shift and delay (read, reported, not applied); other modifiers; MIDI inserts (for example Arpache 5); instruments |
 | Tempo points (ramps stepped once per beat at the midpoint tempo); signatures | Controller curve shapes (`cuOb`): only stored points imported |
 | Markers (cycle markers: start, plus a closing "name \|" marker) | SysEx, and anything after it in that part |
@@ -649,7 +679,7 @@ These findings are from this document's checks on BBCSO (check, 2026-11-22).
 
 ### Confidence and evidence (section 4)
 
-- **High**: parts, trims, mute (part, track, folder, note), shared copies, event layout, tempo points and ramps, signatures, markers, display offset, the node header. Each rests on a one-change fixture and a test, and most also on agreement with Cubase's MIDI export.
+- **High**: parts, trims, mute (part, track, folder, note), shared copies, event layout, Cubase 16 lyrics (RIF2), tempo points and ramps, signatures, markers, display offset, the node header. Each rests on a one-change fixture and a test, and most also on agreement with Cubase's MIDI export.
 - **Medium**: the linear-time-base layout (c26 and d8 baseline, both matching Cubase's export), and the articulation storage (one large project, exact match with its export).
 - **Low**: the chord encoding, the meaning of `TLID`, and the remaining property keys.
 
@@ -730,6 +760,10 @@ High for the replace-by-rename pattern on this Mac: it was seen on every save of
 | MIDI inserts (Arpache 5 etc.) | Rendered only with Export Inserts on | Not rendered | INFERRED (Ditty findings; export settings unconfirmed) |
 | Pattern Editor parts | Rendered as notes (indy: 644 drum notes) | Skipped | VERIFIED |
 | Expression-map articulations | Text events at each text-type articulation | Not imported | VERIFIED (BBCSO, section 4.14) |
+| Lyrics | One event for each word or syllable, just before its note, with a space after a whole word or a last syllable. On a muted note, the lyric is still exported | The same | VERIFIED (vocalfun, lyrics-test, lyrics-test-2) |
+| A lyric's sounds | Left out | Kept in brackets after the word, and left out of exports unless **Omnivocal lyrics** is ticked | VERIFIED (the same three) |
+| A word held over several notes | On the first note only, with nothing to say how long it lasts. A hyphen typed on a later note is exported as "-" | The same, unless **Omnivocal lyrics** is ticked: then its sounds are shared between its notes, `Living[l ih]` and `[v ih ng]`. Cubase then sings it close to the original, not identical | VERIFIED (vocalfun, held-sounds; the shared sounds in the owner's tests by ear, 2026-12-14) |
+| Special characters in lyrics | Written as Windows-1252, with one or more stray zero bytes after the word. A character that doesn't fit is lost: 歌 becomes "?" | Windows-1252 without the zero bytes; UTF-8 for a word that doesn't fit | VERIFIED (lyrics-test, lyrics-test-2) |
 | Cycle markers | A marker at the start only | Start, plus a closing "name \|" marker at the end, unless another marker or range starts there | VERIFIED (c23) |
 | Linear-time-base tracks | Exported, seconds converted at the tempo as saved | Imported the same way; a Source Info note names the track | VERIFIED (c26 and d8 baseline, note for note) |
 | Chord track | **UNKNOWN** (expected: not voiced unless converted to MIDI) | Skipped | — |
@@ -871,7 +905,7 @@ These need no experiment unless a feature needs them:
   - To check against: indy's MIDI export has its patterns rendered (Drum Core 596 notes, Drum Core = 48), and seqtest has a drum and a melodic pattern track.
   - Fixtures needed, each with a MIDI export: a one-bar drum pattern with kick on 1 and 3; snare added on 2 and 4; one step's velocity changed; the step resolution changed; the pattern length changed; lanes of different lengths; a second pattern placed after the first; a muted pattern part; swing and any per-step extras in use (repeats, probability, conditions). Then the same for a melodic pattern.
 - Controller curve shapes: decode `MParamEventCurveRationalBezier` and decide the rendering density. Deferred by the owner (2026-11-15); Cubase's own export density is in section 6.2.
-- Lyrics import: Omnivocal `ScTextAttrib` and Cubase 16 `ScLyricAttrib` (scope to agree).
+- Omnivocal beta lyrics (Cubase 15), in the **Text** field of notes: how to tell them from other text typed there. One sample, Beat003vs.
 - Inactive material (import only what plays, and report the rest): pending Q7 (lanes and takes). Disabled and hidden tracks: settled, section 4.3.
 
 ---
@@ -891,7 +925,7 @@ None of these changes what the reader imports today, except where noted.
 7. **Channel pressure.** The `DATA_BYTES` comment says channel pressure is "assumed, no fixture". The orchestral project (1,853 events) confirms it.
 8. **The orchestral verify file's version.** `test_verify_out_of_range_value_skipped_not_fatal` and `samples/project-cubase-phases/README.md` say 15.0.5. The local copy now reports **16.0.5** (RIFF), consistent with being re-saved during mirror-mode step 0. It still imports 605 notes with the out-of-range warning (check, 2026-11-22).
 9. **Release velocity at 0.** `OffV` is (v − 1) / 126, which can't represent 0. Cubase stores 0.0 for a release of 0 (the tail byte is 0) and exports velocity-0 note-offs. The reader produces 1 (section 6.2, Q5).
-10. **The "Score Editor symbols" warning.** In BBCSO the skipped `MScoreEvent`s are mostly expression-map articulation texts that Cubase exports (section 4.14), not only Score Editor symbols.
+10. **The "Score Editor symbols" warning.** In BBCSO the skipped `MScoreEvent`s are mostly expression-map articulation texts that Cubase exports (section 4.14), not only Score Editor symbols. The message now names them, and lyrics are read rather than counted under it (2026-12-14).
 11. **Part events inside a track version (found 2026-11-23, CLOSED).** d8 baseline's "musical" track is on track version v2; its other version (v1) is an `MTrackVariation` holding a part event (a linear part at 2.0 s, 14 notes, named without the "(D)" of the active parts). The active version's parts sit on the track itself; Cubase's editor and its MIDI export (re-exported 2026-11-23 to confirm) show only those. Owner decision: import only the active version. The reader leaves out part events inside an `MTrackVariation`. Seen on one fixture only, so which of several versions is active is not tested beyond this case.
 
 ---

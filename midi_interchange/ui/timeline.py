@@ -51,8 +51,8 @@ from PySide6.QtWidgets import QApplication, QAbstractScrollArea, QMenu
 
 from ..core import controllers as ctlr
 from ..core.document import Clip, Track
-from ..core.events import TEXT_META, display_text, pair_notes
-from ..core.export_smf import clip_window
+from ..core.events import HELD, TEXT_META, display_raw, display_text, is_held, pair_notes, split_lyric
+from ..core.export_smf import clip_window, has_project_lyrics
 from ..core.names import range_label
 from ..core.timing import ZERO, quantize
 from .controller import Controller
@@ -62,6 +62,8 @@ RULER_H = 22
 INFO_H = 16
 MARKER_H = 16         # the marker row, present only while markers are shown (see Timeline.header_h)
 RANGE_H = 20
+WORDS_MIN_LANE = 40   # lane heights from which words show, and words with their sounds below
+SOUNDS_MIN_LANE = 68
 LANE_PX_PER_NOTCH = 3    # Alt+wheel lane height change per wheel notch (was 6 per event)
 EDGE_PX = 5
 TOGGLE_PX = 13        # range track toggle: size, and gap from the range's left edge
@@ -103,21 +105,33 @@ class ClipRender:
     pmin: int
     pmax: int
     texts: list[tuple[float, str, str]]          # time, meta type, text
+    sounds: list[str]                            # the pronunciation of each text ("" for none)
+    held: list[tuple[float, int]]                # later notes a word is held over: time, index of the text before
     trims: tuple = ()                            # the trims this was built for
 
 
-def build_render(clip: Clip) -> ClipRender:
+def build_render(clip: Clip, project_lyrics: bool = False) -> ClipRender:
+    """``project_lyrics``: the clip's lyrics hold their sounds in brackets (export_smf.has_project_lyrics)."""
     notes, _ = pair_notes(clip.events, clip.length)
     rows = [(float(n.start), float(n.end), n.pitch, n.velocity) for n in notes]
     lo, hi = clip_window(clip, clip.full_start, None)       # text outside the trims is not shown
-    texts = [(float(e.time), e.msg.type, display_text(e.msg))
-             for e in clip.events if e.msg.type in TEXT_META
-             and e.time + clip.offset >= lo and (hi is None or e.time + clip.offset < hi)]
+    texts, sounds, held = [], [], []
+    for e in clip.events:
+        if e.msg.type in TEXT_META and e.time + clip.offset >= lo and (hi is None or e.time + clip.offset < hi):
+            text, said = display_text(e.msg), ""
+            if project_lyrics and e.msg.type == "lyrics":
+                if is_held(e.msg.text):
+                    held.append((float(e.time), len(texts) - 1))
+                    continue
+                text, said, _space = split_lyric(e.msg.text)
+                text, said = display_raw(text), display_raw(said)
+            texts.append((float(e.time), e.msg.type, text))
+            sounds.append(said)
     pitches = [r[2] for r in rows]
     return ClipRender(
         starts=[r[0] for r in rows], notes=rows,
         max_len=max((r[1] - r[0] for r in rows), default=0.0),
-        pmin=min(pitches, default=60), pmax=max(pitches, default=60), texts=texts,
+        pmin=min(pitches, default=60), pmax=max(pitches, default=60), texts=texts, sounds=sounds, held=held,
         trims=(clip.trim_start, clip.trim_end))
 
 
@@ -500,7 +514,7 @@ class Timeline(QAbstractScrollArea):
     def render_for(self, clip: Clip) -> ClipRender:
         r = self._cache.get(clip.id)
         if r is None or r.trims != (clip.trim_start, clip.trim_end):
-            r = self._cache[clip.id] = build_render(clip)
+            r = self._cache[clip.id] = build_render(clip, has_project_lyrics(self.ctl.ws, clip))
         return r
 
     def controller_lines_for(self, track: Track, clip: Clip, key: str) -> list[ctlr.ControllerLine]:
@@ -516,6 +530,14 @@ class Timeline(QAbstractScrollArea):
             lines = entry[2][(key, merged)] = ctlr.controller_lines(clip, key, merged)
         return lines
 
+    def sounds_shown(self, track: Track) -> bool:
+        """Whether this track's lane has a line of sounds, and so its words one line up."""
+        return self.lane_h >= SOUNDS_MIN_LANE and track.id in self.ctl.tracks_with_sounds()
+
+    def _words_y(self, lane_h: int) -> int:
+        """The bottom of the words' line (from the lane's top) above a line of sounds."""
+        return lane_h - 4 - QFontMetrics(self.font_small).height()
+
     def track_layout(self, track: Track, top: float = 0) -> TrackLayout:
         """The note area (always laid out from the normal lane height, so it is the same in Lane and
         Overlay) and, when the track's row has one, the strip under the lane."""
@@ -524,6 +546,9 @@ class Timeline(QAbstractScrollArea):
         area_top = top + 3 + name_h
         area_h = lane_h - 7 - name_h - (8 if track.auxiliary or lane_h < 44 else 4)
         key = self.ctl.shown_controller(track)
+        if self.sounds_shown(track):            # the notes end above the words and the sounds
+            fm = QFontMetrics(self.font_small)
+            area_h = min(area_h, top + self._words_y(lane_h) - 1 - fm.ascent() - area_top)
         lay = TrackLayout(area_top, area_h, key)
         if self.has_strip(track):
             lay.strip_h = self.strip_px()
@@ -750,8 +775,8 @@ class Timeline(QAbstractScrollArea):
                 self._paint_controller(p, track, clip, lay, cr, base, enabled, t0, t1)
             p.restore()
 
-            if render.texts:
-                self._paint_texts(p, render, off, top, lane_h, t0, t1, base, enabled)
+            if render.texts or render.held:
+                self._paint_texts(p, track, render, off, top, lane_h, t0, t1, x1, enabled)
             if clip.muted:
                 self._paint_mute_cross(p, cr, enabled)
 
@@ -860,25 +885,61 @@ class Timeline(QAbstractScrollArea):
             self._drop_ind = ind
             self.viewport().update()
 
-    def _paint_texts(self, p, render: ClipRender, off: float, top: int, lane_h: int,
-                     t0: float, t1: float, base: QColor, enabled: bool) -> None:
+    def _paint_texts(self, p, track: Track, render: ClipRender, off: float, top: int, lane_h: int,
+                     t0: float, t1: float, x_end: float, enabled: bool) -> None:
+        """Words along the bottom of the lane, with their sounds on a line below where the track shows
+        any. Each is cut short at the next one, or at the clip's edge (``x_end``). A hyphen marks each
+        later note a word is held over, where the word and its sounds leave it clear."""
         fm = QFontMetrics(self.font_small)
         p.setFont(self.font_small)
-        y = top + lane_h - 4
+        sounds_y = top + lane_h - 4
+        y = top + self._words_y(lane_h) if self.sounds_shown(track) else sounds_y
         texts = render.texts
         tick_col = QColor(theme.LYRIC if enabled else theme.TEXT_DIM)
-        for k, (t, kind, text) in enumerate(texts):
+        sounds_col = QColor(theme.LYRIC_SOUNDS if enabled else theme.TEXT_FAINT)
+
+        def place(k: int) -> tuple[float, float, str, str]:
+            """Where text ``k`` starts and ends, and its words and sounds as drawn ("" for neither)."""
+            x = self.x_of(texts[k][0] + off)
+            nxt = self.x_of(texts[k + 1][0] + off) if k + 1 < len(texts) else x_end
+            room = min(nxt, x_end) - x - 4
+            if room <= 14 or lane_h < WORDS_MIN_LANE:
+                return x, nxt, "", ""               # nothing fits before the next one, a hyphen included
+            width = int(min(room, 200))
+            word = fm.elidedText(texts[k][2].strip(), Qt.ElideRight, width)
+            said = fm.elidedText(render.sounds[k], Qt.ElideRight, width) if y != sounds_y else ""
+            return x, x + 3 + max(fm.horizontalAdvance(word), fm.horizontalAdvance(said)), word, said
+
+        for k, (t, _kind, _text) in enumerate(texts):
             ta = t + off
             if ta < t0 - 50 / self.ppb or ta > t1:
                 continue
-            x = self.x_of(ta)
+            x, _end, word, said = place(k)
             p.setPen(QPen(tick_col, 1))
             p.drawLine(QPointF(x + 0.5, y - 5), QPointF(x + 0.5, y))
-            nxt = next((texts[j][0] + off for j in range(k + 1, len(texts))), None)
-            room = (self.x_of(nxt) - x - 4) if nxt is not None else 200
-            if room > 14 and lane_h >= 40:
-                label = fm.elidedText(text.strip(), Qt.ElideRight, int(min(room, 200)))
-                p.drawText(QPointF(x + 3, y - 1), label)
+            if word:
+                p.drawText(QPointF(x + 3, y - 1), word)
+            if said:
+                p.setPen(sounds_col)
+                p.drawText(QPointF(x + 3, sounds_y - 1), said)
+
+        if lane_h < WORDS_MIN_LANE:
+            return
+        p.setPen(QPen(tick_col, 1))
+        hyphen, clear, after = fm.horizontalAdvance(HELD), float("-inf"), None
+        for t, k in render.held:
+            ta = t + off
+            if ta > t1:
+                break
+            if ta < t0 - 50 / self.ppb:
+                continue
+            if k != after:                          # ``clear``: where the word before it, or the last hyphen, ends
+                after, clear = k, place(k)[1] if k >= 0 else float("-inf")
+            x = self.x_of(ta) + 3
+            stop = min(self.x_of(texts[k + 1][0] + off) if k + 1 < len(texts) else x_end, x_end)
+            if x >= clear + 2 and x + hyphen <= stop - 1:
+                p.drawText(QPointF(x, y - 1), HELD)
+                clear = x + hyphen
 
     def _paint_range_overlays(self, p: QPainter, y0: int, y1: int) -> None:
         sel = self.ctl.selected_range_id

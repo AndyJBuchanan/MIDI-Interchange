@@ -54,6 +54,28 @@ With several ranges set, one was dragged into Cubase and into Reason. In both, o
 
 A whole track was dragged into Cubase and into Reason and dropped at bar 1. In both, one track arrived, named after it, with its parts at the right bars.
 
+### Lyrics in a MIDI file and Cubase 16 (tested by hand, 2026-12-13 and 2026-12-14)
+
+| What | What Cubase 16 does |
+|---|---|
+| Accents it exports | Written as Windows-1252, an older form for Western European languages, with stray zero bytes after the word |
+| Characters that form doesn't have, such as 歌 | Exported as "?". The word is correct in the project itself |
+| Accents it imports | Read back correctly from Windows-1252, as are a curly apostrophe and "œ". UTF-8 arrives wrong: "歌" shows as "æ­Œ" |
+| A marker with a curly apostrophe, written as Windows-1252 | Arrives correctly |
+| Accents in a **track name** (Mac) | Read as Mac Roman, unlike lyrics. UTF-8 "Café" shows as "Caf√©". Of three copies of one name, only the Mac Roman one was right |
+| Sounds in brackets after a word, `cat[d ao g]` | Read and used on an Omnivocal track, even when deliberately wrong. The brackets also show in the lyric |
+| A word over several notes, with no lyric on the later ones, which is how its own MIDI export writes it | Not held, and the next word starts early |
+| The same with a hyphen as the lyric of each later note | A whole word is held over the notes. An underscore or a tilde doesn't do this. An unfinished syllable ends at the hyphen: "twin", "-", "kle" sings "klee", though its own export of a correct "twinkle" has the same lyrics |
+| Sounds in brackets on the word, and a hyphen on the later note | Not held. The hyphen is sung as an "uh" |
+| Sounds shared between the notes, `Living[l ih]` then `[v ih ng]` | Held, and the closest to the original project. Works for an unfinished syllable too. A gliding vowel sung on both notes, as in "down", ends slightly differently. Sent to Cubase, saved, read by the app and sent again, it sounds the same |
+| An unfinished syllable with sounds in brackets, `twin[t w ih]` with no space after it | Sung correctly, but stored as a whole word, so it's no longer linked to "kle". Without brackets, "twin" is stored as a first syllable |
+| All the sounds on the first note, and only the last vowel on the later one | Wrong |
+| Sounds in a separate text event beside the lyric | Ignored |
+
+In its projects, Cubase stores a held word in one of three ways: a length on the lyric, a lyric that is only a hyphen on the later note, or, for an unfinished syllable, nothing at all. It holds that one until the next lyric.
+
+Not tested yet: how Cubase writes an accented track name in its own MIDI export, lyrics in languages other than English, and any of this on Windows.
+
 ### DAWs and their hosted plugins (tested by hand, macOS, reported 2026-11-10)
 
 Dragging MIDI between a DAW and a VST plugin running inside it (for example Scaler 3 or RapidComposer as a plugin). The plugin-to-host column is assumed still true, and wasn't rechecked on 2026-12-12:

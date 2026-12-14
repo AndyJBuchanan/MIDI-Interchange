@@ -12,10 +12,10 @@ from PySide6.QtWidgets import (QAbstractItemView, QDialog, QDialogButtonBox, QFo
                                QTableWidgetItem, QTextEdit, QVBoxLayout,
                                QWidget)
 
-from ..core.document import Source, Track, Workspace
+from ..core.document import Clip, Source, Track, Workspace
 from ..core.document import msg_channels
-from ..core.events import is_note_on
-from ..core.export_smf import visible_msgs
+from ..core.events import display_raw, is_added, is_note_on
+from ..core.export_smf import has_project_lyrics, visible_msgs
 
 
 def _channels(chs) -> str:
@@ -90,6 +90,12 @@ def _label(text: str) -> QLabel:
     return _Label(text)
 
 
+def _event_count(ws: Workspace, clip: Clip) -> int:
+    """What the clip has in the project: not the marks the app adds to held notes."""
+    marks = has_project_lyrics(ws, clip)
+    return sum(1 for m in visible_msgs(clip) if not (marks and m.type == "lyrics" and is_added(m.text)))
+
+
 class SourceInfoDialog(QDialog):
     def __init__(self, ws: Workspace, track: Track, parent=None) -> None:
         super().__init__(parent)
@@ -103,11 +109,12 @@ class SourceInfoDialog(QDialog):
         summary = QGroupBox("Track")
         f = QFormLayout(summary)
         f.addRow("Name:", _value(track.name))
-        if track.original_name and track.original_name != track.name:
-            f.addRow("Original name:", _value(track.original_name))
+        original = display_raw(track.original_name)
+        if original and original != track.name:
+            f.addRow("Original name:", _value(original))
         f.addRow("Clips:", _value(f"{len(track.clips)} from {len(self.sources)} source(s)"))
         f.addRow("Channels:", _value(_channels(track.channels)))
-        f.addRow("Events:", _value(str(sum(len(visible_msgs(c)) for c in track.clips))))
+        f.addRow("Events:", _value(str(sum(_event_count(ws, c) for c in track.clips))))
         if track.overlaps():
             f.addRow("Overlaps:", _value(f"{len(track.overlaps())} (notes are merged on export)"))
 

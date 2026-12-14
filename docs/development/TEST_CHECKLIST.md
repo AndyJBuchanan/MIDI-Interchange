@@ -14,7 +14,47 @@ Sample files are in `samples/`. Start each section with **File ▸ New**. On Win
 
 ## Being tested now
 
-Nothing at the moment.
+### `feature/cubase-lyrics`
+
+Lyrics and their pronunciation from Cubase projects. Files are in `project-cubase-phases/`. "Tried" means the builder ran the step in the app without a screen (2026-12-14), not on a desktop or with Cubase.
+
+- [X] Open `Verify/vocalfun001(16).cpr` and zoom in around bar 3. The words show along the bottom of the clips on the five Omnivocal tracks (three of them start later in the song), with their sounds below and the notes clear of both. Make the lanes shorter: the sounds go first, then the words. *(Tried.)*
+- [X] Drag an Omnivocal track into **Cubase** by the arrow on its header. The words arrive on the right notes. *(Not tried.)*
+Comment: Words that span notes don't. Probably a limitation of the MIDI repreesentation
+- [X] Open `Tier 5/lyrics-test-2.cpr` and drag its first track into **Cubase**. "don’t" and "cœur" arrive correctly. Note what 歌 arrives as: it may be wrong, as Cubase doesn't read UTF-8 accents. *(Not tried.)*
+Comment: Came out as æ­Œ
+- [X] Open `Tier 5/lyrics-test.cpr`, ⌘-click a clip to split it, and ⌥-drag one half away. Its words and sounds go with it. *(Tried, with the split and move made by script, not the mouse.)*
+- [X] In **Cubase**, change the pronunciation of a word so it's clearly wrong, and save. Include a split word, such as "twinkle" over two notes. Open the project here, tick **Include pronunciation**, and drag the track back to an Omnivocal track: it sings the wrong sounds, and the lyrics show no brackets. With the box off, Cubase works out its own. *(Not tried.)*
+Comment: No, Cubase shows the bracketed text, but also sets it as the phonemes
+- [X] Mirror a copy of that project, change a word in **Cubase** and save. The new word appears here. *(Not tried with Cubase. Tested by changing the file itself.)*
+- [X] Open `Verify/Beat003vs.cpr`. **Source Info…** on a track says that text stored on notes isn't imported. *(Tried.)*
+- [X] In **Cubase**, name a marker "don’t" with a curly apostrophe (Option-Shift-]) and save. Open the project here and save it as MIDI: it works. *(Not tried with Cubase. Tested with the name put into a sample project.)*
+Comment: Tested by dragging the marker track back into Cubase. All good.
+- [X] Rename a track "Café" here and drag it into **Cubase**. Note what name arrives. This feature doesn't change it; it shows whether edited names need the same treatment. *(Not tried.)*
+Comment: Dragged in track. Cubase shows name as Caf√©
+
+**Second round**, for held words. **Include pronunciation** is now called **Omnivocal lyrics**. A project opened before this round has no hyphens, so import it again.
+
+- [X] Open `Verify/vocalfun001(16).cpr` and zoom in at bar 3 until there's clear space after "Living". The second note of "Living", at the start of the Reeve track, shows a hyphen. Zoom out: the hyphen goes once the word or its sounds reach it. *(Tried.)*
+- [ ] Tick **Omnivocal lyrics** and drag that track to an Omnivocal track in **Cubase**. "Living" is held over both its notes, and "on" starts on its own note. *(Not tried with Cubase. The exported file was checked: it has the hyphen.)*
+Comment: No, exorted hypens do not carry the notes over, they add an uh. Previous tests worked, what's gone wrong here
+- [ ] In **Cubase**, sing "twinkle" over three notes, with "twin" held over the first two. Save, open it here, and drag it back with the box ticked. "twin" is held and "kle" falls on the third note. *(Not tried.)*
+Comment: No. Note is not held
+- [X] Untick the box and drag the Reeve track again. **Cubase** shows words only, with no brackets or hyphens. *(Not tried with Cubase. The exported file was checked: it has neither.)*
+Comment: Looks like the pronunciation breaks note extensions
+
+**Third round**, for held words. With the box on, a held word's sounds are now shared between its notes, such as `Living[l ih]` then `[v ih ng]`, in place of the hyphens. Import any project again that was opened before this round.
+
+- [X] Open `Verify/vocalfun001(16).cpr`, tick **Omnivocal lyrics** and drag the Reeve track to an Omnivocal track with the same voice in **Cubase**. It sings like track 2 of the test file you chose: "Living", "edge", "down" and "far" are held. *(Not tried with Cubase. The exported file was checked: its lyrics, positions and notes are the same as that track's.)*
+- [ ] In **Cubase**, sing "twinkle" over three notes, with a hyphen typed on the second. Save, open it here, and drag it back with the box ticked. "twin" is held and "kle" falls on the third note. *(Not tried with Cubase. The exported file was checked for `Tier 5/held-sounds.cpr`, which has the same word: `twin[t w ih]`, `[ih ng]`, `kle[k ah l]`.)*
+Comment: Nope. project updated to show before & after
+- [ ] Save that **Cubase** project after the last step, open it here and drag the new track back again with the box ticked. The sounds aren't in brackets twice. *(Not tried with Cubase. The exported file was checked for `Tier 5/held-sounds.cpr`, where four tracks already have brackets.)*
+Comment: previous step failed
+
+**Fourth round**, for held words. An unfinished syllable such as "twin" is now held until the next lyric, with no hyphen needed. Both steps can use the track "Omnivocal 01 (D)" in `/Users/andrewbuchanan/Code/MID-Xfr-App/samples/project-cubase-phases/Tier 5/lyrics-test-2x.cpr`. Its first clip is the one to listen to: the second came back from the last round and had already lost its hold. Import the project again if it was opened before this round.
+
+- [X] In **Cubase**, sing "twinkle" over three notes, with "twin" held over the first two. Save, open it here, tick **Omnivocal lyrics** and drag it back to an Omnivocal track. "twin" is held and "kle" falls on the third note. *(Not tried with Cubase. The exported file was checked for that track's first clip: `twin[t w ih]`, `[ih ng]`, `kle[k ah l]`, one on each note.)*
+- [X] Save that **Cubase** project after the last step, open it here and drag the new clip back again with the box ticked. It sounds the same, and the sounds aren't in brackets twice. *(Not tried with Cubase. The exported file was checked for the second clip of the same track, which already has brackets: none is doubled.)*
 
 ## 1. Dropping files
 
@@ -60,7 +100,7 @@ Use a project of your own. Listen to each result as well as looking at it.
 - [ ] Drag a track that starts later than bar 1 into **Cubase** by the arrow on its header, and drop it at bar 1. One track arrives, named after it, with its parts at the right bars.
 - [ ] Do the last three steps with **Reason**.
 - [ ] Open `reason-check/2_assembled_two_channels.mid` and drag it into Reason: the track arrives as two tracks, one for each channel. Here, click the track's colour box ▸ **Export MIDI channel** ▸ **1** and drag it again: one track. Reason may add a **Controller #254** lane, which is a known fault.
-- [ ] Open `reason-check/curves for simplify.reason`. Save it as MIDI twice, without and with **Simplify controller data**, and import both into Reason. The curves match, and the second has far fewer points.
+- [ ] Open `reason-check/curves for simplify.reason`. Save it as MIDI twice, without and with **Simplify CC data**, and import both into Reason. The curves match, and the second has far fewer points.
 
 ## 5. DAW projects
 
