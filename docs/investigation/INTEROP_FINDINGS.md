@@ -76,6 +76,23 @@ In its projects, Cubase stores a held word in one of three ways: a length on the
 
 Not tested yet: how Cubase writes an accented track name in its own MIDI export, lyrics in languages other than English, and any of this on Windows.
 
+### Chord names and chords (tested by hand, 2026-12-06 to 2026-12-26)
+
+From the owner's tests on the abandoned `feature/chord-track` branch (its plan and tombstone, at `8081677`), and since. The detail is in [CHORD_TRACK_FINDINGS.md](CHORD_TRACK_FINDINGS.md).
+
+| What | What the DAW does |
+|---|---|
+| Chord names as marker events in a MIDI file | Cubase makes a marker track of them, with the right names at the right bars. Reason ignores them (2026-12-06) |
+| A file with two marker tracks, dragged from the Finder | Cubase makes two marker tracks, each with its own name, and every marker lands at the right bar from the drop point (2026-12-26) |
+| The same file dragged in again, later in the project | Nothing is lost. The markers of its first marker track join the project's active one; its second marker track arrives as a duplicate, with the same name (2026-12-26) |
+| The same file dragged into a project with its own marker track, of another name | The file's first marker track goes into the project's active marker track (the one whose box is ticked), mixed with its markers, and loses its own name. The second arrives as a new track (2026-12-26) |
+| Chord names as text events | Cubase and Reason both ignore them (2026-12-06) |
+| Block chords made from a Cdim | Cubase doesn't name them Cdim again, and fails the same way with its own Cdim notes |
+| Two chords at one position on Cubase's chord track | Cubase accepts both. Dragging the chord track to a MIDI or instrument track gives both, overlaid (owner: "I get both clips, overlaid"). The owner didn't expect this (2026-12-15). No official explanation found |
+| Chords with tensions, dragged from Cubase's chord track to a MIDI track | Cubase names each part after its chord, but the notes aren't always the chord's own. For many it leaves the tension out or plays another note: Cb9 gave C, E, G, A. The same chord can come out differently in two places. Chords without tensions came out right (2026-12-26, `c35-types.cpr` and `c35-types2.cpr`, with the Piano voicing and all its styles ticked; Basic and Guitar not tried) |
+| Minor, dim, aug and sus chords entered on Cubase's chord track | Fewer options than for major chords, and many are spelled in major or minor form however they're entered (owner, 2026-12-26) |
+| A chord track in Reason | Reason has none (owner, 2026-12-16) |
+
 ### DAWs and their hosted plugins (tested by hand, macOS, reported 2026-11-10)
 
 Dragging MIDI between a DAW and a VST plugin running inside it (for example Scaler 3 or RapidComposer as a plugin). The plugin-to-host column is assumed still true, and wasn't rechecked on 2026-12-12:
