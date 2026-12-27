@@ -14,19 +14,7 @@ Sample files are in `samples/`. Start each section with **File ▸ New**. On Win
 
 ## Being tested now
 
-### `feature/cubase-chords`
-
-*Ticked by the planning session as the owner reports each result.* The files named are in `samples/project-cubase-phases/`. Quit any running copy of the app first.
-
-- [x] Open a project of your own that has a chord track, with Cubase showing it beside. The **Chord Track** lane shows the same chords at the same bars, and so does the marker row unless the chord track is muted. The last chord's clip runs to the end of the song.
-- [x] Open a project of your own whose seventh chords came from Cubase's own chord detection. Every chord on Cubase's chord track is there, sevenths included, and **Source Info** doesn't say any chord couldn't be read.
-- [x] Open `Tier 4/Cubase 16/c35-chords.cpr`. The marker row reads, from bar 2: B#dim7, C9, C7#9, C7add13, Eb/Bb, X, C, Cdim7. The X at bar 7 is the chord muted in Cubase, and **Source Info** says one muted chord was imported as X.
-- [x] Open `Tier 4/Cubase 16/c35-markers.cpr`. There are three marker tracks, **Chords**, **Sections** and **Sections**, each holding what Cubase shows on that track. The last marker's name shows on each of them, just past the clip's end (**G7** and twice **Chorus**).
-- [x] Open `Tier 4/Cubase 16/c34m.cpr`, whose chord track is muted in Cubase. **Chord Track** and **Chord Track (scales)** arrive muted.
-- [x] Open `Verify/vocalfun001(16).cpr` here and in Cubase. The names on **Chord Track** and **Chord Track (scales)** are spelled as Cubase shows them: flats in the chords (Eb, Ab, Bb), sharps in the scales.
-- [x] **File ▸ Open & Mirror MIDI/Project File…** and choose a copy of a project with a chord track. In Cubase change a chord, save, then mute a chord and save. Each change arrives here, the track keeps its colour, and no chord is doubled.
-- [x] Mirror a copy of `Tier 4/Cubase 16/c34.cpr`, which holds only a chord track. The banner never says **No importable tracks**.
-- [x] Drag everything from one of these projects into **Cubase** with the **Drag MIDI out** tile. The chord names arrive as markers at the right bars. The scales arrive as empty parts on a MIDI track. (A muted scales track isn't sent: checked in the exported MIDI, not in Cubase.)
+Nothing at the moment.
 
 ## 1. Dropping files
 
@@ -67,7 +55,7 @@ Open `assembly/seven_tracks_A-G.mid`. Each track repeats its own shape: once a b
 Use a project of your own. Listen to each result as well as looking at it.
 
 - [ ] Drag two or three parts out of Cubase, one at a time, and drop each on its own track here at the right bar. Names and notes are right.
-- [ ] Trim a clip so its edge cuts through a long note, then drag everything into **Cubase** with the **Drag MIDI out** tile. Tracks, positions and sounds are right, the cut note stops at the edge, and nothing hangs.
+- [ ] Trim a clip so its edge cuts through a long note, then drag everything into **Cubase** with the **Drag MIDI out** tile. Tracks, positions and sounds are right, the cut note stops at the edge, and nothing hangs. If the project has a chord track, its chord names arrive in Cubase as markers at the right bars.
 - [ ] Drag one range into **Cubase** by its arrow. Only that range arrives, with the right tracks.
 - [ ] Drag a track that starts later than bar 1 into **Cubase** by the arrow on its header, and drop it at bar 1. One track arrives, named after it, with its parts at the right bars.
 - [ ] Do the last three steps with **Reason**.
@@ -79,7 +67,7 @@ Use a project of your own. Listen to each result as well as looking at it.
 
 Use a recent project of your own for each DAW, and leave it open in the DAW. This matters most after Cubase or Reason has been updated.
 
-- [ ] Drop the **Cubase** project on an empty workspace. Clip positions, names, mutes and tempo match Cubase. Right-click a track's header ▸ **Source Info…** lists what was left out.
+- [ ] Drop the **Cubase** project on an empty workspace. Clip positions, names, mutes and tempo match Cubase. Use one with a chord track, with seventh chords from Cubase's own chord detection if you have one: every chord is there, at the right bar and with the same sharps and flats. Right-click a track's header ▸ **Source Info…** lists what was left out.
 - [ ] The same with a **Reason** song.
 - [ ] Both DAWs can still save their project afterwards.
 - [ ] Drag a range from each import back into its own DAW. It sounds like the original.
@@ -87,7 +75,7 @@ Use a recent project of your own for each DAW, and leave it open in the DAW. Thi
 ## 6. Mirror mode
 
 - [ ] **File ▸ Open & Mirror MIDI/Project File…** and choose a copy of a Cubase project. Open the same copy in Cubase. Here, the window has a cyan frame and a banner naming the file.
-- [ ] Make a range, lock it and untick a track. Mute another track. In Cubase, move a part and save. Within about two seconds the part moves here, and the range, the lock and the mute are unchanged.
+- [ ] Make a range, lock it and untick a track. Mute another track. In Cubase, move a part and save. Within about two seconds the part moves here, and the range, the lock and the mute are unchanged. If the project has a chord track, change a chord and save: the new name arrives here.
 - [ ] Click a track's colour box to open its menu. In Cubase, move a part and save. The part moves here, and the menu still works.
 - [ ] Drag the range out into another Cubase project.
 - [ ] Press **Unmirror**. You can edit again, and saving in Cubase changes nothing here.
