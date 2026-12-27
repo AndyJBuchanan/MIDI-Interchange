@@ -1,195 +1,235 @@
 # Feature: chord track
 
-Status: **needs planning again before any build** (2026-12-12). The owner accepted this plan on 2026-12-06. It was built on `feature/chord-track`, and that branch was abandoned on 2026-12-12. The feature stays on the roadmap for 0.6.0. Don't merge the old branch or build on it. A new build needs a new branch with a different name.
+Status: **agreed by the owner** (written and agreed 2026-12-26): the six questions, then the rest, its readings and known gaps included. Nothing is built. It replaces the December plan, which is still in git (`git show 928922a:docs/plans/0.6.0/chord-track.md`) and lists the usual chord spellings and what each c34 project holds. Next, a fresh session reviews it for missing cases, before any build.
 
-**Read [What the first build taught us](#what-the-first-build-taught-us-2026-12-12) first.** The rest of the plan has been corrected where the owner has since decided something. The design itself is open again.
+It is written from the [findings](../../investigation/CHORD_TRACK_FINDINGS.md), which the owner finished reviewing on 26 December. Don't use the abandoned `feature/chord-track` except to read it (`git show 8081677:<file>`).
 
-This extends and supersedes the earlier [Cubase chord track plan](../0.4.0/cubase-chord-track.md), which keeps the investigation notes (what is known about `MChordEvent`, the fixture list). Where the two differ, this one rules.
+**Labels.** *Agreed* is the owner's decision, with its date; the source is in the findings' [table of decisions](../../investigation/CHORD_TRACK_FINDINGS.md#what-was-decided-so-far) or its [questions](../../investigation/CHORD_TRACK_FINDINGS.md#10-questions-for-the-owner) ("Q3" is question 3 there). **Reading** began as the planning session's own interpretation. The owner agreed them all together on 26 December ("Agree the rest"), not one by one, and none has been tested. "Plan Q3" is question 3 in this plan's own [questions](#questions-answered), which the owner has answered.
 
-## What the first build taught us (2026-12-12)
+Sections: [What it does](#what-it-does) · [The design](#the-design) · [Behaviour](#behaviour) · [Every operation](#every-operation) · [Questions, answered](#questions-answered) · [Building it](#building-it) · [Tests](#tests) · [Known gaps](#known-gaps) · [What this is based on](#what-this-is-based-on)
 
-The full record is `TOMBSTONE.md` on the old branch: `git show 8081677:TOMBSTONE.md`. Other files named below as "old branch" can be read the same way.
+## What it does
 
-### The question to settle first
+Most DAWs keep chords outside their MIDI parts, in Cubase's chord track or as markers. This lets chord names come into the palette and leave it as markers, as block chords any DAW can play, or as both.
 
-**Should chords be ordinary clips at all?** This plan never asked. It covers tagging, voicing and look, but not what moving, trimming, splitting, merging, copying or overlapping does to a chord. The first build put chords on an ordinary track with ordinary clips plus a "chord track" flag, so every clip edit applied to them, and most needed a different rule. The rules were found one at a time in testing, and each fix needed another.
+- **In:** read from a Cubase project's chord track, or from any marker or text track of chord names that you tag as a chord track.
+- **Out:** with everything else, whichever way you export or drag.
 
-Other ways, suggested but not agreed:
-- A read-only chord lane.
-- A one-off "make block chords from this track", giving an ordinary note track.
-- A special chord editor (the owner leaned this way on 2026-12-09).
+**Not in this feature:** turning chords into an ordinary note track, editing chords, a choice of voicings, chords from clip names, and chords from Scaler or RapidComposer.
 
-Before any design is agreed, go through every operation in [APP.md](../../APP.md) and write down what it does to a chord. If most answers are "refuse it", the model is wrong. That table isn't done yet.
+## The design
 
-### What happened to each edit
+**Chords are ordinary clips.** *Agreed 26 Dec, plan Q1.* The old plan never asked, and that is why the first build failed. You can move, copy, trim and split them like everything else, and the [table below](#every-operation) shows that few operations need refusing. What failed was having a separate patch for each edit. So this time there are two rules, each in one place:
 
-This is evidence for the new plan, not a set of rules to copy. Some of these rules were agreed at the time, but for the old model.
+1. **What sounds when.** One function works out a chord track's chords from its clips: each chord's start, its end, and the silences. The lane and every export use it. Trims, splits, gaps, muted clips and range starts then need no code of their own. Controllers already work this way.
+2. **Does it fit.** One check says whether a clip may sit on a track at a given place, and if not, why. Every move, copy, drop, merge, restore and edge drag asks it.
 
-| Edit | What went wrong, or what was found |
+Everything else about a clip stays as it is today. The events in a clip are never changed.
+
+## Behaviour
+
+### What sounds when
+
+- A chord lasts until the next chord name, or the end of its clip. **X** is silence. *Agreed 6 Dec.*
+- Text that isn't a chord is passed over, and the chord before it keeps sounding. *Agreed 6 Dec.*
+- A clip that starts partway through a chord, after a trim or a split, starts with that chord. *Agreed 12 Dec.*
+- **Two chords at the same position both play,** and a note they share plays once. Both are written again wherever the chord in force is repeated. *Agreed 26 Dec, Q6; the repeat is my* **reading.**
+- Muted clips are silent. *Agreed 15 Dec, Q1.*
+
+### Tagging
+
+- **Chord Track** on the track menu turns the tag on and off. A track can be tagged if at least 75% of its marker and text events are chord names. X counts as one. This is checked when you tag it, not after later edits. *Agreed 6 Dec.*
+- A key signature or copyright text on the track doesn't count either way, and stays on it. *Agreed 26 Dec, Q9.* **Reading:** the same goes for any other text or information event. A track with notes, controllers, SysEx or lyrics can't be tagged.
+- When it can't be tagged, the item is greyed with the reason as its tooltip. *Agreed 6 Dec.*
+- A track whose clips already overlap can't be tagged. The item is greyed, and says the clips overlap. *Agreed 26 Dec, plan Q2.*
+- **The last chord.** A Cubase marker file ends exactly on its last marker, so its last chord would have no length. It lasts to the end of the song, or for one bar if nothing in the file is later. *Agreed 15 and 26 Dec, Q2.* **Reading:**
+  - Tagging makes the clip longer to fit, so you can see it. It never runs into the next clip.
+  - "The song" is the file the clip came from, not the whole workspace.
+  - Untagging leaves the clip at its new length. Undo puts it back.
+
+### Look and place
+
+- Fixed violet, a **CHORDS** tag on the header, and no colour choice. The track's own colour returns when it's untagged. *Agreed 6 Dec.*
+- Chord tracks are always at the top, in the window and in exports. Untagging returns a track to its old place. *Agreed 6 Dec.* They can be reordered among themselves. *Agreed 26 Dec, Q12.*
+- The lane shows a box for each chord with its name. When block chords are exported, it shows the notes with a small name above each. *Agreed 6 Dec.*
+- Two chords at one position share a box: "D + G", or "D ×2" for the same one twice. *Agreed 26 Dec, Q6.*
+- A chord track's names leave the marker row. *Agreed 6 Dec.*
+
+### Exports
+
+**Export Chords As** on the track menu has three choices, kept for each track. *Agreed 6 and 12 Dec.*
+
+| Choice | What is written |
 |---|---|
-| **Merge, move or drop notes onto a chord track** | In block-chord mode the notes vanished from the export without a warning. The fix was to refuse anything that isn't chords. |
-| **Drop a file with a track of the same name** | It joined the chord track by name. It should only join if it passes the 75% rule itself. |
-| **Overlap** (move, copy, duplicate, drop, merge, restore) | Only one chord can be in force at a time, so overlap has no meaning. Both chords sounded, and both sets of names were exported. The fix was to refuse overlaps; touching was allowed. |
-| **Trim the left edge** | The chord sounding at the new edge was lost until the next name. It has to stay (owner). |
-| **Trim or extend next to another clip** | Dragging the edge past a neighbour sent it back to where it started. It should stop at the neighbour. Never fixed. |
-| **Split in the middle of a chord** | The right half lost that chord from the block chords, though its name still exported. Reproduced on 2026-12-12 at `2b8f5db`. The left-trim fix in `490549a` cures it. The owner's report of lost chords may cover more than this. |
-| **Drag across other lanes** | A refused clip was left on the last lane it crossed, not the one it came from. A refused copy-drag left a copy behind. |
-| **Move to New Track** | First refused, then allowed as a new chord track with the same export choice. For a track's only clip it looked as if nothing happened. |
-| **Export a range** | The chord already in force at the range start was missing from the names, so they didn't match the block chords. |
+| **Marker events** (default) | The names, always as markers, because Cubase ignores text |
+| **Block chords** | A note track |
+| **Both** | The markers, then a second track named "<name> (notes)" |
 
-The owner's last report was that resizing, moving and trimming "breaks all over the place". Only the faults above were reproduced, so don't assume they are all of it.
+- **At a range start** the chord in force is written, X included. Other text isn't. *Agreed 6 Dec.*
+- **An X is written wherever the notes stop,** after a trim, a gap or a muted clip, so the names match the notes. *Agreed 15 and 26 Dec, Q1.* **Reading,** for the cases that leaves open:
+  - Ranges joined end to end: an X goes at the join if the next range starts in silence.
+  - **Keep positions:** an X goes where a range ends, if there's a gap before the next.
+  - No X at the very end of a file, where a range ends or an untrimmed last chord runs out.
+- **Voicing.** Every note of the chord once, close together, with the root between F♯2 and F3. Below it, one bass note between C1 and B1: the root, or the slash bass. The top note is E4 at most. *Agreed 26 Dec, Q4.* So ninths, elevenths and thirteenths go inside the octave: C9 is C3 D3 E3 G3 B♭3 over C1. The owner judges that by ear in the rough version. *Agreed 26 Dec, plan Q5.*
+- **Velocity** is 80. *Agreed 26 Dec, Q12.* **The channel** is the track's export channel, or 1 if none is set. *Tested by the owner in December, never discussed.*
+- **Names that aren't chords** are left out of block chords, with a count in the status bar. *Agreed 6 Dec.* They still go out in the markers.
+- **Symbols in names** (♯, ♭, △, °, ø) are written in plain letters: `A♭` as `Ab`, `C△7` as `Cmaj7`. The rest of the name goes out as typed, and the app keeps showing the original. *Agreed 26 Dec, plan Q4.*
+- **Reading:** a key signature or copyright text goes out with the markers, or with the notes if only block chords are exported.
 
-### What worked
+### Reading chord names
 
-The owner tested these and they passed: tagging with the 75% rule, sorting to the top and back, the violet look, the three export choices, block chords in Cubase and Reason, saved sessions, mirror mode, and reading Cubase's chord track. The parser and voicing (`core/chords.py`) and the Cubase decoding can be used again.
+It accepts the usual spellings listed in the December plan, plus those the old parser refused: Cubase's own (`C7/b9`, `Csus2/7`, `Cmin7/b5`, `Cminj7`) and the short forms (`Cma7`, `C^7`, `Co7`, `C2`). After a slash, a letter is a bass note and a number is a tension. Text it doesn't know is skipped, never guessed. `C#9` is read as C♯ with a 9, as most people would mean it.
 
-### Facts about the DAWs (owner's testing)
+### From a Cubase project
 
-- **Reason** ignores markers and text events in imported MIDI. Only block chords get through.
-- **Cubase** turns marker events into a marker track, and ignores text events completely.
-- **Cubase doesn't turn a Cdim's notes back into a chord**, even its own. That isn't a fault in our block chords.
-- **Cubase's chord names don't always match its notes.** Its "C9" is stored and played as Cadd9. Trust the stored notes.
-- **Cubase's voicing can't be copied.** It depends on the previous chord.
-- **Chords dragged onto a MIDI track in Cubase** get Cubase's own sharps and flats. Compare names with the chord track itself.
+- **The chord track** arrives tagged, with the mute it has in Cubase. *Agreed 6 Dec.* Its last chord lasts to the end of the song, or one bar. *Agreed 8 Dec.*
+- **Names** are short and plain (`Cm7b5`, `C/E`, `X`), made from the stored chord. *Agreed 7 Dec.* All 16 chord types are read, with any tensions. dim7 needs a correction, because Cubase stores it wrongly. **Reading:** where a short name would be misread, it's spelled out, so C with a ♯9 is `Cadd#9`, not Cubase's `C#9`.
+- **A chord muted in Cubase** arrives as an X, and the import says how many there were. *Agreed 26 Dec, Q10.*
+- **Scales** arrive as a separate text track, "<name> (scales)", with the chord track's mute. *Agreed 7 and 8 Dec, kept 26 Dec, Q5.*
+- **Only the active track version** is read, as for notes. **Reading.**
+- **One damaged chord** is skipped and counted, and no longer stops the whole project importing. **Reading.**
+- **A project with only a chord track** imports. *Agreed 9 Dec.* Mirror mode must then stop saying "no importable tracks".
+- **Each marker track stays separate, with its own name.** *Agreed 26 Dec, Q8.* Today they're merged into one called "Markers". That is also Cubase's usual name, so most projects look the same as before. Of our samples, only `Beat003vs` (called "Structure") and the three `c35-markers` projects change.
 
-### Reading Cubase's chord track
+## Every operation
 
-The decoding is done. The byte layout is in section 4.12 of `docs/investigation/formats/CUBASE_FILE_FORMAT.md` on the old branch, and needs bringing across: this branch's copy still has the early guesses. The code is in `core/cpr_format.py` and `core/import_cubase.py` at `490549a`.
+Every row of [APP.md](../../APP.md)'s tables, for a chord track.
 
-- **Use that section for byte positions, not the old branch's plan or build brief.** Both give the wrong position for the slash bass and for the scale's root.
-- **The spelling is stored per chord**, separately from its notes, so Eb and D# can be told apart.
-- **The last chord needs a length.** Cubase's chord track has no end. The first version ended at the last chord's start, so that chord made no notes. It now lasts to the end of the song, or one bar if nothing runs later. The test missed this because its project ended in "X". Tests need a project that ends in a sounding chord.
-- **Names must be plain ASCII.** The app's MIDI text writer can't write `♭`.
-- **A chord shape with no known name** is skipped and counted in a warning, never guessed. But one chord whose data is malformed makes the whole project import fail.
-- **A project with only a chord track must still import.** The reader counted only tracks with notes or a Markers track (owner agreed the change, 2026-12-09). The edge case has no test.
-- **Mirror mode's message** says "no importable tracks" for such a project, even though the tracks are there. Never fixed.
-- **Real projects:** GA has 19 chords, Ditty 42, Beat003vs 45, vocalfun001 10 and BBCSO 4. The chord track is muted in all but GA (owner confirmed).
-- **Bar numbers:** the `c34` projects have a bar offset, so Cubase's bar N is the app's bar N+1.
+### Clips
 
-### How to build and test it next time
+| Operation | On a chord track | Status |
+|---|---|---|
+| **Move** in time | As any clip, but it can't overlap another. Touching is fine. Released on top of another clip, it goes back to the track and time it started from, with no undo step | Agreed 12 and 26 Dec, Q11 |
+| **Copy** (drag) | The same. If refused, no copy is made and there's no undo step | Agreed 10 and 12 Dec |
+| **Duplicate** | Needs room after the clip; greyed with the reason if there isn't any | Agreed 12 Dec |
+| **Trim** the left edge | The chord in force stays | Agreed 12 Dec |
+| **Trim** the right edge | The last chord is cut short, with an X | Agreed 15 Dec, Q1 |
+| Drag an edge **outwards** | Stops exactly where it touches the next clip, even if that's off the snap grid | Owner, 15 Dec |
+| **Split** | The right half starts with the chord it was cut through. No X at the cut | Reading |
+| **Butt** | As any clip. It can't cause an overlap | Reading |
+| **Restore full clip** | Greyed with the reason if it would overlap | Agreed 12 Dec |
+| **Mute clip** | Silent, with an X where it starts. A muted clip still takes up its space, so nothing can be put on top of it | Agreed 15 Dec, Q1. Its space: reading |
+| **Delete clip** | Leaves a silence, with an X | Agreed 15 Dec, Q1 |
+| **Move to another track** | Only to another chord track. Other tracks are greyed in the menu. Dragged over one, the clip stays on the lane it came from and its time follows the mouse. Ordinary clips can't go on a chord track either | Agreed 9 and 12 Dec |
+| **Move to New Track** | Makes a chord track with the same export choice. During a drag it shows below the last track, and moves to the top when you let go | Agreed 12 Dec. During the drag: reading |
 
-- **Give the owner a rough version to use freely, early**, before rules and checklists are written around it. At the end, 1,422 tests passed and the feature still failed in use: the tests and the checklist came from the same plan, so they shared its mistakes.
-- **Keep it to one thing.** The colour box menu and the empty tracks in range exports each get their own branch (owner, 2026-12-12). If the menu is done first, the chord actions go on it.
-- **Don't build the next part on one the owner hasn't tested.**
-- **Saved sessions:** the old branch saved sessions as version 7, which the release branch can't read. If the new build also uses version 7 with different fields, sessions from the old branch need thinking about.
+If a new chord track went to the top during the drag, every lane would shift under the mouse and the clip would jump about.
 
-## Why
+### Tracks and workspace
 
-Chords are useful MIDI material that most DAWs keep outside their MIDI parts: Cubase's chord track, or a marker track of chord names. To move them between apps, a chord track needs to leave the palette as real notes, as block chords, that any DAW can play or edit.
+| Operation | On a chord track | Status |
+|---|---|---|
+| **Mute, solo** | As any track | Agreed 6 Dec |
+| **Merge tracks** | Only with another chord track, and only if nothing overlaps; otherwise greyed with the reason. The target keeps its export choice | Agreed 9 and 12 Dec. Export choice: reading |
+| **Remove, rename** | As any track | Reading |
+| **Reorder** | Only among the chord tracks. An ordinary track dragged above them lands just below | Agreed 6 and 26 Dec |
+| **Colour** | Fixed | Agreed 6 Dec |
+| **Export channel** | Sets the channel of the block chords | Tested in December |
+| **Drop or import,** by name | Joins a chord track of the same name only if it could be tagged itself. If not, it can still join an ordinary track of that name. An exact match replaces the clip there | Agreed 9 and 12 Dec. Ordinary track: reading |
+| **Drop** that would overlap | The file's other tracks come in as usual, and its chords go on a new chord track. The label shown while dragging says so | Agreed for now, 26 Dec, Q3 |
+| | That new chord track has the same export choice as the one it would have joined | Reading |
+| **Drop** of a tagged Cubase chord track | Never joins an ordinary track, whatever its name | Reading |
+| **Several files end to end** | Chord tracks line up only with chord tracks. Today tracks line up by position, so a melody could land on a chord track | Reading |
+| **Choose a tempo map, New** | As any track | Reading |
 
-## Behaviour (agreed 2026-12-06)
+### Ranges
 
-### What a chord track is
+| Operation | On a chord track | Status |
+|---|---|---|
+| **Add, move, resize, rename, delete, lock, unlock** | As any track | Reading |
 
-- A track holding chord names as marker or text events, carrying the role `chords`.
-- **Normally it comes from text/marker events and goes out as marker events.** Marker events are the default export mode.
-- **Two ways to get one:**
-  1. **Tag a track.** Any track holding marker or text events, from any source, can be tagged from its header menu. **It may only be tagged if at least 75% of its events parse as chord names.** "X" (no chord) counts as parsable. Checked once, at tagging, not on later edits. A refusal says how many events parsed ("Only 12 of 40 events are chord names").
-  2. **The Cubase `.cpr` reader** creates it already tagged from the project's chord track.
-- A track that can't be tagged has the menu item greyed out, with the reason as its tooltip (owner, 2026-12-06).
-- Names that don't parse (the up-to-25%) are skipped in block-chord output, with a count in the status bar. The chord before one keeps sounding through it (owner, 2026-12-06).
+### Export, mirror, undo, save
 
-### Export mode, per track
+| Operation | On a chord track | Status |
+|---|---|---|
+| **Export whole, Drag out** | In the chosen form. Chords moved before bar 1 don't pile up on it: only the one in force there is written | Agreed 6 Dec. Bar 1: reading |
+| **Export ranges,** a range's arrow | The chord in force is written at the start | Agreed 6 Dec |
+| **Save This Track,** a track's arrow | In the chosen form. **Both** gives two tracks in one file | Agreed 6 Dec |
+| **Save Track Ranges** | Counts a chord carried in from before as something to export, so a range inside one long chord isn't greyed | Reading |
+| **Save separate files** | As any track | Reading |
+| **Trim silence** | Block chords count as content. Names alone don't, but a range holding only names keeps its full length | Reading |
+| **Simplify CC data, Omnivocal lyrics** | No effect | Reading |
+| **Mirror mode** | The tag and export choice can be changed, and carry over each save. A Cubase chord track is tagged again each time. Clip edits stay blocked. If a tagged track comes back with notes on it, it returns as an ordinary track, and the status bar says so | Agreed 6 and 9 Dec. With notes: agreed 26 Dec, plan Q3 |
+| **Undo** | Tagging and the export choice are one step each | Reading |
+| **Save and reopen** | The tag, export choice and old place are kept | Agreed 6 Dec |
 
-- **Marker events** (default): the chord names are **always written as markers**, even if they arrived as text, because Cubase ignores text (owner, 2026-12-12). The track in the app isn't changed. This replaces "as it arrived".
-- **Block chords:** each chord is written as notes held from its start until the next chord. The last chord lasts to the end of its clip or range. "X" and gaps are silence.
-- **Both** (owner, 2026-12-06: always wanted): the marker events, then a note track beside them named "<name> (notes)". The different name stops a re-import pairing it with the chord track.
-- **At a range start**, the chord already in force is written there, as a marker too, so the names match the block chords (owner, 2026-12-06). "X" counts as a chord here. Other text, such as a section name, isn't carried.
-- **Voicing:** one fixed rule, no options. Close position from the root, with the root between F#2 and F3 and tensions added above. **Every chord also has one bass note below the root**: the root an octave down, or the slash note. C3 is MIDI note 60, as in Cubase and Reason.
-- **Channel and velocity** (assumed): the track's export channel, a fixed velocity of 80.
-- Applies to whole-workspace export, range export and per-range drag-out.
+## Questions, answered
 
-### What the workspace shows
+The owner agreed all six recommendations on 2026-12-26 ("Agree all six").
 
-- **Marker mode:** chord boxes on the lane, with names.
-- **Block-chord mode, and Both:** the lane **renders the block-chord notes as a preview**, like a MIDI lane, with the chord name as a small label above each chord. What you see is what exports. The notes are generated from the names (assumed: not stored as clips), so renaming a chord updates them.
-- **No header row.** Chord events no longer appear in the normal marker row once the track is tagged; they show only on the chord track's lane. Untagging puts them back in the marker row.
-- Muting or soloing the chord track affects its export like any track.
+1. **Are chords ordinary clips?** *Agreed:* yes, with the two rules above, each in one place. The other ways noted in December were a lane you can't edit, a one-off "make block chords from this track", and a special chord editor. They avoid the clip rules, but the first two lose moving and trimming, and the third is much bigger.
+2. **Can a track be tagged if its clips already overlap?** *Agreed:* no. Grey the menu item and say the clips overlap, as clips on a chord track can't.
+3. **While mirroring, what if a tagged track comes back from the DAW with notes on it?** Left tagged, its notes could vanish from block chords without a word, as in December. *Agreed:* it comes back as an ordinary track, and the status bar says so.
+4. **Names with ♯, ♭, △, ° or ø** very likely arrive garbled in Cubase. *Agreed:* write them in plain letters on export (`A♭` as `Ab`, `C△7` as `Cmaj7`) and leave the rest of the name as typed. The app keeps showing the original.
+5. **Ninths, elevenths and thirteenths: beside the root or above the chord?** The findings' Q4 agreed "close together", with E4 at most. That puts them inside the octave, so C9 is C3 D3 E3 G3 B♭3 over C1. December's voicing stacked them on top: C3 E3 G3 B♭3 D4, up to D5 for the highest chords. The findings first said the two were the same, and they aren't. *Agreed:* build the close voicing, and judge it by ear in the rough version. It's one line to change.
+6. **Is the order of work below right?** *Agreed:* Cubase's chords first, then chord tracks.
 
-### Ordering
+The owner then agreed the rest of the plan the same day, including the lines marked *reading* and the [known gaps](#known-gaps) ("Agree the rest").
 
-- **Tagged chord tracks are always sorted to the top of the track list**, in the window and in exports and drags. The user can't move any other track above them.
-- **Untagging snaps the track back to its usual position.** The ordering is soft: the track's original position is remembered, and nothing about the underlying order changes.
-- Several chord tracks are allowed. They keep their relative order at the top (assumed: they can be reordered among themselves).
-- **Mirror mode:** tracks are matched by name, so reordering doesn't break re-imports. Because the sort is display and export only, a re-imported file with the same structure still matches in place.
+## Building it
 
-### Look
+Two parts, each on its own branch from `release/0.6.0`. The second doesn't start until the owner has tested the first.
 
-- **A fixed violet accent** for the track's header, lane and boxes, so a chord track is visibly special. The colour picker is disabled for it. Violet is deliberate: mirror mode already uses cyan. The header also carries a small "CHORDS" tag, so the cue never relies on colour alone. The exact violet, and its contrast on the dark theme, is set in `theme.py` and checked at build time.
+### Part 1: `feature/cubase-chords`
 
-### Mirror mode
+Reads Cubase's chord track. The names arrive as an **ordinary marker track** for now, with the scales beside them, and marker tracks are kept apart. It's useful alone, and gives part 2 real chords to test with, as Cubase's MIDI export leaves them out.
 
-- Tagging, untagging and the export-mode choice **work while mirroring**, like the controller display. They are carried across re-imports on the matched track, as colour and channel are.
-- A Cubase-read chord track is tagged automatically on every re-import.
+1. Bring across from the old branch, by `git archive`: the c34 projects and their screenshots, Cubase's block chords in `DTracks/`, and section 4.12 of `CUBASE_FILE_FORMAT.md`. Correct that section for dim7, forced flats, muted chords, hidden versions and the 16 types.
+2. `core/chords.py`: the name parser, and a name for any stored chord.
+3. `core/cpr_format.py` and `core/import_cubase.py`: chords, scales, and separate marker tracks.
+4. Remove the "Chord track events are not imported" warning.
 
-## Defaults I'm assuming (not yet discussed)
+*Suggested model:* Sonnet 5.6. The layout is known, and 16 chord types and all 55 chords in the two c35 types projects can be checked by test.
 
-- Block chords come out on the track's export channel at velocity 80.
-- The block-chord preview is generated from the names, not stored.
-- Chord tracks can be reordered among themselves.
-- No "convert to a real MIDI track" action, and no chord editing: both are on the roadmap as enhancements.
-- The tag action goes on the track menu, which is now the pop-up on the colour box (built 2026-12-13).
-- Cubase scale events come in as a separate, untagged text track named "<name> (scales)", which follows the chord track's mute (owner, 2026-12-07). This replaces leaving them out.
-- **Parsing is not limited to Cubase's spelling.** It accepts the common notations people use in markers and text, for example: `Cmaj7`, `CM7`, `C△7`; `Cm`, `Cmin`, `C-`, `Cm7`, `C-7`; `C7`, `C9`, `C13`, `C6`, `Cadd9`; `Cdim`, `C°`, `Cm7b5`, `Cø`; `Caug`, `C+`; `Csus`, `Csus2`, `Csus4`, `C7sus4`; alterations such as `C7b9` and `C7#11`; slash chords `C/E`; `♯` and `♭` as well as `#` and `b`; `X` and `N.C.` for no chord. Case of the note letter is accepted. The exact set is fixed by unit tests in the build, and unknown text is skipped, not guessed.
+### Part 2: `feature/chord-lanes`
 
-## Decisions (2026-12-06)
+**First, a rough version for the owner to use freely:** tagging, the violet lane, all the clip rules, the three export choices, and saving the session. It has tests but no checklist. It doesn't yet cover mirror mode, or the new rules for drops: until then a dropped file never joins a chord track. **Then stop.** If the owner finds the editing wrong, it goes back to this plan, not to patches.
 
-- **Stored role field** (`Track.role = 'chords'`, session version 6 to 7, as `source_transpose` was done), not recognition by name. Agreed.
-- **Cubase fixtures:** the owner will make c34, c34s and c34m. Part A can be built first.
+**Then the rest:** drops, end to end, mirror mode, reordering, greyed items and their reasons, the status bar counts, and the documents.
 
-- **Tag rule:** only a track whose events are all markers or text can be tagged. Agreed.
+| Where | What changes |
+|---|---|
+| `core/chords.py` | What sounds when; the 75% check; the voicing |
+| `core/document.py` | The tag, export choice and old place on `Track`. Does it fit. Chord tracks first |
+| `core/export_smf.py` | Before building a file, each chord track is swapped for a copy holding its markers or notes, as lyrics are now. The existing range code then cuts them. A chord name is repeated at a range start as a controller value is, and `has_own_events` counts it |
+| `core/placement.py`, `core/mirror.py` | The rules for drops, and what carries over. Name matching itself doesn't change, as both use it |
+| `core/session.py` | Three new fields, saved as **version 8**. The old branch used 7 with different fields, so its sessions are set aside as unreadable |
+| `ui/timeline.py` | The lane. An edge that stops at its neighbour. Letting go of a refused drag puts everything back, undo and redo included |
+| `ui/controller.py`, `ui/track_panel.py`, `ui/main_window.py` | Menus, tag, order, messages |
 
-## Later (roadmap)
+*Suggested model:* Opus 5.6. This is the part that failed before, and it touches the drag code and every export.
 
-- Parsing clip names into chord tracks, probably with chord track editing.
-- Voicing options, at least open and closed.
+Finish with README, [APP.md](../../APP.md) (its operations, features, and "Make or read chord tracks" under **Not in the app**), and the [findings on DAWs](../../investigation/INTEROP_FINDINGS.md): chord markers dragged into Cubase join its active marker track (*agreed 26 Dec, Q7: just document it*). Then remove the roadmap entry and this plan.
 
-## Steps
+## Tests
 
-These are the steps of the first build, kept for reference. They need rewriting once the design is agreed.
+The first build passed 1,422 tests and still failed in use, so the owner's free use of the rough version is the real test. These guard what is agreed.
 
-Part A (no Cubase decoding needed):
+- **Every chord type:** all 55 chords in `c35-types` and `c35-types2` get a name, and reading that name back gives the same notes. Also c34, `c35-version` (no hidden chords) and `c35-chords` (the muted F, dim7).
+- **The last chord:** a project and a marker file that both **end on a sounding chord**. The old test project ended on X, which hid the fault.
+- **Names and notes agree.** For a set of tracks with trims, splits, gaps, muted clips and doubled chords, exported in every mode: at every moment, the last name written matches the notes sounding.
+- **Nothing overlaps.** Run long random series of clip edits on chord tracks. After each one, no clips overlap, an edit that was refused has changed nothing, and undo returns to the start.
+- **Every way onto a track** (move, copy, menu, merge, drop, end to end), with a note clip and a chord clip, in both directions.
+- **Exports without a chord track** come out the same, byte for byte, as before.
+- An older session opens, using a version 6 file and its exports saved before the change.
+- Use `from test_ui_assembly import app, win`. Tagging and the export choice are allowed while mirroring, so they are tested there rather than added to the refused list. Run the full suite four times.
 
-1. Chord-name parser, 75% check and voicing, with unit tests.
-2. `Track.role`, remembered original position, session schema 7, "Chord track" tag in the track header menu.
-3. Sort to top in the window and in export, and the rule that nothing can be placed above; marker row excludes tagged tracks.
-4. Block-chord rendering in export, range export and per-range drag-out, with regression tests.
-5. Lane drawing: chord boxes and the block-chord preview, violet accent and tag.
-6. Mirror: role survives a re-import; allowed while mirroring.
+## Known gaps
 
-Part B (needs fixtures):
+*Agreed 26 Dec,* with the rest of the plan.
 
-7. Decode `ChordData` from the Cubase fixtures. **Done** (see [Reading Cubase's chord track](#reading-cubases-chord-track)). Names follow the stored notes, not Cubase's own name.
-8. Cubase reader builds the tagged track; remove the "not imported" warning.
-9. Docs, README, checklist section.
+- A chord track inside a **muted Cubase folder** arrives unmuted.
+- A chord track on Cubase's **linear time base** may have chords at the wrong positions. We have no example.
+- **Chord types above the 16 seen** are unknown. One would be skipped and counted.
+- **Scale names go out as text,** which Cubase ignores. They're kept for other uses.
+- **Section names A to E** are read as chords, so a track of them could be tagged.
+- **Files laid end to end before tagging:** if one holds only markers, the next starts on its last chord, which then has no length.
+- **Move to New Track on a track's only clip** still looks as if nothing happened. That's a [known fault](../../ROADMAP.md) for every track, with its own fix.
+- **Empty tracks in range exports** are a separate roadmap item. Until it's built, a chord track with nothing in a range is written empty, like any other.
+- Whether Cubase turns our block chords back into chord names is known for ten simple chords only.
 
-## Fixtures for Part B
+## What this is based on
 
-**All of them exist, but only on the old branch**, in `samples/project-cubase-phases/Tier 4/Cubase 16/`, each with a screenshot. They need bringing across. As well as the four below there are c34r (all 12 roots), c34b (slash chords), c34t (more chord types) and c34c (scales). Cubase's own block chords for c34r, c34b and c34t are in `samples/project-cubase-phases/DTracks/`, and MIDI test files are in `samples/chord-track/`.
-
-All saved from Cubase 16, each with a screenshot of the chord track:
-
-1. **c34:** a chord track only (it also holds two scale events, found when decoding it), one bar per chord, in this order:
-   1. C
-   2. Cm
-   3. C7
-   4. Cmaj7
-   5. Cm7
-   6. Cm7b5
-   7. Cdim
-   8. Caug
-   9. Csus4
-   10. C/E
-   11. C#m
-   12. C#m again: Dbm was intended, but Cubase's auto-set scale didn't offer Db, so it was entered as C#m (owner, 2026-12-06)
-   13. X (no chord)
-2. **c34s:** c34 plus two scale events: C Major at the start, A Minor at bar 6 as Cubase shows it. The owner's default project starts one bar early, so that is bar 7 absolute, counting from bar 1 of the exported file (owner, 2026-12-06).
-3. **c34m:** c34 with the chord track muted.
-
-**Fixtures ready (owner, 2026-12-06):** c34, c34s and c34m.
-
-4. **c34f (enharmonic spelling), done (owner, 2026-12-06):** Cubase can't set a flat scale (a long-documented enharmonic limitation, owner's research), and in practice the scale was ignored for spelling. The owner forced each chord's spelling in Cubase's info line. The track holds Eb, Ab, D#, G#, X, with scale events C Major at the start and B Major during bar 2 (the screenshot `c34f.png` shows it).
-   - **What it means for the reader:** spelling looks like a per-chord property, not derived from the scale. **Confirmed 2026-12-08:** it is stored per chord in `ChordData`.
-   - Block chords play the same notes either way.
-
-Ditty, GA and Beat003vs are real-world checks.
+- **Read in full for this plan:** `document.py`, `ranges.py`, `export_smf.py`, `placement.py`, `mirror.py`, `import_result.py`, `session.py`, `ui/controller.py`, APP.md and the findings. **In part:** `import_cubase.py`, `cpr_format.py`, `import_smf.py`, `events.py`, `names.py`, `timeline.py` (lanes, markers, drags, trims), `track_panel.py` and `main_window.py` (headers, menus, drops, mirror messages). From the old branch: the tombstone, both sets of clip rules, `core/chords.py`, the empty-tracks plan and the changes to four core files.
+- **Run for this plan:** the marker tracks of every readable Cubase project in `samples/` except `lyrics-test-2x*`, and the range of both voicings.
+- **Not done:** no app code was changed, the test suite wasn't run, and nothing here was tried in a DAW.

@@ -12,14 +12,14 @@ Gathered 2026-12-14 on `release/0.6.0` at `a4d23b9`, before any new plan. No app
 
 **Corrected the same day.** The first version asked the owner again about things decided in December, and recommended a design that would have undone them. [What was decided so far](#what-was-decided-so-far) now comes first, and the questions and tests hold only what those decisions leave open.
 
-**The design is open again.** The decisions recorded here are the starting point, not settled. The owner will review all of them before the plan is written, including the three answered on 2026-12-15, and may change any of them. "Agreed" in this document means agreed so far.
+**The design was open again, and has now been reviewed.** The owner finished reviewing these decisions on 2026-12-26, and may still change any of them when the plan is agreed. "Agreed" in this document means agreed so far.
 
-**Answered 2026-12-15.** The owner agreed all three recommendations in [section 10](#10-questions-for-the-owner), subject to their review. Sections 4 and 6 show them as agreed so far. The [studio tests](#9-studio-tests) were run on 2026-12-26.
+**Answered 2026-12-15.** The owner agreed all three recommendations in [section 10](#10-questions-for-the-owner), subject to their review, now finished. Sections 4 and 6 show them as agreed so far. The [studio tests](#9-studio-tests) were run on 2026-12-26.
 
-**The owner's review, so far** (2026-12-15, 16 and 26, in progress). Each point is also in its place below.
+**The owner's review** (2026-12-15, 16 and 26; the owner said it was finished on 26 December, so the plan can be written from this document when the owner asks). Each point is also in its place below.
 
-- **Reopened:** block chord voicing, the scale track, and the overlapping drop (question 3). For the drop the owner offers an alternative, not decided: a position where the file's chords would overlap is not a valid drop place for the whole file, and the user moves along the timeline to where it is.
-- **Answered on 2026-12-26:** questions 1 and 2 are confirmed. Question 3: "Yes keep it like that for now - I don't have a better idea yet". Voicing: start from a default that plays every note in the chord ([section 10](#10-questions-for-the-owner)).
+- **Reopened:** block chord voicing, the scale track, and the overlapping drop (question 3). All three were answered on 26 December. For the drop the owner offered an alternative, not taken up for now: a position where the file's chords would overlap is not a valid drop place for the whole file, and the user moves along the timeline to where it is.
+- **Answered on 2026-12-26:** questions 1 and 2 are confirmed. Question 3, for now: the file's other tracks come in as usual, and its chords go on a new chord track. Voicing: the default plays every note in the chord, with the bass between C1 and B1. Questions 5 to 8 are answered too: keep the scale track, play both of two chords at one position and show that there are two, document how Cubase mixes markers, and keep a project's marker tracks apart ([section 10](#10-questions-for-the-owner)).
 - **A clip edge next to another clip:** the owner reports that the edge stopped a whole snap step short of the next clip and couldn't be dragged over at all. The owner expects it to stop where it touches the next clip, since touching is allowed.
 - **The old build was erratic overall** (owner), so nothing could be decided on it. No single run of it, mine or the owner's, shows how it behaved. Its faults in this document are faults seen, not a description.
 - **Two chords at one position are possible in Cubase.** The owner tested it: Cubase accepts both, and dragging the chord track to a MIDI or instrument track gives both, overlaid (owner: "I get both clips, overlaid"). The owner calls this unexpected. No official explanation was found (section 2).
@@ -47,37 +47,37 @@ These are the owner's decisions between 6 and 12 December, taken from the old br
 | Subject | What the source says | Status | Source |
 |---|---|---|---|
 | What it's for | Chord names, from marker or text events or from Cubase's chord track, leave the app as markers, as block chords any DAW can play, or both | Agreed 6 Dec (both: 6 Dec; always markers: 12 Dec) | Plan: Why, Behaviour; Clip rules §5 |
-| What a chord track is | A track holding chord names as marker or text events, carrying a chord role. At any moment at most one chord is in force | Agreed 6 Dec; the one-chord principle 12 Dec | Plan: What a chord track is; Clip rules: The principle |
+| What a chord track is | A track holding chord names as marker or text events, carrying a chord role. At any moment at most one chord is in force | Agreed 6 Dec; the one-chord principle 12 Dec, changed 26 Dec: two chords at one position both play (question 6) | Plan: What a chord track is; Clip rules: The principle |
 | Two ways in | Tag a track yourself, or read a Cubase `.cpr`, which makes the track already tagged | Agreed 6 Dec | Plan: What a chord track is |
-| Tagging | Any track whose events are **all** marker or text events, from any source, and at least 75% chord names. X counts as a chord name. Checked once, at tagging, not on later edits | Agreed 6 Dec. Tested (8w) | Plan: lines on tagging; Decisions: Tag rule |
+| Tagging | Any track whose events are **all** marker or text events, from any source, and at least 75% chord names. X counts as a chord name. Checked once, at tagging, not on later edits | Agreed 6 Dec. Tested (8w). Changed 26 Dec: a key signature or copyright text on the track no longer stops it being tagged (question 9) | Plan: lines on tagging; Decisions: Tag rule |
 | A track that can't be tagged | Its tag item is greyed out, with the reason as the tooltip only (for example "Only 12 of 40 events are chord names") | Agreed 6 Dec, from testing | Plan: Decisions |
 | Names that aren't chords | Skipped in block chords, with a count in the status bar. The chord before keeps sounding through them | Agreed 6 Dec ("Confirmed") | Plan: What a chord track is; Decisions |
 | Look and place | Fixed violet, a CHORDS tag, colour picker disabled. Always at the top of the list, in the window and in exports. Untagging puts the track back where it was | Agreed 6 Dec. Tested (8w) | Plan: Look, Ordering |
 | Several chord tracks | Allowed, kept in their order at the top | Agreed 6 Dec | Plan: Ordering |
-| Reordering chord tracks among themselves | Allowed | **Assumed** | Plan: Ordering; Defaults I'm assuming |
+| Reordering chord tracks among themselves | Allowed | **Assumed** in December; agreed 26 Dec | Plan: Ordering; Defaults I'm assuming |
 | What the lane shows | On marker export: chord boxes with names. On block chords: the notes, with each chord's name as a small label, "what you see is what exports" | Agreed 6 Dec | Plan: What the workspace shows |
-| Where the preview's notes come from | Made from the names, not stored, so renaming a chord updates them | **Assumed** | Plan: What the workspace shows; Defaults |
+| Where the preview's notes come from | Made from the names, not stored, so renaming a chord updates them | **Assumed** in December; agreed 26 Dec | Plan: What the workspace shows; Defaults |
 | The marker row | A tagged track's names leave the marker row and show only on its lane. Untagging puts them back | Agreed 6 Dec. Tested (8w) | Plan: What the workspace shows |
 | Exports | Marker events (the default), block chords, or both. The names are always written as markers, even those that came in as text. The clips keep their own event type. Applies to whole and range exports, **Save This Track** and drags | Agreed 6 Dec; markers always 12 Dec. Three choices tested (8w); always-markers never tested (8ab) | Plan: Export mode, Decisions; Clip rules §5 |
 | Start of a range | The chord in force at the range start (X included) is written there, unless a chord starts exactly there. Text that isn't a chord isn't carried. The block chords are cut to the range and sound from its start | Agreed 6 Dec. Tested (8w groups 5 and 5b) | Plan: Decision on range start |
 | Gaps and X | Silence | Agreed 6 Dec | Plan: Export mode |
 | Last chord, from markers or text | "To the end of its clip or range". Replaced on 15 December (question 2) | Agreed 6 Dec, then replaced | Plan: Export mode |
 | Last chord, from a Cubase project | Held to the song end, the latest end of the project's other imported tracks, or one bar after the last chord if nothing is later. The bar uses the time signature there | Agreed 8 Dec | Plan: Part B decisions |
-| Voicing | One fixed rule, no options: close position from the root around C3, tensions above, and one bass note an octave below the root (or the slash bass) | Agreed 6 Dec. Tested (8w). **Reopened** by the owner, 15 Dec. New starting point, 26 Dec: a default that plays every note in the chord (question 4) | Plan: Export mode |
-| Velocity 80 | Fixed | **Assumed** | Plan: Export mode ("assumed"); Defaults |
+| Voicing | One fixed rule, no options: close position from the root around C3, tensions above, and one bass note an octave below the root (or the slash bass) | Agreed 6 Dec. Tested (8w). **Reopened** by the owner, 15 Dec. New default agreed 26 Dec: every note of the chord, with the bass in Cubase's octave (question 4) | Plan: Export mode |
+| Velocity 80 | Fixed | **Assumed** in December; agreed 26 Dec | Plan: Export mode ("assumed"); Defaults |
 | Channel of the block chords | The track's export channel | **Assumed** in the plan; tested by the owner (8w: channel 1, then 5) | Plan: Export mode; Checklist 8w |
 | Names from Cubase | Short plain text (`Cm7b5`, `C/E`, `X`), written from the stored chord shape, so the notes match what Cubase plays (Cubase's "C9" becomes `Cadd9`) | Agreed 7 Dec. Tested (8x) | Plan: Part B decisions |
-| Scale names from Cubase | A separate, untagged text track, "<name> (scales)", that follows the chord track's mute | Agreed 7 and 8 Dec. **Reopened** by the owner, 15 Dec | Plan: Part B decisions |
+| Scale names from Cubase | A separate, untagged text track, "<name> (scales)", that follows the chord track's mute | Agreed 7 and 8 Dec. Reopened by the owner, 15 Dec; kept, 26 Dec (question 5) | Plan: Part B decisions |
 | Other clips | A clip from an ordinary track can't go on a chord track, and a chord clip can't go on an ordinary track. Between chord tracks, move, copy and merge are allowed | Agreed 9 Dec. Mostly run (8aa), problems found | Refusals |
 | A chord clip to a new track | Makes a new tagged chord track with the same export choice. Refused on 9 December, allowed on 12 December | Agreed 12 Dec. Never tested (8ab) | Clip rules §4 |
 | Overlap | Refused for move, copy, Duplicate, drop, Merge Into, Move Clip to Track and **Restore Full Clip**. Touching is allowed. A drop that covers a clip exactly replaces it | Agreed 12 Dec. Never tested (8ab); failed in use | Clip rules §1 |
 | Trimming the left edge | The chord in force at the new edge stays | Agreed 12 Dec, from the owner's test comment. Never tested (8ab) | Clip rules §2; Checklist 8aa |
 | A drag refused by the lane | The clip goes back to the lane the drag **started on**. Its time still follows the mouse | Agreed 9 Dec, clarified 12 Dec | Refusals: D5; Clip rules §3 |
 | A refused copy-drag | Makes no copy and leaves no undo step | Agreed 10 Dec ("Yes, make no copy") | Refusals: D5 |
-| A drag released on top of another clip | Goes back to its starting lane **and time**, with no undo step | **Build's reading** | Clip rules: How the build reads the plan |
+| A drag released on top of another clip | Goes back to its starting lane **and time**, with no undo step | **Build's reading**; agreed 26 Dec (question 11) | Clip rules: How the build reads the plan |
 | Dragging a clip edge out towards a neighbour | Refused if it would overlap, and the edge goes back to where the drag began. The owner's report of what happened: the edge stopped a whole snap step short of the next clip and couldn't be dragged over at all | Refusing: **build's reading**. The report: owner, 12 and 15 Dec | Clip rules: How the build reads the plan; Tombstone item 6; owner, 15 Dec |
 | What that edge should do | Stop where it touches the next clip, since touching is allowed | The owner's expected behaviour, 15 Dec | Owner, 15 Dec |
-| A dropped file whose chords overlap | Brings in nothing, not even the file's other tracks | **Build's reading.** Replaced on 15 Dec by question 3, which the owner then **reopened**. The owner's alternative, not decided: such a position isn't a valid drop place for the whole file | Clip rules: How the build reads the plan; owner, 15 Dec |
+| A dropped file whose chords overlap | Brings in nothing, not even the file's other tracks | **Build's reading.** Replaced on 15 Dec by question 3, which the owner then **reopened**, and chose again for now on 26 Dec: a new chord track. The owner's alternative, not taken up: such a position isn't a valid drop place for the whole file | Clip rules: How the build reads the plan; owner, 15 Dec |
 | A file dropped in | Its track joins a chord track of the same name only if it could be tagged itself; otherwise it becomes a new track | Agreed 9 Dec | Refusals |
 | Mirror mode | Tagging and the export choice work while mirroring and carry across re-imports. A Cubase chord track is tagged again on every re-import. Clip moves and drops stay blocked | Agreed 6 and 9 Dec. Tested (8w) | Plan: Mirror mode; Refusals: D6 |
 | Saved sessions | The tag, the export choice and the original position are kept. Old sessions holding overlapping chord clips: "don't care, the feature is not shipped" | Agreed 6 and 12 Dec. Kept across a relaunch: tested (8w group 7) | Plan: Decisions; Clip rules §1 |
@@ -93,12 +93,12 @@ I ran the last version of the old code (`490549a`) against the decisions. The ow
 | What the old build did | Against | Status |
 |---|---|---|
 | A clip edge couldn't reach the next clip: it stopped a whole snap step short and couldn't be dragged over at all | The owner expects it to stop where it touches the next clip | The owner's report. My scratch run was a different case (an edge released past the neighbour went back to where it began), and I didn't look for the gap the owner saw |
-| A drop whose chords would overlap brings in **nothing**, not even the file's other tracks | Never decided. The build session read "changes nothing" that way. A chord track that fails the 75% rule becomes a new track instead, so the two rules differ | Run: the file's Bass track was refused too. Answered by [question 3](#10-questions-for-the-owner), then reopened |
+| A drop whose chords would overlap brings in **nothing**, not even the file's other tracks | Never decided. The build session read "changes nothing" that way. A chord track that fails the 75% rule becomes a new track instead, so the two rules differ | Run: the file's Bass track was refused too. Answered by [question 3](#10-questions-for-the-owner) |
 | Names and notes disagree at a gap. The notes stop, but the last name stays in force in the other app | "Gaps are silence", and names should match the block chords | Run, with a gap and with a muted clip. Answered: [question 1](#10-questions-for-the-owner) |
-| Two names at one position are both exported, but only the second sounds | One chord in force at a time. But Cubase itself allows two chords at one position, and plays both when they are dragged to a MIDI track (owner, 15 Dec) | Run. Real: GA has two. What the app should do with them is open |
+| Two names at one position are both exported, but only the second sounds | One chord in force at a time. But Cubase itself allows two chords at one position, and plays both when they are dragged to a MIDI track (owner, 15 Dec) | Run. Real: GA has two. Answered 26 Dec: play both, and show it ([question 6](#10-questions-for-the-owner)) |
 | The last chord of a marker file makes no notes | It should sound, as it does from a Cubase project | Run. Answered: [question 2](#10-questions-for-the-owner) |
 | Move to New Track on a track's only clip adds an undo step and shows no change | The owner: it "does not move the clip to a new track" | Run. Ordinary tracks do the same; it's on the roadmap as a known fault |
-| Scale names go out as text | Cubase ignores text, so they arrive nowhere | Read in the code. The scale track is reopened |
+| Scale names go out as text | Cubase ignores text, so they arrive nowhere | Read in the code. The scale track is kept all the same (owner, 26 Dec) |
 | Only 18 chord shapes have names | "Every chord must parse" | Run |
 
 ### What was never considered
@@ -111,8 +111,8 @@ Cubase track versions, a chord track in a muted folder, a single muted chord, ch
 2. **The old reader knows only 18 chord shapes.** It drops any other, including a plain dim7 and a true ninth (with its seventh). It warns, but the chord is gone.
 3. **The old parser can't read Cubase's own spelling.** `C7/b9`, `Csus2/7`, `Cmin7/b5` and `Cminj7` are how Cubase shows chords, and all four are refused. Cubase uses the slash for tensions as well as bass notes.
 4. **Sharps and flats from real projects are probably right as read** (inferred, 24 Dec). `vocalfun001` reads as D#, G# and A# while its scales are E♭ and B♭ major. But the owner found that Cubase ignores the scale for spelling (old plan, c34f, 6 Dec), `c34.png` shows C♯min under F Harmonic Minor, and `vocalfun001`'s chords hold the same spelling value (0) as every chord Cubase shows with a sharp.
-5. **The clip rules were found one at a time.** Section 6 now gives every operation its answer so far. The three cases that had none were [put to the owner](#10-questions-for-the-owner); one of them, the overlapping drop, is open again.
-6. **Cubase allows two chords at one position**, and plays both (owner's test). A chord track that holds one chord at a time must decide what to do with them.
+5. **The clip rules were found one at a time.** Section 6 now gives every operation its answer so far. The three cases that had none were [put to the owner](#10-questions-for-the-owner); one of them, the overlapping drop, was reopened and then settled for now on 26 December.
+6. **Cubase allows two chords at one position**, and plays both (owner's test). The owner wants both played, with something to show there are two (26 Dec).
 
 ## 1. How chords get in
 
@@ -123,8 +123,8 @@ Cubase track versions, a chord track in a muted folder, a single muted chord, ch
 | That track usually ends on its last marker | Verified | indy, BBCSO, c22, c24, c25 and c26. The exception is i-summer, which ends later; how it was made isn't recorded |
 | Markers from `.cpr` and DAWproject files also end on the last one in our app | Verified | Run on indy: last marker and clip end are both at beat 196 (`.cpr`) and 164 (DAWproject) |
 | Chord markers and section markers from Cubase share one track | Inferred | Its exports have one marker track. `c35-markers.cpr` (2026-12-26) is the first sample with more than one in the project; how Cubase exports it isn't known |
-| Our Cubase reader puts the markers of every marker track in a project into one track called "Markers" | Verified 2026-12-26 | Run on `samples/project-cubase-phases/Tier 4/Cubase 16/c35-markers.cpr`: its three marker tracks (one Chords, two Sections) come in as one, with chords and sections mixed and the names lost. 8 of its 12 names are chords (67%), so the 75% rule would refuse the track. The file does keep each marker inside its own named track, so they can be told apart |
-| A key signature or copyright text on the marker track blocks tagging | Verified | Run with the old code: "Only a track that holds just markers or text can be a chord track" |
+| Our Cubase reader puts the markers of every marker track in a project into one track called "Markers" | Verified 2026-12-26 | Run on `samples/project-cubase-phases/Tier 4/Cubase 16/c35-markers.cpr`: its three marker tracks (one Chords, two Sections) come in as one, with chords and sections mixed and the names lost. 8 of its 12 names are chords (67%), so the 75% rule would refuse the track. The file does keep each marker inside its own named track, so they can be told apart. In every sample project with one marker track that holds markers, it is called "Markers", except `Beat003vs` ("Structure") |
+| A key signature or copyright text on the marker track blocks tagging | Verified | To be allowed (owner, 26 Dec, question 9). Run with the old code: "Only a track that holds just markers or text can be a chord track" |
 | Scaler 2 writes chord names as markers in the same file as its notes (moved to a later branch, owner 16 Dec) | Inferred | [Scaler forum](https://forum.scalermusic.com/t/drag-doesnt-seem-to-include-slash-notes-for-midi-markers/7661): an option, which left out the slash part |
 | Scaler 3 and RapidComposer: whether, where and how they write chord names | **Unknown**, and not part of this feature | Moved to a later, separate branch (owner, 16 Dec). If the names share a track with notes, the old tagging rule refuses that track |
 | DAWproject files from Cubase carry chords | Verified: no | GA, Ditty and indy hold no chord elements |
@@ -152,7 +152,7 @@ The byte layout is in section 4.12 of the old branch's `CUBASE_FILE_FORMAT.md`. 
 | The chords fit the music | Verified for four projects | Share of note time that falls on the chord's notes: Beat003vs 99%, vocalfun 83%, GA 79%, Ditty 78%. Moving the chords to any other pitch fits worse. BBCSO's four chords don't fit, so they look like leftovers |
 | Two chords at one position | Verified (owner, 15 Dec): Cubase accepts two chords at one position, and dragging the chord track to a MIDI or instrument track gives both, overlaid (owner: "I get both clips, overlaid") | GA (`samples/project-sets/GA & Padshop 2-(alt instr 2)-01.cpr`) has a doubled D at bars 11 and 21, read by the old decoder with identical bytes (corrected 24 Dec: its chord track has one track version, not three; the other two belong to the tempo and signature tracks stored inside it). The old code gives the first no length, so only one sounds, but both names export. **No official explanation found:** Steinberg's help covers only how stacked chords are shown (Resolve Display Conflicts), and forum posts report duplicates from recording chords |
 | Chord track mute | Verified by one fixture | c34m. The real projects match what the owner said is muted |
-| One chord muted on its own | Verified by one chord (26 Dec) | The F in `c35-chords.cpr` carries the same flag as a muted note (`EVENT_MUTED`, 0x20000). None of the other 215 chords in our projects has it. The old reader ignores the flag, so it would import and play a muted chord |
+| One chord muted on its own | Verified by one chord (26 Dec) | The F in `c35-chords.cpr` carries the same flag as a muted note (`EVENT_MUTED`, 0x20000). None of the other 215 chords in our projects has it. The old reader ignores the flag, so it would import and play a muted chord. It should come in as silence (owner, 26 Dec, question 10) |
 | Chord track inside a muted folder | **Unknown** | The old reader ignores the folder, though other tracks take their folder's mute |
 | Inactive track versions | Verified (26 Dec): they can be told apart, and the old reader mixed them in | `c35-version.cpr` and `c35-types.cpr` each hold one hidden version. The active version's chords sit on the track itself; the hidden ones sit inside an `MTrackVariation`. The note reader already skips that object, and the same rule works for chords and scales. The old reader, run on `c35-version`, gave both versions' chords, doubled at the same positions |
 | Linear time base | **Unknown** how it's stored | None of ours is linear. Steinberg's help lists a time base switch for chord tracks (from search results, 24 Dec) |
@@ -208,7 +208,7 @@ I ran about 190 spellings through the old parser.
 | Cubase plays two chords at one position, overlaid, when its chord track is dragged to a MIDI track | Verified (owner, 15 Dec) |
 | Block chords arrive correctly in Cubase and Reason | Verified (owner) |
 | Cubase turns our block chords back into the same chord names | Verified (owner) for ten of c34's shapes. Cdim fails, as it does from Cubase's own notes |
-| The same for dim7, ninths, 11, 13 and altered chords | **Unknown**. The voicing is reopened, so this may matter again |
+| The same for dim7, ninths, 11, 13 and altered chords | **Unknown**. The new default voicing plays all their notes (question 4), so it can be tested once built |
 | Markers survive a **drag** into Cubase, and land at the drop point | Verified (owner, 2026-12-26, studio test 1): dropped at bar 5, C, F#m, Ab and G7 arrived at bars 5, 6, 7 and 8 |
 | **Chord markers dragged into a project that already has a marker track** | Verified (owner, 2026-12-26, studio test 1): they join the project's active marker track, mixed with its own markers, and lose the name of the chord track. A chord track exported as markers is always affected when it's the file's first marker track. Block chords are notes, so they aren't |
 | Two marker tracks in one file, into a project with none | Verified (owner, 2026-12-26, studio test 1): Cubase makes two marker tracks and keeps their names, "Chords" and "Sections". Verse arrived at bar 5 and Chorus at bar 7 |
@@ -216,13 +216,13 @@ I ran about 190 spellings through the old parser.
 
 ## 6. Every operation
 
-Every row of [APP.md](../APP.md)'s tables, for a tagged chord track. The labels are those of [What was decided so far](#what-was-decided-so-far), where each has its source. **Agreed** is the owner's decision so far; the owner will review every row and may change any. **Assumed**, **Build's reading** and **Suggestion** were never the owner's decision. **Follows** means it comes from an agreed rule and needs no new one: my reading, for the owner to check. **Open** has no answer yet.
+Every row of [APP.md](../APP.md)'s tables, for a tagged chord track. The labels are those of [What was decided so far](#what-was-decided-so-far), where each has its source. **Agreed** is the owner's decision so far; the owner finished the review on 26 December and may still change any. **Assumed**, **Build's reading** and **Suggestion** were never the owner's decision. **Follows** means it comes from an agreed rule and needs no new one: my reading, for the owner to check. **Open** has no answer yet.
 
 ### Clips
 
 | Operation | On a chord track | Status |
 |---|---|---|
-| Move in time | Allowed if it doesn't overlap. Released on another clip, it goes back to its starting lane and time | Overlap refused: agreed 12 Dec. Going back in time as well: build's reading |
+| Move in time | Allowed if it doesn't overlap. Released on another clip, it goes back to its starting lane and time | Overlap refused: agreed 12 Dec. Going back in time as well: agreed 26 Dec (question 11) |
 | Copy, Duplicate | The same; a refused copy makes nothing. Duplicate needs room after the clip | No copy: agreed 10 Dec. Overlap: agreed 12 Dec, never tested (8ab) |
 | Trim left edge | The chord in force stays | Agreed 12 Dec, never tested (8ab) |
 | Trim right edge | The last chord is cut short, with an X where it stops if nothing follows at once | Agreed; the X agreed 2026-12-15 (question 1) |
@@ -242,11 +242,11 @@ Every row of [APP.md](../APP.md)'s tables, for a tagged chord track. The labels 
 | Mute, solo | As any track | Agreed 6 Dec |
 | Merge | Only between chord tracks, and refused if anything overlaps. The target keeps its export choice | Agreed; the last part follows |
 | Remove, rename | As any track | Follows |
-| Reorder | Chord tracks stay at the top. Reordering among themselves | At the top: agreed 6 Dec. Among themselves: assumed |
+| Reorder | Chord tracks stay at the top. Reordering among themselves | At the top: agreed 6 Dec. Among themselves: agreed 26 Dec |
 | Colour | Fixed violet | Agreed 6 Dec, tested (8w) |
 | Export channel | Applies to the block chords | Assumed in the plan; owner tested (8w) |
 | Drop or import | Joins by name only if it passes the 75% rule. An exact match replaces | 75%: agreed 9 Dec. Exact match: agreed 12 Dec |
-| Drop that overlaps | Agreed on 15 Dec: the file's other tracks come in as usual, and its chords go on a new chord track. The owner's alternative: not a valid drop place for the whole file | **Open** again (question 3) |
+| Drop that overlaps | Agreed on 15 Dec: the file's other tracks come in as usual, and its chords go on a new chord track. The owner's alternative: not a valid drop place for the whole file | Agreed for now, 26 Dec (question 3) |
 | Choose a tempo map, New | As any track | Follows |
 
 ### Ranges, ways out and the rest
@@ -283,7 +283,7 @@ A trial merge of the old branch conflicts in seven of the app's source files. It
 - It says the decoding is done. Only 18 shapes are, and the spelling of real projects is unchecked.
 - Its agreed rule (6 Dec) says the last chord lasts to the end of its clip. A Cubase marker clip ends on that chord. Replaced by the owner's answer to question 2 (15 Dec).
 - It says nothing about track versions, folder mute, a single muted chord or doubled chords.
-- Its tagging rule, agreed on 6 December, takes only a track whose events are all markers or text. So a marker track that also holds a key signature or copyright text can't be tagged. That is a point for the owner's review, not a fault in the plan.
+- Its tagging rule, agreed on 6 December, takes only a track whose events are all markers or text. So a marker track that also holds a key signature or copyright text can't be tagged. The owner changed this on 26 December: such a track can be tagged (question 9).
 - It has no table of operations. Section 6 is one.
 
 ### Worth reusing
@@ -292,7 +292,7 @@ A trial merge of the old branch conflicts in seven of the app's source files. It
 |---|---|
 | The Cubase byte layout, its notes and the c34 fixtures | Bring across. They exist only on the old branch |
 | `decode_chord` and the scale reader in `cpr_format.py` | Add versions and folder mute, and let one bad chord be skipped |
-| The parser and voicing in `core/chords.py` | Add the missing spellings. The voicing passed the owner's tests, but the owner has reopened it |
+| The parser and voicing in `core/chords.py` | Add the missing spellings. The voicing passed the owner's tests; the new default moves its bass note to between C1 and B1 (question 4) |
 | Naming a chord from its stored notes | Replace the table of 18 with a rule that uses the chord type as well as the intervals, as dim7 needs both (section 2) |
 | The parser and decoding tests | Yes |
 | The tag, sorting, violet look and export choices | The behaviour passed the owner's tests. Rewrite them on today's code, as the old code conflicts with it |
@@ -374,22 +374,34 @@ Four tests, in Cubase 16. The fourth was added on 26 December, after dim7 turned
 
 ## 10. Questions for the owner
 
-Only what the decisions above left open. **The owner agreed all three recommendations on 2026-12-15,** subject to their review of the whole design. **Question 3 was reopened the same day.** On 2026-12-26 the owner answered questions 1 to 4 again.
+Only what the decisions above left open. **The owner agreed all three recommendations on 2026-12-15,** subject to their review of the whole design. **Question 3 was reopened the same day.** On 2026-12-26 the owner answered questions 1 to 4 again, and 5 to 8.
 
 1. **Where a chord stops early, should the names say so?** After a trim, a gap or a muted clip, the block chords go silent, but the last name stays in force in the other app. *Agreed:* write an **X** there, so the names match the notes. *Confirmed 2026-12-26:* "ok".
 2. **How long should the last chord of a marker file last, when the file ends on it?** *Agreed:* the rule already agreed for Cubase projects: to the end of the song, or one bar if nothing is later. *Confirmed 2026-12-26:* "ok".
-3. **When a dropped file's chords would overlap those already there, what happens to its other tracks?** *Agreed, then reopened:* they come in as usual, and its chords go on a new chord track, as they do when they fail the 75% rule. The owner found this messy. *The owner's alternative, not decided:* such a position is not a valid drop place for the whole file, and the user moves along the timeline to where it is. *The owner, 2026-12-26:* "Yes keep it like that for now - I don't have a better idea yet". Which of the two "like that" means is being checked with the owner.
+3. **When a dropped file's chords would overlap those already there, what happens to its other tracks?** *Agreed, then reopened:* they come in as usual, and its chords go on a new chord track, as they do when they fail the 75% rule. The owner found this messy. *The owner's alternative, not taken up for now:* such a position is not a valid drop place for the whole file, and the user moves along the timeline to where it is. *The owner, 2026-12-26:* "Yes keep it like that for now - I don't have a better idea yet". Asked which was meant, the owner chose "New chord track", so the 15 December answer stands for now.
 
-**Reopened in the review, for the plan:**
+**Reopened in the review, answered 2026-12-26:**
 
-4. **Block chord voicing.** New on 26 December: for many chords with tensions, Cubase's own notes leave out the tension or play a different note (section 2). The 7 December decision was to write names "so the notes match what Cubase plays". The old plan gives the owner's reason (8 December): "Cubase's own MIDI export shows what Cubase really means by a name." For these chords, block chords made from the name would be the true chord, and wouldn't match Cubase. *The owner, 2026-12-26:* the tests used Cubase's Piano voicing (section 2). "We should work out one or more voicing schemes - a default that just voices all notes in the chord is a reasonable starting point". Still to work out: which octaves the notes go in, the bass note, and whether this feature has more than the one scheme.
-5. **The scale track.**
-6. **Two chords at one position,** as Cubase allows. What should the app do with them?
+4. **Block chord voicing.** New on 26 December: for many chords with tensions, Cubase's own notes leave out the tension or play a different note (section 2). The 7 December decision was to write names "so the notes match what Cubase plays". The old plan gives the owner's reason (8 December): "Cubase's own MIDI export shows what Cubase really means by a name." For these chords, block chords made from the name would be the true chord, and wouldn't match Cubase. *The owner, 2026-12-26:* the tests used Cubase's Piano voicing (section 2). "We should work out one or more voicing schemes - a default that just voices all notes in the chord is a reasonable starting point". On where the notes go: "I dunno, make sensible guessed octave 3 or 4 centre +1 upper, and -1 or -2 under. Right? How would I know how to voice these - Cubase examples give a baseline".
+   - *Cubase's baseline (measured 2026-12-26,* on `c35-types`, `c35-types2`, c34r, c34b and c34t, 89 chords, C3 = note 60*):* the bass is always between C1 and B1. The other notes lie between E2 and E4.
+   - *Agreed 2026-12-26* ("Yes, use that")*:* the default is every note of the chord once, close together, with the root between F♯2 and F3, and one bass note between C1 and B1 (the root, or the slash bass). The top note is then E4 at most, as in Cubase. The bass sits one or two octaves under the root. *Corrected the same day:* this said it was December's voicing with only the bass moved. It isn't: December stacked tensions above the chord, up to D5, and keeping to E4 puts them inside the octave. Asked again in the [plan](../plans/0.6.0/chord-track.md) (its question 5), the owner agreed the same day to build the close voicing and judge it by ear in the rough version.
+   - *Agreed 2026-12-26:* this one voicing only for now. Others stay on the roadmap as a later enhancement.
+5. **The scale track.** *The owner, 2026-12-26:* "Keep them, they're still useful info if dragged elsewhere, or if user is examining structure in the App." So December's decision stands: a separate, untagged text track, "<name> (scales)".
+6. **Two chords at one position,** as Cubase allows. What should the app do with them? *The owner, 2026-12-26:* "Play Both - But we should have a visual/name indication - even if Cubase often doesn't". This changes December's principle that at most one chord is in force. *Agreed 2026-12-26:* one box shows both names, for example "D + G", or "D ×2" when the same chord is there twice, as in GA. A note both chords share is played once. For the plan: that both chords are written again at a range start or after a trim.
 
 **From the studio tests, for the plan:**
 
-7. **Chord markers mix with a project's own markers in Cubase** (test 1). Is that acceptable for the marker export, or should the app do or say something about it?
-8. **Several marker tracks in a Cubase project** come into the app as one, with their names lost (section 1). Should the reader keep them apart as part of this feature?
+7. **Chord markers mix with a project's own markers in Cubase** (test 1). Is that acceptable for the marker export, or should the app do or say something about it? *The owner, 2026-12-26:* "That's fine, it's normal marker drag behaviour, right? - from any MIDI file? - we should just document it". The test supports that: the file dragged was a plain MIDI file, with nothing in it to mark it as the app's.
+8. **Several marker tracks in a Cubase project** come into the app as one, with their names lost (section 1). Should the reader keep them apart as part of this feature? *The owner, 2026-12-26:* "You keep separate marker tracks in the App when reading Cubase projects don't you? Just as you allow tracks from multiple files. It's only export/drag-out where the option is an issue - so we need to decide what to do there."
+   - Today the app doesn't: only marker tracks from MIDI files stay separate. The reader needs changing to match what the owner expects. In `c35-markers.cpr`, the Chords track would then be all chords, and pass the 75% rule on its own.
+   - Export already writes each marker track separately, with its name (run on `3-two-marker-tracks.mid`, 2026-12-26). *Agreed 2026-12-26:* leave that as it is. Cubase then does what test 1 showed.
+
+**Other points, put to the owner and answered on 2026-12-26:**
+
+9. **A marker track that also holds a key signature or copyright text:** it can be tagged. Those extras are ignored when deciding, and kept on the track. The 75% rule still applies.
+10. **A single chord muted in Cubase:** it comes in as silence, with an X written there, as for a muted clip. Its name is lost, and the import says how many were muted.
+11. **A chord clip released on top of another:** it goes back where it started, same track and same time, with no undo step.
+12. **December's assumptions:** the owner agreed three: block chords at velocity 80, reordering chord tracks among themselves, and block chord notes made from the names each time rather than stored.
 
 ## How this was checked
 
