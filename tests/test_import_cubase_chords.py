@@ -173,6 +173,15 @@ def test_every_unforced_root_is_spelled_as_cubase_spells_it(name, count, dim):
     assert labelled_dim == dim
 
 
+def test_every_unforced_slash_chord_is_spelled_as_cubase_spells_it():
+    path = FIX / 'c36-spelling-bass.cpr'
+    source, tracks, _ = read(path)
+    events = listing(track(tracks, 'Chord Track'))
+    cubase = cubase_chords(path)
+    assert len(events) == 80 and not chord_warnings(source)
+    assert [name for _, name in events] == [cubase[round(at, 4)].replace('min', 'm') for at, _ in events]
+
+
 def test_a_real_projects_flats_are_spelled_as_cubase_spells_them():
     path = VERIFY / 'vocalfun001(16).cpr'
     if not path.exists():

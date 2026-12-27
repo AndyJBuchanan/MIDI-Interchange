@@ -115,19 +115,32 @@ def test_a_forced_spelling_wins_and_writes_the_white_keys_plainly():
         assert [root_name(pc, quality, False) for pc in (0, 1, 5, 6)] == ['C', 'C#', 'F', 'F#']
 
 
-@pytest.mark.parametrize('root, quality, bass, flats, name', [
-    (3, 'maj', 10, None, 'Eb/Bb'), (1, 'min', 8, None, 'C#m/G#'), (0, 'maj', 10, None, 'C/A#'),
-    (3, 'maj', 10, False, 'D#/A#'), (3, 'maj', 10, True, 'Eb/Bb'), (0, 'maj', 10, True, 'C/Bb'),
-    (0, 'dim7', 3, None, 'B#dim7/D#'),
+@pytest.mark.parametrize('root, quality, bass, name', [
+    (3, 'maj', 10, 'Eb/Bb'), (1, 'min', 8, 'C#m/G#'), (0, 'maj', 10, 'C/Bb'), (7, 'min', 10, 'Gm/Bb'),
+    (1, 'maj', 11, 'Db/Cb'), (6, 'maj', 4, 'F#/E'), (6, 'maj', 1, 'Gb/Db'), (0, 'dim7', 3, 'B#dim7/D#'),
+    (0, 'dim7', 9, 'B#dim7/A'), (5, 'sus4', 10, 'Fsus4/Bb'), (9, 'min7b5', 3, 'Am7b5/Eb'),
 ])
-def test_the_bass_is_a_flat_beside_a_flat_root_or_forced_flats(root, quality, bass, flats, name):
+def test_an_unforced_bass_is_spelled_by_its_place_in_the_chord(root, quality, bass, name):
+    assert chord_name(root, quality, QUALITIES[quality], bass) == name
+
+
+@pytest.mark.parametrize('root, quality, bass, flats, name', [
+    (0, 'maj', 10, False, 'C/A#'), (0, 'maj', 10, True, 'C/Bb'),                # the first as in c34b.png
+    (3, 'maj', 10, False, 'D#/A#'), (3, 'maj', 10, True, 'Eb/Bb'), (6, 'maj', 4, True, 'Gb/E'),
+])
+def test_a_forced_spelling_decides_the_bass(root, quality, bass, flats, name):
     assert chord_name(root, quality, QUALITIES[quality], bass, flats=flats) == name
+
+
+def test_a_bass_outside_the_chord_is_a_flat_only_beside_a_flat_root():
+    assert chord_name(0, 'maj', QUALITIES['maj'], 6) == 'C/F#'
+    assert chord_name(3, 'maj', QUALITIES['maj'], 8) == 'Eb/Ab'
 
 
 def test_every_spelling_of_every_root_reads_back_as_the_same_notes():
     for quality, intervals in QUALITIES.items():
         for root in range(12):
-            for bass in (None, (root + 3) % 12):
+            for bass in (None, *range(12)):
                 for flats in (None, True, False):
                     name = chord_name(root, quality, intervals, bass, flats=flats)
                     assert parse_chord(name) == Chord(root, intervals, bass), name

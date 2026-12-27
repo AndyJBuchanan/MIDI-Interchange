@@ -56,6 +56,10 @@ _UNFORCED_FLATS = {quality: frozenset(roots) for qualities, roots in (
 ) for quality in qualities}
 _UNFORCED_DIM7 = {0: "B#", 5: "E#"}             # the two white keys not written plainly
 
+_FLAT_SEVENTH = 10
+# Semitones above the root -> letters above it, for the notes of the basic chords: a third is two letters up.
+_LETTER_STEPS = {2: 1, 3: 2, 4: 2, 5: 3, 6: 4, 7: 4, 8: 4, 9: 5, 10: 6, 11: 6}
+
 
 def note_name(pitch_class: int, flats: bool = False) -> str:
     return (_FLAT_NAMES if flats else _SHARP_NAMES)[pitch_class % 12]
@@ -71,9 +75,19 @@ def root_name(root: int, quality: str, flats: bool | None = None) -> str:
     return note_name(root, flats)
 
 
-def bass_name(bass: int, root_text: str, flats: bool | None = None) -> str:
-    """A slash bass note: a flat when flats were forced or the root is written
-    with one, otherwise a sharp. How Cubase chooses isn't known for certain."""
+def bass_name(bass: int, root: int, quality: str, root_text: str, flats: bool | None = None) -> str:
+    """A slash bass note as Cubase writes it. A forced spelling (``flats``, as for
+    ``root_name``) decides it. Otherwise a note of the basic chord, or its flat
+    seventh, takes the letter of its place in the chord: the third of G minor is
+    Bb, never A#. Any other note (how Cubase writes those isn't known) is a flat
+    beside a root written with one, and otherwise a sharp."""
+    semitones = (bass - root) % 12
+    if flats is None and (semitones in QUALITIES[quality] or semitones == _FLAT_SEVENTH):
+        steps = 6 if quality == "dim7" and semitones == 9 else _LETTER_STEPS[semitones]
+        letter = "CDEFGAB"[("CDEFGAB".index(root_text[0]) + steps) % 7]
+        bend = (bass - _LETTERS[letter.lower()] + 6) % 12 - 6
+        if abs(bend) <= 1:                      # never a double sharp or flat
+            return letter + {-1: "b", 0: "", 1: "#"}[bend]
     return note_name(bass, flats is True or root_text.endswith("b"))
 
 
@@ -113,9 +127,11 @@ def chord_name(root: int, quality: str, intervals: frozenset[int], bass: int | N
         # as the note's own flat: "add" says it is one more note.
         add = triad or natural is None or natural in set(intervals) - base
         name += ("add" if add else "") + label
-    root_text = root_name(root, quality, flats)
+    # Over its flat seventh a major chord is spelled as a 7 chord: "F#/E", though it is "Gb" alone.
+    seventh_below = quality == "maj" and bass is not None and (bass - root) % 12 == _FLAT_SEVENTH
+    root_text = root_name(root, "7" if seventh_below else quality, flats)
     text = root_text + name
-    return text + "/" + bass_name(bass, root_text, flats) if bass is not None else text
+    return text + "/" + bass_name(bass, root, quality, root_text, flats) if bass is not None else text
 
 
 # -- reading names -------------------------------------------------------------------

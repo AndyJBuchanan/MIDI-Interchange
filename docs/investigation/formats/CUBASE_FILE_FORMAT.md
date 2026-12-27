@@ -55,6 +55,7 @@ Offsets are decimal unless written `0x…`. "Archive offset" means a byte offset
 | `Tier 4/Cubase 16/c34`, `c34b`, `c34c`, `c34f`, `c34m`, `c34r`, `c34s`, `c34t` (added later) | 16.0.5 | RIF2 | Chord track: chord shapes, roots, slash bass, spelling, mute, scales | Screenshots; `DTracks/c34r`, `c34b`, `c34t` `.midi` |
 | `Tier 4/Cubase 16/c35-…` (added later) | 16.0.5 | RIF2 | All 16 basic chords and their tensions, a muted chord, a hidden track version, three marker tracks | Cubase's names, on parts dragged from the chord track |
 | `Tier 4/Cubase 16/c36-spelling`, `c36-spelling-types` (added later) | 16.0.5 | RIF2 | How Cubase spells 628 chords nobody forced | Cubase's names, on parts dragged from the chord track. `chord-track/facts/6-spelling.mid` and `7-spelling-types.mid` are what the chords were made from |
+| `Tier 4/Cubase 16/c36-spelling-bass` (added later) | 16.0.5 | RIF2 | How Cubase spells 80 slash chords nobody forced | Cubase's names, on parts dragged from the chord track. Made from `chord-track/facts/8-spelling-bass.mid` |
 | `_archive/…` (`GA … -01x.cpr`, `delete-me-reimport.cpr`) | 15.0.30, 16.0.5 | RIFF, RIF2 | A re-save of GA; a scratch file | GA re-save has `.mid`, `.dawproject` |
 | `Verify/Auto Saves/BBCSO…-X-0n-(…).bak` (3) | 16.0.5 | RIFF | Cubase auto-saves of the BBCSO project | None |
 
@@ -633,7 +634,10 @@ The reader imports the chord track (`cpr_format.decode_chord` and `decode_scale`
 | diminished, minor 7th ♭5, diminished 7th | C# | D# | F# | G# | A# |
 
   White keys are written plainly, except that a diminished 7th on C is B# and on F is E#. That tensions don't change the spelling is **INFERRED**.
-- **Slash bass:** the notes are **VERIFIED** by the nine slash chords of c34b and Cubase's export of them. How Cubase spells one is **UNKNOWN**, apart from one forced chord (Eb/Bb, c35-types2). The reader writes a flat where the root is written with one or flats are forced, and otherwise a sharp.
+- **Slash bass:** the notes are **VERIFIED** by the nine slash chords of c34b and Cubase's export of them. Its spelling:
+  - Forced: in the forced spelling. **VERIFIED** for C/A♯ and C/F♯ with sharps (c34b.png) and Eb/Bb with flats (c35-types2).
+  - Not forced: the letter of its place in the chord, so Gm/Bb, C/Bb and Db/Cb. A major chord over its flat seventh has its root spelled as a dominant 7th's: F#/E. **VERIFIED** by the 80 chords of c36-spelling-bass: major, minor and dominant 7th on all 12 roots, over their third, fifth or flat seventh (check and owner, 2026-12-27). That other basic chords follow the same rule for their own notes is **INFERRED**.
+  - Not forced, with a bass note outside the chord: **UNKNOWN**. The reader writes a flat where the root is written with one, and otherwise a sharp.
 - **Also not tested:** the spelling of a chord nobody forced that comes straight after a forced one.
 - **The 16 basic chords** (byte 2), each read from a real project and checked against Cubase's name for it (**VERIFIED**, 2026-12-26). No number above `0f` has been seen; whether Cubase has any is **UNKNOWN**. A chord with one is skipped and counted.
 
