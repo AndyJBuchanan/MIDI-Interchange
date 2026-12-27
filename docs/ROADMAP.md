@@ -2,7 +2,7 @@
 
 All outstanding features and fixes, agreed or not, are listed here and only here. Each feature gets its own plan in [plans/](plans) and its own branch when it is picked up. When something is finished, remove it from this list. [APP.md](APP.md) says what the app does now, and the [release history](development/RELEASE_HISTORY.md#old-plans) says where to find old plans.
 
-Updated 2026-12-14.
+Updated 2026-12-26.
 
 ## Agreed, not started
 
@@ -42,6 +42,11 @@ Updated 2026-12-14.
   - **Range header text is too dim:** it should be closer in brightness to the drag handle.
   - **Track tooltip shows too much on big Cubase projects:** for example, the names of 100 disabled tracks. Show only what's important; Source Info has the rest.
   - **Separate files, when only one is written:** the file is named after every range ("Range 1 + Range 2.mid") though it holds only one. Suggested: name it after the range it holds. Today this happens when the other ranges include no tracks; leaving out empty tracks (agreed, above) would make it more common.
+
+- **Finder's Open With can bring the app forward without opening the file** (owner, 2026-12-26; Mac): seen with a copy run from source open, and MIDI Interchange chosen in Finder's **Open With** (this Mac has two built copies, installed and in `dist`, both 0.5.0).
+  - **Likely cause** (from reading the code, not reproduced): the second copy hands its files to the one already running and quits, but macOS gives it the file name a moment after launch. It checks only once (`main.py`), so it can hand over an empty list. No message is shown.
+  - **When:** only when the running copy isn't the one Finder launches, such as a source or `dist` copy beside the installed app. The installed app on its own should be fine; that isn't tested.
+  - **Possible fix:** wait briefly for the file name before handing over.
 
 - **Scroll while reordering tracks** (2026-12-13): dragging a track's ⋮⋮ handle doesn't scroll the track list, so moving a track a long way takes several drags. Scroll when the drag reaches the top or bottom edge. Found while planning the track menu, which removed Move Up and Move Down.
 
