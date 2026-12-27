@@ -955,8 +955,13 @@ class Marker:
     is_range: bool       # cycle (range) marker
 
 
-def markers(wk: Walker) -> list[Marker]:
-    """MMarkerEvent / MRangeMarkerEvent in the marker track's list.
+def marker_track_events(wk: Walker) -> list[Obj]:
+    return sorted((o for o in wk.objects.values() if o.cls.name == 'MMarkerTrackEvent'), key=lambda o: o.tag_at)
+
+
+def markers(wk: Walker, track: Obj | None = None) -> list[Marker]:
+    """MMarkerEvent / MRangeMarkerEvent in the project, or in one marker
+    track's list.
 
     Body: string name | u32 id | u16 (0) | f64 start | f64 length (ticks).
     A range marker ends at start + length (indy's contiguous sections confirm
@@ -964,12 +969,115 @@ def markers(wk: Walker) -> list[Marker]:
     """
     out = []
     for o in sorted(wk.objects.values(), key=lambda o: o.tag_at):
-        if o.cls.name in ('MMarkerEvent', 'MRangeMarkerEvent'):
+        if o.cls.name in ('MMarkerEvent', 'MRangeMarkerEvent') and (
+                track is None or track.body_at <= o.tag_at < track.end):
             name, p = _pstring(wk.d, o.body_at)
             ident = int.from_bytes(wk.d[p:p + 4], 'big')
             start, length = struct.unpack('>dd', wk.d[p + 6:p + 22])
             out.append(Marker(name, ident, start, length, o.cls.name == 'MRangeMarkerEvent'))
     return out
+
+
+# ------------------------------------------------------------- chord track
+# Section 4.12 of CUBASE_FILE_FORMAT.md.
+
+CHORD_TRACK_MUTED = 0x0002      # u16 at the start of MChordTrackEvent (the part event's mute bit too)
+# ChordData byte 2, the basic chord, as core.chords names them.
+CHORD_TYPES = ('maj', 'min', 'sus4', 'sus2', 'dim', 'aug', 'maj7', '7', 'min7', 'min6', 'min7b5', 'minmaj7',
+               '7sus4', '7sus2', 'dim7', 'maj7#5')
+NO_CHORD_TYPE = 0xFF
+
+
+@dataclass
+class Chord:
+    """One MChordEvent."""
+    position: float                 # ticks
+    muted: bool                     # muted on its own: silent, and nothing else of it is read
+    root: int = 0                   # pitch class 0-11
+    quality: str | None = None      # a CHORD_TYPES entry; None for "no chord" (X)
+    intervals: frozenset[int] = frozenset()   # semitones above the root
+    bass: int | None = None         # pitch class of the slash bass note
+    flats: bool | None = None       # a forced spelling: flats or sharps; None where nobody forced one
+
+
+def chord_track_events(wk: Walker) -> list[Obj]:
+    return sorted((o for o in wk.objects.values() if o.cls.name == 'MChordTrackEvent'), key=lambda o: o.tag_at)
+
+
+def chord_track_muted(wk: Walker, track: Obj) -> bool:
+    return bool(int.from_bytes(wk.d[track.body_at:track.body_at + 2], 'big') & CHORD_TRACK_MUTED)
+
+
+def _descendants(o: Obj, cls: str) -> list[Obj]:
+    return [f for ch in o.children for f in ([ch] if ch.cls.name == cls else _descendants(ch, cls))]
+
+
+def decode_chord(wk: Walker, event: Obj) -> Chord:
+    """MChordEvent: f64 position | channel | root byte (mod 12 is the pitch
+    class) | a byte | u32 flags (EVENT_MUTED) | properties, holding ChordData.
+
+    ChordData: byte 0 the notes 9, 10 and 11 semitones up (bits 1, 2, 4),
+    byte 1 the notes 1 to 8 up (bit n-1), byte 2 the basic chord, byte 3 a
+    forced spelling (0 flats, 1 sharps, ff none), byte 4 (root - bass) mod 12
+    (0: no bass), byte 7 signed (negative, with byte 3 ff: forced flats). What follows byte 7 isn't
+    read (it looks like an optional text, so its length varies). The notes can
+    leave out some of the basic chord's own, the fifth for one. Raises
+    ValueError for a chord that can't be read."""
+    d = wk.d
+    if event.length < 15:
+        raise ValueError('Chord event too short')
+    position, = struct.unpack('>d', d[event.body_at:event.body_at + 8])
+    if int.from_bytes(d[event.body_at + 11:event.body_at + 15], 'big') & EVENT_MUTED:
+        return Chord(position, True)
+    found = _descendants(event, 'ChordData')
+    if len(found) != 1 or found[0].length < 8:
+        raise ValueError('Chord event without one ChordData')
+    data = d[found[0].body_at:found[0].end]
+    root = d[event.body_at + 9] % 12
+    flags, mask, kind = data[0], data[1], data[2]
+    if flags & ~7:
+        raise ValueError('Unknown chord flags')
+    intervals = {n + 1 for n in range(8) if mask >> n & 1}
+    intervals |= {n for bit, n in ((1, 9), (2, 10), (4, 11)) if flags & bit}
+    if kind == NO_CHORD_TYPE and not intervals:
+        return Chord(position, False, root)
+    if kind >= len(CHORD_TYPES):
+        raise ValueError(f'Unknown chord type {kind}')
+    quality = CHORD_TYPES[kind]
+    if quality == 'dim7' and 11 in intervals:
+        intervals = intervals - {11} | {9}      # Cubase stores 11 semitones and plays 9
+    flats = data[3] == 0 if data[3] in (0, 1) else True if data[7] >= 0x80 else None
+    bass = (root - data[4]) % 12 if data[4] else None
+    return Chord(position, False, root, quality, frozenset(intervals), bass, flats)
+
+
+def chord_events(wk: Walker, track: Obj) -> list[Obj]:
+    """The MChordEvent objects of a chord track, every version's."""
+    return sorted((o for o in wk.objects.values() if o.cls.name == 'MChordEvent'
+                   and track.body_at <= o.tag_at < track.end), key=lambda o: o.tag_at)
+
+
+def scale_events(wk: Walker, track: Obj) -> list[Obj]:
+    """The MScaleEvent objects of a chord track, every version's."""
+    return sorted((o for o in wk.objects.values() if o.cls.name == 'MScaleEvent'
+                   and track.body_at <= o.tag_at < track.end), key=lambda o: o.tag_at)
+
+
+def decode_scale(wk: Walker, event: Obj) -> tuple[float, int, str]:
+    """(position in ticks, root pitch class, name such as "Major"). The name is
+    a CmString child; the root is the u32 before the body's last 4 bytes."""
+    name = next((ch for ch in event.children if ch.cls.name == 'CmString'), None)
+    if name is None or event.length < 16:
+        raise ValueError('Scale event without a name')
+    position, = struct.unpack('>d', wk.d[event.body_at:event.body_at + 8])
+    root = int.from_bytes(wk.d[event.end - 8:event.end - 4], 'big') % 12
+    return position, root, _pstring(wk.d, name.body_at)[0]
+
+
+def node_name(wk: Walker, track: Obj) -> str:
+    """The name that starts a chord or marker track's node, "" when it has none."""
+    node = next((ch for ch in track.children if ch.cls.name in ('MChordTrackNode', 'MListNode')), None)
+    return _pstring(wk.d, node.body_at)[0] if node else ''
 
 
 def display_bar_offset(wk: Walker) -> int | None:

@@ -725,7 +725,14 @@ class Timeline(QAbstractScrollArea):
 
         for clip in track.clips:
             x0, x1 = self.x_of(float(clip.start)), self.x_of(float(clip.end))
-            if x1 < -2 or x0 > w + 2:
+            if x0 > w + 2:
+                continue
+            if x1 < -2:                    # only a last marker's text, run past the edge, can still be in view
+                render = self.render_for(clip)
+                text_end = self._text_end(track, clip, render)
+                if text_end > max(x1, 0):
+                    self._paint_texts(p, track, render, float(clip.offset), top, lane_h, t0, t1, x1,
+                                      text_end, enabled)
                 continue
             cr = QRectF(x0, top + 2, max(x1 - x0, 3), rh - 5)       # the box runs down through the strip
             fill = QColor(theme.DISABLED if clip.muted else base)
@@ -776,7 +783,8 @@ class Timeline(QAbstractScrollArea):
             p.restore()
 
             if render.texts or render.held:
-                self._paint_texts(p, track, render, off, top, lane_h, t0, t1, x1, enabled)
+                self._paint_texts(p, track, render, off, top, lane_h, t0, t1, x1,
+                                  self._text_end(track, clip, render), enabled)
             if clip.muted:
                 self._paint_mute_cross(p, cr, enabled)
 
@@ -885,11 +893,23 @@ class Timeline(QAbstractScrollArea):
             self._drop_ind = ind
             self.viewport().update()
 
+    def _text_end(self, track: Track, clip: Clip, render: ClipRender) -> float:
+        """Where the clip's last text has to stop. That is the clip's edge, except for a marker, which
+        may run on to the next clip on the track: a marker clip ends on its last marker."""
+        edge = self.x_of(float(clip.end))
+        if not render.texts or render.texts[-1][1] not in ("marker", "cue_marker"):
+            return edge
+        others = [c for c in track.clips if c is not clip]
+        if any(c.start < clip.end < c.end for c in others):
+            return edge
+        return min((self.x_of(float(c.start)) for c in others if c.start >= clip.end), default=math.inf)
+
     def _paint_texts(self, p, track: Track, render: ClipRender, off: float, top: int, lane_h: int,
-                     t0: float, t1: float, x_end: float, enabled: bool) -> None:
+                     t0: float, t1: float, x_end: float, text_end: float, enabled: bool) -> None:
         """Words along the bottom of the lane, with their sounds on a line below where the track shows
-        any. Each is cut short at the next one, or at the clip's edge (``x_end``). A hyphen marks each
-        later note a word is held over, where the word and its sounds leave it clear."""
+        any. Each is cut short at the next one, or at the clip's edge (``x_end``), but for the last,
+        which stops at ``text_end``. A hyphen marks each later note a word is held over, where the
+        word and its sounds leave it clear."""
         fm = QFontMetrics(self.font_small)
         p.setFont(self.font_small)
         sounds_y = top + lane_h - 4
@@ -901,8 +921,12 @@ class Timeline(QAbstractScrollArea):
         def place(k: int) -> tuple[float, float, str, str]:
             """Where text ``k`` starts and ends, and its words and sounds as drawn ("" for neither)."""
             x = self.x_of(texts[k][0] + off)
-            nxt = self.x_of(texts[k + 1][0] + off) if k + 1 < len(texts) else x_end
-            room = min(nxt, x_end) - x - 4
+            if k + 1 < len(texts):
+                nxt = self.x_of(texts[k + 1][0] + off)
+                room = min(nxt, x_end) - x - 4
+            else:
+                nxt = text_end
+                room = nxt - x - 4
             if room <= 14 or lane_h < WORDS_MIN_LANE:
                 return x, nxt, "", ""               # nothing fits before the next one, a hyphen included
             width = int(min(room, 200))
@@ -912,8 +936,11 @@ class Timeline(QAbstractScrollArea):
 
         for k, (t, _kind, _text) in enumerate(texts):
             ta = t + off
-            if ta < t0 - 50 / self.ppb or ta > t1:
+            if ta > t1:
                 continue
+            if ta < t0 - 50 / self.ppb:             # off to the left, unless it runs past its clip into view
+                if k + 1 < len(texts) or text_end <= x_end or place(k)[1] <= 0:
+                    continue
             x, _end, word, said = place(k)
             p.setPen(QPen(tick_col, 1))
             p.drawLine(QPointF(x + 0.5, y - 5), QPointF(x + 0.5, y))

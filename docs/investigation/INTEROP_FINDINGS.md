@@ -93,6 +93,13 @@ From the owner's tests on the abandoned `feature/chord-track` branch (its plan a
 | Minor, dim, aug and sus chords entered on Cubase's chord track | Fewer options than for major chords, and many are spelled in major or minor form however they're entered (owner, 2026-12-26) |
 | A chord track in Reason | Reason has none (owner, 2026-12-16) |
 
+### Cubase's own chord track, dragged back into Cubase 16 (tested by hand, 2026-12-27)
+
+A project with a chord track and two scales, dragged out with **Drag MIDI out** into Cubase:
+
+- The 13 chord names arrive as markers on a marker track, each at the same bar as the original chord.
+- The scales, sent as text events on their own track, arrive as a MIDI track with one empty part for each scale, a bar long. The scale names aren't shown.
+
 ### DAWs and their hosted plugins (tested by hand, macOS, reported 2026-11-10)
 
 Dragging MIDI between a DAW and a VST plugin running inside it (for example Scaler 3 or RapidComposer as a plugin). The plugin-to-host column is assumed still true, and wasn't rechecked on 2026-12-12:

@@ -118,7 +118,7 @@ Each absence was checked in the code on 2026-12-12. Planned items are in [ROADMA
 - Save or open a workspace file. There is no recent files list and no settings page.
 - Read folders inside a dropped folder.
 - Receive macOS file promises or Windows virtual files.
-- Make or read chord tracks.
+- Make chord tracks, or turn chord names into notes. A Cubase project's chord track comes in only as markers of its names.
 
 **It can't show these:**
 
@@ -300,7 +300,9 @@ Many reasons are in the code, at the top of `placement.py`, `names.py`, `export_
 - **Import what the DAW would play.** Tracks disabled in Cubase are left out, because nothing on them can sound, and so are inactive track versions. Muted tracks come in muted. Tracks that are only hidden come in as normal.
 - **Don't repair or remove duplicates from what a DAW wrote.** Most of the differences found in Cubase's DAWproject files were already in the files.
 - **Notes are cut at clip edges,** though Cubase lets some ring past the end of a part. Changing that is [deferred](ROADMAP.md#later-after-more-real-world-use), as it affects trims, loops and ranges.
-- **A Cubase cycle marker comes in as two markers:** its name at the start, and the name followed by a bar (`Intro |`) at the end, so the range isn't lost. The second is left out if another marker or range starts there.
+- **A Cubase cycle marker comes in as two markers:** its name at the start, and the name followed by a bar (`Intro |`) at the end, so the range isn't lost. The second is left out if another marker or range on the same marker track starts there.
+- **Each Cubase marker track comes in as its own track,** under its own name.
+- **Cubase's chord track comes in as a marker track,** and its scales as a text track, "<name> (scales)", both muted if the chord track is. The last chord's clip lasts to the end of the song, or one bar. A muted chord comes in as X, no chord. The names are made from the chord as stored (its type, even where Cubase left out one of its notes, plus any added ones), not copied from Cubase, and are spelled out where a short one would be misread: C with a ♯9 is `Cadd#9`, where Cubase writes "C#9". A chord with a note its name can't show keeps the basic name, and Source Info says so. Cubase's own MIDI export leaves the chord track out.
 - **Reason clips come in as Reason plays them,** not as trimmed copies of the whole clip. Trimming a clip here cuts its notes at the edge, but a Reason clip's own end doesn't. The cost is that hidden notes and loops can't be brought back.
 - **Reason's mixer isn't read,** only its clip, lane and track mutes. A Reason track plays a device in the rack and doesn't own a mixer channel, so there is no sure match between the two.
 - **Some DAWproject files are refused** rather than imported wrongly: those with tempo ramps, whose timing would drift, and those with a disabled clip inside another clip, whose mute would be lost. Only files exported by Cubase have been tested.

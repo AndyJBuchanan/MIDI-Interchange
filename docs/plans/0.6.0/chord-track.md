@@ -94,7 +94,8 @@ It accepts the usual spellings listed in the December plan, plus those the old p
 ### From a Cubase project
 
 - **The chord track** arrives tagged, with the mute it has in Cubase. *Agreed 6 Dec.* Its last chord lasts to the end of the song, or one bar. *Agreed 8 Dec.* The import gives the clip that length, from part 1 on. *Agreed 27 Dec.*
-- **Names** are short and plain (`Cm7b5`, `C/E`, `X`), made from the stored chord. *Agreed 7 Dec.* All 16 chord types are read, with any tensions. dim7 needs a correction, because Cubase stores it wrongly. **Reading:** where a short name would be misread, it's spelled out, so C with a ♯9 is `Cadd#9`, not Cubase's `C#9`.
+- **Names** are short and plain (`Cm7b5`, `C/E`, `X`), made from the stored chord. *Agreed 7 Dec.* All 16 chord types are read, with any tensions. dim7 needs a correction, because Cubase can store it wrongly. A chord stored without one of its notes is still named by its type, and one with an extra note that can't be named keeps its basic name and is counted. *Agreed 27 Dec, after testing part 1.*
+- **Sharps and flats** follow Cubase: a spelling the user forced, or else Cubase's own for that root and type ([the table](../../investigation/CHORD_TRACK_FINDINGS.md#9-studio-tests), test 6). *Agreed 27 Dec, after testing part 1.* The slash bass follows the root until test 7 is run. **Reading:** where a short name would be misread, it's spelled out, so C with a ♯9 is `Cadd#9`, not Cubase's `C#9`.
 - **A chord muted in Cubase** arrives as an X, and the import says how many there were. *Agreed 26 Dec, Q10.*
 - **Scales** arrive as a separate text track, "<name> (scales)", with the chord track's mute. *Agreed 7 and 8 Dec, kept 26 Dec, Q5.*
 - **Only the active track version** is read, as for notes. **Reading.**
@@ -197,7 +198,7 @@ Reads Cubase's chord track. The names arrive as an **ordinary marker track** for
 4. Remove the "Chord track events are not imported" warning.
 5. `ui/main_window.py`: "no importable tracks", in its three places.
 
-Until part 2, chords, scales and markers all share the marker row.
+Until part 2, chords and markers share the marker row. Scales don't: they are a text track, and the row shows only markers. *Corrected 27 Dec.*
 
 *Suggested model:* Sonnet 5.6. The layout is known, and 16 chord types and all 55 chords in the two c35 types projects can be checked by test.
 
@@ -265,7 +266,7 @@ The first build passed 1,422 tests and still failed in use, so the owner's free 
 - A chord track inside a **muted Cubase folder** arrives unmuted.
 - A chord track on Cubase's **linear time base** may have chords at the wrong positions. We have no example.
 - **Chord types above the 16 seen** are unknown. One would be skipped and counted.
-- **Scale names go out as text,** which Cubase ignores. They're kept for other uses.
+- **Scale names go out as text.** Cubase doesn't show the text, but makes a MIDI track with an empty part for each scale (*owner, 27 Dec*). They're kept for other uses, and a muted scale track isn't sent. *Agreed 27 Dec, knowing this.*
 - **Section names A to E** are read as chords, so a track of them could be tagged.
 - **Files laid end to end before tagging:** if one holds only markers, the next starts on its last chord, which then has no length.
 - **Move to New Track on a track's only clip** still looks as if nothing happened. That's a [known fault](../../ROADMAP.md) for every track, with its own fix.
