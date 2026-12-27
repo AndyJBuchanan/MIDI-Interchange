@@ -98,7 +98,7 @@ I ran the last version of the old code (`490549a`) against the decisions. The ow
 | Two names at one position are both exported, but only the second sounds | One chord in force at a time. But Cubase itself allows two chords at one position, and plays both when they are dragged to a MIDI track (owner, 15 Dec) | Run. Real: GA has two. Answered 26 Dec: play both, and show it ([question 6](#10-questions-for-the-owner)) |
 | The last chord of a marker file makes no notes | It should sound, as it does from a Cubase project | Run. Answered: [question 2](#10-questions-for-the-owner) |
 | Move to New Track on a track's only clip adds an undo step and shows no change | The owner: it "does not move the clip to a new track" | Run. Ordinary tracks do the same; it's on the roadmap as a known fault |
-| Scale names go out as text | Cubase ignores text, so they arrive nowhere | Read in the code. The scale track is kept all the same (owner, 26 Dec) |
+| Scale names go out as text | Cubase makes a MIDI track of them, with an empty part for each scale | Verified (owner, 27 Dec, with part 1). This said they arrive nowhere, from the code alone. The scale track was kept on 26 Dec, before this was known, and again on 27 Dec |
 | Only 18 chord shapes have names | "Every chord must parse" | Run |
 
 ### What was never considered
@@ -110,7 +110,7 @@ Cubase track versions, a chord track in a muted folder, a single muted chord, ch
 1. **The old code loses the last chord of a real Cubase marker file.** In all but one of our Cubase exports the marker track ends exactly on the last marker, so the last chord would have no length and make no notes. I ran the old code on a file that ends that way, and it lost the chord. The old test files were hand-made with a spare bar at the end, which hid it.
 2. **The old reader knows only 18 chord shapes.** It drops any other, including a plain dim7 and a true ninth (with its seventh). It warns, but the chord is gone.
 3. **The old parser can't read Cubase's own spelling.** `C7/b9`, `Csus2/7`, `Cmin7/b5` and `Cminj7` are how Cubase shows chords, and all four are refused. Cubase uses the slash for tensions as well as bass notes.
-4. **Sharps and flats from real projects are probably right as read** (inferred, 24 Dec). `vocalfun001` reads as D#, G# and A# while its scales are E♭ and B♭ major. But the owner found that Cubase ignores the scale for spelling (old plan, c34f, 6 Dec), `c34.png` shows C♯min under F Harmonic Minor, and `vocalfun001`'s chords hold the same spelling value (0) as every chord Cubase shows with a sharp.
+4. **Sharps and flats: Cubase spells a chord by its root and type.** Corrected 2026-12-27. This said, as inferred, that chords nobody forced are spelled with sharps. The owner's `Exercise1-05` showed A♭ where the app wrote G#, and two tests then gave the real rule ([section 9](#9-studio-tests), tests 5 and 6). The mistake was avoidable: every sharp major chord in our screenshots had been forced, and Cubase had already named parts Eb, Ab and Bb in `vocalfun001`.
 5. **The clip rules were found one at a time.** Section 6 now gives every operation its answer so far. The three cases that had none were [put to the owner](#10-questions-for-the-owner); one of them, the overlapping drop, was reopened and then settled for now on 26 December.
 6. **Cubase allows two chords at one position**, and plays both (owner's test). The owner wants both played, with something to show there are two (26 Dec).
 
@@ -139,16 +139,18 @@ The byte layout is in section 4.12 of the old branch's `CUBASE_FILE_FORMAT.md`. 
 |---|---|---|
 | Position | Verified | Eight fixtures with screenshots. Off-grid positions are kept: `vocalfun001` has chords a few ticks off the bar |
 | Root note | Verified | All 12 roots in c34r |
-| Slash bass | Verified for sharps | Nine slash chords in c34b, and Cubase's notes agree |
-| Slash bass written with flats | Verified by one chord (26 Dec): it follows the root | The Eb/Bb in `c35-types2.cpr`, forced to flats. Cubase calls it Eb/Bb and plays D♯, G, A♯ with A♯ (B♭) in the bass. The file holds nothing separate for the bass note's spelling |
+| Slash bass | Verified | The nine slash chords in c34b, and Cubase's notes agree |
+| Spelling of a slash bass, forced | Verified for the few seen: a bass note follows the forced spelling | Forced sharps: Cubase shows C/A♯ and C/F♯ (`c34b.png`). Forced flats: one chord, the Eb/Bb in `c35-types2.cpr`. The file holds nothing separate for the bass note's spelling |
+| Spelling of a slash bass, not forced | Verified (27 Dec) for major, minor and 7 chords over their third, fifth or flat seventh: it takes the letter of its place in the chord | 80 chords in `c36-spelling-bass.cpr` ([section 9](#9-studio-tests), test 7). Not tested: other chord types, and bass notes outside the chord |
 | Notes of the 18 known shapes | Verified | Fixtures, and Cubase's own "Chords to MIDI" notes for c34r, c34b and c34t |
 | Tensions on major, 7 and maj7 chords | Verified (26 Dec): the stored intervals are right for every one the owner saved | `c35-types.cpr`: 32 chords on C, covering b9, 9, ♯9, ♯11, b13, 6 and 13 and pairs of them. All 32 match the name Cubase gives the chord. The owner saved every major option Cubase offered; C7/b13 and a natural 11 aren't among them |
-| dim7 | Verified (26 Dec): **the stored intervals alone give a wrong note** | `c35-chords.cpr` stores it as 3, 6 and 11 semitones, so the old decoder reads C, D#, F#, B. Cubase's own notes, dragged to a MIDI track by the owner, are C, D#, F#, A. The chord type (byte 2, value `0e`) is needed as well; the old decoder ignores it. `c35-types2.cpr` shows the same for dim7 and dim7/b9. It is the only type that needs this |
+| dim7 | Verified (26 Dec): **the stored intervals alone give a wrong note** | `c35-chords.cpr` stores it as 3, 6 and 11 semitones, so the old decoder reads C, D#, F#, B. Cubase's own notes, dragged to a MIDI track by the owner, are C, D#, F#, A. The chord type (byte 2, value `0e`) is needed as well; the old decoder ignores it. `c35-types2.cpr` shows the same for dim7 and dim7/b9. It is the only type that needs this Later (27 Dec): the 23 dim7 chords in `c36-spelling-types.cpr`, made from MIDI, are stored correctly as 3, 6 and 9. Cubase labels those just "dim", but plays all four notes |
 | Every basic chord type | Verified for the 16 types seen, `00` to `0f` (26 Dec) | Each has been read from a real project and checked against Cubase's name for it. dim7 (`0e`) is the only one whose stored intervals are wrong. New in `c35-types2.cpr`: `0c` is sus4/7 and `0f` is maj7/♯5. The type number belongs to the basic chord, not its tensions. No project holds a number above `0f`; whether Cubase has any is **unknown** |
 | "X", no chord | Verified | Ten in the fixtures |
 | Spelling forced to a flat | Verified: stored in **two different ways** | Eb and Ab in c34f have a negative number in byte 7, and `ff` in byte 3. The Eb/Bb in `c35-types2.cpr` has `00` in byte 3, and 0 in byte 7. The old reader looks only at byte 7, so it would call the second one D#/A#. Forced sharps have `01` in byte 3. Why there are two ways isn't known |
-| Spelling of a chord nobody forced | Inferred: sharps, whatever the scale | See [What matters most](#what-matters-most), 4 |
-| Names in real projects match what Cubase shows | Inferred | All 120 decode to a name. Only GA's last, `G7/A`, was compared by the owner |
+| Spelling of a chord nobody forced | Verified (27 Dec): fixed by the chord's root and type | 628 chords in `c36-spelling.cpr` and `c36-spelling-types.cpr`. The scale and the previous chord changed none of them. The table is in [section 9](#9-studio-tests), test 6. Exception: a major chord over its flat seventh is spelled as a 7 chord (test 7). Not tested: tensions, and a chord straight after a forced one |
+| Notes left out | Verified (27 Dec): Cubase can store a chord without one of its type's notes | The owner's `Exercise1-05.cpr` (not in the repository) holds Cmaj7 and Amin7 without the fifth. Cubase shows the full name and plays the fifth. The type gives the name; a missing note isn't damage |
+| Names in real projects match what Cubase shows | Inferred | All 120 decode to a name. The owner has compared two, both in GA: the last, `G7/A`, and the G♭ in bar 23, where the scale is B harmonic minor (27 Dec). The table gives G♭ too |
 | The chords fit the music | Verified for four projects | Share of note time that falls on the chord's notes: Beat003vs 99%, vocalfun 83%, GA 79%, Ditty 78%. Moving the chords to any other pitch fits worse. BBCSO's four chords don't fit, so they look like leftovers |
 | Two chords at one position | Verified (owner, 15 Dec): Cubase accepts two chords at one position, and dragging the chord track to a MIDI or instrument track gives both, overlaid (owner: "I get both clips, overlaid") | GA (`samples/project-sets/GA & Padshop 2-(alt instr 2)-01.cpr`) has a doubled D at bars 11 and 21, read by the old decoder with identical bytes (corrected 24 Dec: its chord track has one track version, not three; the other two belong to the tempo and signature tracks stored inside it). The old code gives the first no length, so only one sounds, but both names export. **No official explanation found:** Steinberg's help covers only how stacked chords are shown (Resolve Display Conflicts), and forum posts report duplicates from recording chords |
 | Chord track mute | Verified by one fixture | c34m. The real projects match what the owner said is muted |
@@ -202,7 +204,7 @@ I ran about 190 spellings through the old parser.
 | What | Status |
 |---|---|
 | Cubase turns markers into a marker track, with the right names and bars | Verified (owner). Cubase's own auto-save from that test also holds all 13 names |
-| Cubase ignores text events | Verified (owner) |
+| Cubase ignores text events | Verified (owner) for the text itself. A track holding only text still arrives, with empty parts (owner, 27 Dec) |
 | Reason ignores markers and text | Verified (owner) |
 | Reason has no chord track | Verified (owner, 16 Dec) |
 | Cubase plays two chords at one position, overlaid, when its chord track is dragged to a MIDI track | Verified (owner, 15 Dec) |
@@ -360,6 +362,31 @@ Four tests, in Cubase 16. The fourth was added on 26 December, after dim7 turned
 
   *Decides whether every chord type can be read. Cubase's own notes were meant to show what each one really is; for chords with tensions, its name for the chord does that instead.*
 
+- [x] **5. `c36-spelling`** (added 2026-12-27). `6-spelling.mid` turned into chord events: each black-key major and minor chord after C, E and F, some again with other neighbours, and runs of black-key chords. The same 84 bars three times, in C, E and F major, with **Automatic Scales** off.
+
+  - **Why.** The owner's first check of part 1 found G# where Cubase shows A♭. The owner, 2026-12-27: "we already know cubase spellings are influenced by scale, and even more strongly by previous chord". The test was built to show that.
+  - **Result (owner's screenshots and project, 2026-12-27):** all 252 chords are spelled the same way every time, whatever the scale or the chord before. The names Cubase gives the dragged parts match the chord track in the screenshots (bars 0 to 92).
+- [x] **6. `c36-spelling-types`** (added 2026-12-27). `7-spelling-types.mid`: 16 chord types on all 12 roots, in two different orders, with **Automatic Scales** on.
+
+  - **Result (owner's screenshot and project, 2026-12-27):** 376 chords; Cubase made none for 8 of the 384 bars. 184 chords came up twice, 182 of them after different chords and 148 in different scales. None changed its spelling. The owner agreed the same day that the app follows this table:
+
+    | Chord types | C♯ | D♯ | F♯ | G♯ | A♯ |
+    |---|---|---|---|---|---|
+    | maj, maj7, maj7/♯5, aug, sus2, sus2/7, sus4/7, minj7 | D♭ | E♭ | G♭ | A♭ | B♭ |
+    | 7, sus4 | D♭ | E♭ | F♯ | A♭ | B♭ |
+    | min, min6, min7 | C♯ | E♭ | F♯ | G♯ | B♭ |
+    | dim, min7/♭5, dim7 | C♯ | D♯ | F♯ | G♯ | A♯ |
+
+    dim7 also writes C as B♯ and F as E♯. Other white keys are plain.
+  - **Not reproduced.** The owner, 2026-12-27: "When I saw spelling changes before it seemed to be after the bar with the scale change, but I can't repro it here - even if I turn off the auto scales." In tests 5 and 6, no chord at a scale change (188) or straight after one (187) differs from the table. If it's seen again, keep that project: it would show what the table misses.
+- [x] **7. `c36-spelling-bass`** (added 2026-12-27). `8-spelling-bass.mid`: major, minor and 7 chords on all 12 roots, over their other notes. *Shows how Cubase spells a slash bass.*
+
+  - **Result (owner's project, 2026-12-27):** 80 chords, none forced. The app's guess, a flat only beside a flat root, was wrong for 7 of them. Two rules give Cubase's name for all 80:
+    - The bass takes the letter of its place in the chord: a third is two letters above the root, a fifth four, a seventh six. So Gm/B♭, C/B♭ and D♭/C♭, not Gm/A♯, C/A♯ and D♭/B.
+    - A major chord over its flat seventh is spelled as a 7 chord. This shows only on F♯: F♯/E, though the chord alone is G♭. Cubase also names a 7 chord over its own seventh this way: C7/B♭ comes out as C/B♭.
+  - **The app** follows both. It also uses the first for the other chord types' own notes, which is an **assumption**. A bass note outside the chord keeps the old guess. A forced chord writes its bass in the forced spelling: Cubase shows C/A♯ in c34b.
+  - Cubase made no chord for bars 3, 5, 16 and 44. Each repeats the chord before it over another bass note, such as D/A then D/F♯.
+
 **Dropped on 24 December:**
 
 | Old test | Why it isn't needed |
@@ -370,7 +397,7 @@ Four tests, in Cubase 16. The fourth was added on 26 December, after dim7 turned
 | 7, a muted folder | Rare. Until it's read, the chord track would arrive unmuted, and one click mutes it. A known gap for the plan |
 | 8, flat bass notes | One chord in test 2 covers it |
 | 9, a linear chord track | Rare. A known gap for the plan: its chords could arrive at the wrong positions |
-| 10, spelling in `vocalfun001` | Answered as far as it matters ([What matters most](#what-matters-most), 4). Only the spelling is at stake, never the notes |
+| 10, spelling in `vocalfun001` | Dropped too soon: the spelling was wrong. Answered by tests 5 and 6 |
 
 ## 10. Questions for the owner
 

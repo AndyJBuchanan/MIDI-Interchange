@@ -2,7 +2,7 @@
 
 All outstanding features and fixes, agreed or not, are listed here and only here. Each feature gets its own plan in [plans/](plans) and its own branch when it is picked up. When something is finished, remove it from this list. [APP.md](APP.md) says what the app does now, and the [release history](development/RELEASE_HISTORY.md#old-plans) says where to find old plans.
 
-Updated 2026-12-26.
+Updated 2026-12-27.
 
 ## Agreed, not started
 
@@ -16,6 +16,7 @@ Updated 2026-12-26.
   - **Tempo map of an emptied workspace:** when no clips are left, the next import sets the tempo map, as in a new workspace. Today the old map stays until another is chosen.
   - **Export mode after undoing the only range:** if adding that range switched the mode from Whole workspace to rebase & concatenate, undoing it switches the mode back. Today only the mode shown is wrong: with no ranges, an export is the whole workspace either way.
   - **Tempo map of the first file dropped:** move its tempo and time signature changes to where the file lands. Today they stay counted from bar 1, so a file dropped at bar 5 plays against the wrong tempos. Whether choosing another file's map later should also move it is still only suggested (see More sophisticated tempo mapping, below).
+  - **Colour while mirroring** (agreed 2026-12-27): let a mirrored track's colour be changed from its menu, as its mute and solo can be. Today the menu leaves the colours out. A mirrored save already keeps a track's colour (`mirror.carry_over`). The README says the edits that are switched off would be overwritten at the next save: that isn't so for colour, and it changes with this.
 
 - **Message for Reason 12.6 songs** (agreed 2026-12-13, no version set): the app refuses them and says they're encrypted, but the one we have isn't. Keep refusing them and asking for a re-save in Reason 13 or later, but don't say they're encrypted. The README's line about Reason 12 and earlier changes with it. Reading them isn't planned: checking that would need a 12.6 song with Reason's own MIDI export ([format notes](investigation/formats/REASON_FILE_FORMAT.md#8-other-open-questions), question 8.1).
 

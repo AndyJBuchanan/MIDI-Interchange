@@ -18,6 +18,7 @@ from fractions import Fraction as F
 import mido
 
 from . import cpr_format as cf
+from .chords import chord_name, note_name
 from .document import Clip, Source, Track, new_id, track_channels
 from .events import HELD, Event, held_lyric, is_note_on, join_lyric, meta_text
 from .import_smf import ImportError_
@@ -251,11 +252,10 @@ def _clip_events(wk: cf.Walker, part: cf.Obj, label: str, warn, counter, transpo
     return [Event(t, m, i) for i, (t, m) in ordered]
 
 
-def _markers(wk: cf.Walker) -> list[Event]:
-    """Plain markers at their positions; cycle markers as a marker at the
-    start and a closing 'name |' marker at the end, unless another marker
-    or range starts there."""
-    ms = cf.markers(wk)
+def _markers(ms: list[cf.Marker]) -> list[tuple[F, str]]:
+    """One marker track's markers: plain markers at their positions; cycle
+    markers as a marker at the start and a closing 'name |' marker at the end,
+    unless another marker or range of the track starts there."""
     starts = {_ticks(m.start) for m in ms}
     out: list[tuple[F, str]] = []
     for m in ms:
@@ -268,7 +268,124 @@ def _markers(wk: cf.Walker) -> list[Event]:
             if end not in starts:
                 out.append((end, f'{m.name} |'))
     out.sort(key=lambda x: x[0])
-    return [Event(t, mido.MetaMessage('marker', text=meta_text(name)), i) for i, (t, name) in enumerate(out)]
+    return out
+
+
+@dataclass
+class _ChordTrack:
+    tag_at: int                     # place among the project's tracks
+    name: str
+    muted: bool
+    chords: list[tuple[F, str]]     # position, name
+    scales: list[tuple[F, str]]
+
+
+def _position(ticks: float) -> F:
+    at = _ticks(ticks)
+    if at < 0:
+        raise ValueError('Position before the project start')
+    return at
+
+
+def _chord_tracks(wk: cf.Walker, versions: list[cf.Obj], warn) -> list[_ChordTrack]:
+    """Each chord track's chords and scales, of its active track version only
+    (``versions``: the other versions' objects). A chord muted in Cubase is an
+    X. Each is read on its own: one that can't be read is left out and counted.
+    A chord with a note that no name can show keeps its basic name, and is counted."""
+    def active(events: list[cf.Obj]) -> list[cf.Obj]:
+        return [o for o in events if not any(v.body_at <= o.tag_at < v.end for v in versions)]
+
+    unreadable = (ValueError, KeyError, IndexError, struct.error, OverflowError)
+    out: list[_ChordTrack] = []
+    muted = damaged = simplified = 0
+    for track in cf.chord_track_events(wk):
+        chords: list[tuple[F, str]] = []
+        for o in active(cf.chord_events(wk, track)):
+            try:
+                c = cf.decode_chord(wk, o)
+                at = _position(c.position)
+                plain = False
+                if c.muted or c.quality is None:
+                    name = 'X'
+                else:
+                    name = chord_name(c.root, c.quality, c.intervals, c.bass, flats=c.flats)
+                    if name is None:
+                        name = chord_name(c.root, c.quality, frozenset(), c.bass, flats=c.flats)
+                        plain = True
+            except unreadable:
+                damaged += 1
+                continue
+            muted += c.muted
+            simplified += plain
+            chords.append((at, name))
+        scales: list[tuple[F, str]] = []
+        for o in active(cf.scale_events(wk, track)):
+            try:
+                position, root, scale = cf.decode_scale(wk, o)
+                scales.append((_position(position), f'{note_name(root)} {scale}'))
+            except unreadable:
+                warn('Some scales in the chord track could not be read and are not imported')
+        chords.sort(key=lambda x: x[0])
+        scales.sort(key=lambda x: x[0])
+        if chords or scales:
+            out.append(_ChordTrack(track.tag_at, cf.node_name(wk, track) or 'Chord Track',
+                                   cf.chord_track_muted(wk, track), chords, scales))
+    if muted:
+        warn(f'{muted} muted chord{" is" if muted == 1 else "s are"} imported as X (no chord)')
+    if simplified:
+        warn(f'{simplified} chord{" is" if simplified == 1 else "s are"} imported simplified, without '
+             f'{"a note its name" if simplified == 1 else "notes their names"} can\'t show')
+    if damaged:
+        warn(f'{damaged} chord{"" if damaged == 1 else "s"} in the chord track could not be read and '
+             f'{"is" if damaged == 1 else "are"} not imported')
+    return out
+
+
+def _bar_length(tempo_map: TempoMap, at: F) -> F:
+    """Quarter notes in a bar at ``at``."""
+    num, den = 4, 4
+    for sig in tempo_map.timesigs:
+        if sig.time <= at:
+            num, den = sig.numerator, sig.denominator
+    return F(4 * num, den)
+
+
+def _text_track(name: str, kind: str, rows: list[tuple[F, str]], end: F, sid: str, muted: bool = False) -> Track:
+    events = [Event(t, mido.MetaMessage(kind, text=meta_text(text)), i) for i, (t, text) in enumerate(rows)]
+    return Track(new_id(), name, sid, [Clip(new_id(), events, end, source_id=sid)], original_name=name,
+                 muted=muted, auxiliary=True)
+
+
+def _meta_tracks(wk: cf.Walker, versions: list[cf.Obj], tempo_map: TempoMap, music_end: F, sid: str,
+                 warn) -> list[Track]:
+    """The marker tracks, each with its own name, and each chord track as a
+    marker track of chord names with a text track of its scales beside it, in
+    the project's track order.
+
+    A marker clip ends on its last marker. A chord lasts until the next, and
+    Cubase's chord track has no end, so its clip runs to the end of the song
+    (``music_end``, or a later marker or scale), or for one bar after the last
+    chord when nothing is later. The scales' clip ends with it."""
+    found: list[tuple[int, list[Track]]] = []
+    song_end = music_end
+    for track in cf.marker_track_events(wk):
+        rows = _markers(cf.markers(wk, track))
+        if rows:
+            end = rows[-1][0]
+            song_end = max(song_end, end)
+            found.append((track.tag_at, [_text_track(cf.node_name(wk, track) or 'Markers', 'marker', rows, end, sid)]))
+    chord_tracks = _chord_tracks(wk, versions, warn)
+    song_end = max([song_end, *(t for ct in chord_tracks for t, _ in ct.scales)])
+    for ct in chord_tracks:
+        last = max(t for t, _ in (ct.chords or ct.scales))
+        end = song_end if song_end > last else last + _bar_length(tempo_map, last)
+        made = []
+        if ct.chords:
+            made.append(_text_track(ct.name, 'marker', ct.chords, end, sid, ct.muted))
+        if ct.scales:
+            made.append(_text_track(f'{ct.name} (scales)', 'text', ct.scales, end, sid, ct.muted))
+        found.append((ct.tag_at, made))
+    return [t for _, made in sorted(found, key=lambda x: x[0]) for t in made]
 
 
 class NoEnabledTracks(ImportError_):
@@ -411,27 +528,22 @@ def import_cubase(path: str | None, name: str, data: bytes = b'', *, byte_size=N
             tracks.append(Track(new_id(), name_, sid, clips, original_name=name_, muted=muted, soloed=soloed,
                                 channels=track_channels([e for c in clips for e in c.events]),
                                 source_transpose=transpose))
-        marker_events = _markers(wk)
-        if marker_events:
-            tracks.append(Track(new_id(), 'Markers', sid,
-                                [Clip(new_id(), marker_events, max(e.time for e in marker_events), source_id=sid)],
-                                auxiliary=True))
+        music_end = max((c.end for t in tracks for c in t.clips), default=F(0))
+        tracks += _meta_tracks(wk, variations, tempo_map, music_end, sid, warn)
         present = {o.cls.name for o in wk.objects.values()}
         if present & {'MAudioTrackEvent', 'MAudioEvent'}:
             warn('Audio tracks and media are not imported')
         if 'MPatternEvent' in present:
             warn('Pattern Editor parts are not imported')
-        if 'MChordEvent' in present:
-            warn('Chord track events are not imported')
         # Audio tracks are never imported, but a disabled one still counts towards "everything is disabled".
         skipped_disabled += sum(1 for o in wk.objects.values()
                                 if o.cls.name == 'MAudioTrackEvent' and cf.track_disabled_hidden(wk, o)[0])
-        all_disabled = bool(skipped_disabled) and not any(not t.auxiliary for t in tracks) and not marker_events
+        all_disabled = bool(skipped_disabled) and not tracks
         all_disabled_text = _all_disabled_message(skipped_disabled, warnings) if all_disabled else ''
         if any(t.source_transpose for t in tracks):
             warn('Track transpose (MIDI Modifiers) is applied to the notes, as Cubase\'s MIDI export does')
         warn('Instruments, MIDI inserts and other MIDI modifiers are not applied; the stored MIDI is imported')
-        if not any(not t.auxiliary for t in tracks) and not marker_events and not all_disabled:
+        if not tracks and not all_disabled:
             raise ValueError('The project contains no supported MIDI parts or markers')
         source = Source(sid, name, TICKS, 1, datetime.now(), tempo_map=tempo_map, path=path,
                         app=f'Cubase {version}', track_names=tuple(names), warnings=tuple(warnings),

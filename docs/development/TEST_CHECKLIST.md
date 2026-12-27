@@ -14,7 +14,19 @@ Sample files are in `samples/`. Start each section with **File ▸ New**. On Win
 
 ## Being tested now
 
-Nothing at the moment.
+### `feature/cubase-chords`
+
+*Ticked by the planning session as the owner reports each result.* The files named are in `samples/project-cubase-phases/`. Quit any running copy of the app first.
+
+- [x] Open a project of your own that has a chord track, with Cubase showing it beside. The **Chord Track** lane shows the same chords at the same bars, and so does the marker row unless the chord track is muted. The last chord's clip runs to the end of the song.
+- [x] Open a project of your own whose seventh chords came from Cubase's own chord detection. Every chord on Cubase's chord track is there, sevenths included, and **Source Info** doesn't say any chord couldn't be read.
+- [x] Open `Tier 4/Cubase 16/c35-chords.cpr`. The marker row reads, from bar 2: B#dim7, C9, C7#9, C7add13, Eb/Bb, X, C, Cdim7. The X at bar 7 is the chord muted in Cubase, and **Source Info** says one muted chord was imported as X.
+- [x] Open `Tier 4/Cubase 16/c35-markers.cpr`. There are three marker tracks, **Chords**, **Sections** and **Sections**, each holding what Cubase shows on that track. The last marker's name shows on each of them, just past the clip's end (**G7** and twice **Chorus**).
+- [x] Open `Tier 4/Cubase 16/c34m.cpr`, whose chord track is muted in Cubase. **Chord Track** and **Chord Track (scales)** arrive muted.
+- [x] Open `Verify/vocalfun001(16).cpr` here and in Cubase. The names on **Chord Track** and **Chord Track (scales)** are spelled as Cubase shows them: flats in the chords (Eb, Ab, Bb), sharps in the scales.
+- [x] **File ▸ Open & Mirror MIDI/Project File…** and choose a copy of a project with a chord track. In Cubase change a chord, save, then mute a chord and save. Each change arrives here, the track keeps its colour, and no chord is doubled.
+- [x] Mirror a copy of `Tier 4/Cubase 16/c34.cpr`, which holds only a chord track. The banner never says **No importable tracks**.
+- [x] Drag everything from one of these projects into **Cubase** with the **Drag MIDI out** tile. The chord names arrive as markers at the right bars. The scales arrive as empty parts on a MIDI track. (A muted scales track isn't sent: checked in the exported MIDI, not in Cubase.)
 
 ## 1. Dropping files
 

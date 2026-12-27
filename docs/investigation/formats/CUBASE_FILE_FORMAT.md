@@ -52,6 +52,10 @@ Offsets are decimal unless written `0x…`. "Archive offset" means a byte offset
 | `Tier 5/lyrics-test.cpr` | 16.0.5 | RIF2 | Lyrics: a three-syllable word, an accent, one on a muted note | `.midi` export |
 | `Tier 5/lyrics-test-2.cpr` | 16.0.5 | RIF2 | Lyrics off the grid and in a linear part; a curly apostrophe, œ and 歌 | `.midi` export |
 | `Tier 5/held-sounds.cpr` | 16.0.5 | RIF2 | Hyphens typed on held notes, and lyrics with sounds in brackets that came in from MIDI | `.midi` export |
+| `Tier 4/Cubase 16/c34`, `c34b`, `c34c`, `c34f`, `c34m`, `c34r`, `c34s`, `c34t` (added later) | 16.0.5 | RIF2 | Chord track: chord shapes, roots, slash bass, spelling, mute, scales | Screenshots; `DTracks/c34r`, `c34b`, `c34t` `.midi` |
+| `Tier 4/Cubase 16/c35-…` (added later) | 16.0.5 | RIF2 | All 16 basic chords and their tensions, a muted chord, a hidden track version, three marker tracks | Cubase's names, on parts dragged from the chord track |
+| `Tier 4/Cubase 16/c36-spelling`, `c36-spelling-types` (added later) | 16.0.5 | RIF2 | How Cubase spells 628 chords nobody forced | Cubase's names, on parts dragged from the chord track. `chord-track/facts/6-spelling.mid` and `7-spelling-types.mid` are what the chords were made from |
+| `Tier 4/Cubase 16/c36-spelling-bass` (added later) | 16.0.5 | RIF2 | How Cubase spells 80 slash chords nobody forced | Cubase's names, on parts dragged from the chord track. Made from `chord-track/facts/8-spelling-bass.mid` |
 | `_archive/…` (`GA … -01x.cpr`, `delete-me-reimport.cpr`) | 15.0.30, 16.0.5 | RIFF, RIF2 | A re-save of GA; a scratch file | GA re-save has `.mid`, `.dawproject` |
 | `Verify/Auto Saves/BBCSO…-X-0n-(…).bak` (3) | 16.0.5 | RIFF | Cubase auto-saves of the BBCSO project | None |
 
@@ -323,11 +327,11 @@ High for the header, chunks, strings, the object framing, identities and back-re
 | `MRangeMarkerEvent` (`MMarkerEvent`) v0 | Same | Cycle (range) marker | Decoded | c23, indy |
 | `MRegionMarker` | One file | **UNKNOWN** | Not read | census |
 | `PArrangeSetup` v8/8/8/9 | Child of `PArrangement`, after `MRoot` | Arrangement settings, including the display bar offset at body + 84 | One field decoded | `display_bar_offset` |
-| `MChordTrackEvent` (`MTrackEvent`) v0 | In a track list (15+) | Chord track | Detected; reported as skipped | GA, Ditty, Beat003vs, BBCSO, vocalfun |
-| `MChordTrackNode` v0 | First child of `MChordTrackEvent` | Node header, then chord and scale events | Not read | GA `tree` |
-| `MChordEvent` v0 | In `MChordTrackNode` | A chord: note-like event with a `ChordData` attribute | Partly understood (section 4.12) | check, 2026-11-22 |
-| `ChordData` (`ScAttrib`) v3 | In the chord event's `ScAr` | Chord type data | Hypothesis only | check, 2026-11-22 |
-| `MScaleEvent` (`MMidiNote`, `MMidiEvent`) v0 | In `MChordTrackNode` | Scale events (chord track scale lane) | Not decoded | GA |
+| `MChordTrackEvent` (`MTrackEvent`) v0 | In a track list (15+) | Chord track | Mute and contents decoded (section 4.12) | GA, Ditty, Beat003vs, BBCSO, vocalfun |
+| `MChordTrackNode` v0 | First child of `MChordTrackEvent` | Name, node header, then chord and scale events | Name read | GA `tree` |
+| `MChordEvent` v0 | In `MChordTrackNode` | A chord: note-like event with a `ChordData` attribute | Decoded (section 4.12) | c34, c35 |
+| `ChordData` (`ScAttrib`) v3 | In the chord event's `ScAr` | The chord: notes, basic type, spelling, slash bass | Decoded (section 4.12) | c34, c35 |
+| `MScaleEvent` (`MMidiNote`, `MMidiEvent`) v0 | In `MChordTrackNode` | Scale events (chord track scale lane) | Position, root and name decoded | c34 |
 | `MPatternEvent` v0 (15.0.30+) | In drum and pattern tracks | A Pattern Editor part: named records `Start`, `Length`, `priority`, `vertical`, `patternNr` | Detected; reported as skipped | indy 40, seqtest 2, vocalfun 1 |
 | `PatternEditorProjectData` | Arrangement | Last scale and root key | Not read | first investigation |
 | `AXtProjectTrackEvent` (15+) | Track list | ARA track (for example Synthesizer V); the notes live in the plug-in | Not read | vocalfun, GA, Beat003vs |
@@ -583,7 +587,7 @@ Evidence for this layout:
 
 ### 4.10 Markers
 
-- The marker track's `MListNode` holds its name ("Markers"), header fields, a u32 count, then `MMarkerEvent` / `MRangeMarkerEvent` objects. **VERIFIED** (c23 hex).
+- The marker track's `MListNode` holds its name ("Markers" unless renamed), header fields, a u32 count, then `MMarkerEvent` / `MRangeMarkerEvent` objects. **VERIFIED** (c23 hex). A project can hold several marker tracks (Beat003vs, c35-markers), and each is imported separately under its own name.
 - Marker body: BOM string name · u32 id · u16 (0) · f64 start · f64 **length** (ticks; 0 for a plain marker). A range marker ends at start + length. **VERIFIED**: indy's six contiguous 32-beat sections each end where the next starts (`test_indy_range_markers_are_contiguous_sections`), and c23's cycle marker "Intro" covers bars 1–3 (0 + 12 beats).
 - Markers have a property list (`FAttributes` child); not read.
 - Cubase's MIDI export writes plain marker meta events at each start, including the start of a range. **VERIFIED** (c23, BBCSO).
@@ -593,21 +597,75 @@ Evidence for this layout:
 - `PArrangeSetup`, i32 at body offset 84 (v8 and v9, both containers). 0 normally; −1 when the project shows a blank bar before bar 1 (c02-1). Ditty −3, indy −1, GA 0, Beat003vs −2, Scaler3Test −3. **VERIFIED** (`display_bar_offset`; `test_display_bar_offset`).
 - **The absolute timeline is unaffected, and Cubase's MIDI export ignores the offset.** Ditty's six-beat pickup sits at absolute beat 6, before its displayed bar 1 (beat 12), and its export has it at beat 6. **VERIFIED** (first investigation).
 
-### 4.12 Chord track (not read; hypothesis)
+### 4.12 Chord track
 
-The reader only reports "Chord track events are not imported". The rest of this subsection was found while writing this document (check, 2026-11-22).
+The reader imports the chord track (`cpr_format.decode_chord` and `decode_scale`; `import_cubase._chord_tracks`). Decoded from the c34 fixtures (check, 2026-12-08) and checked again with the c35 fixtures (check, 2026-12-26). Fixtures, in `samples/project-cubase-phases/Tier 4/Cubase 16/`: c34, c34s, c34m, c34f, c34r, c34b, c34t and c34c, with screenshots, and c35-types, c35-types2, c35-version, c35-chords, c35-markers, c36-spelling and c36-spelling-types. Cubase's own "Chords to MIDI" export of c34r, c34b and c34t is in `DTracks/`. The evidence is in [the chord track findings](../CHORD_TRACK_FINDINGS.md), section 2.
 
-- `MChordTrackEvent` → `MChordTrackNode`. The node starts with a name ("Chord Track") and the node header. In GA it is the first node to refer to the tempo and signature tracks, so their objects are serialised inline inside it. **VERIFIED.**
-- **`MChordEvent` is serialised like a note.** f64 position (absolute ticks in GA: 0, 32, 40 … beats) · channel · two data bytes · u32 flags · properties (`CHRD` i64, `XFLG`, `IUEX` a GUID string, `relP`, `ScAr` a `CmAttribCollection` holding `ChordData` v3, `HRDT`, `OffV`, `ncda`) · f64 length (0.0) · 17-byte tail · one extra byte `00`. **VERIFIED**: `parse_event_body` consumes every chord event in GA, Ditty, Beat003vs and vocalfun, leaving exactly 1 byte.
-- **Data byte 0 looks like the chord root as a MIDI note number.** GA: 67 G, 62 D, 64 E, 69 A, 60 C, 66 F♯. Ditty: 31 G, 26 D, 28 E, 24 C. **INFERRED**, medium confidence (plausible progressions; no names to check against).
-- **`ChordData` body (20 bytes)**, for example `00 48 00 FF 00 00 00 00 00 00 00 00 00 00 00 00 FF 30 00 00`. The first u16 looks like an **interval bitmask**, with bit n−1 set for an interval of n semitones above the root:
-  - `0x0048`: major third and fifth (major triad).
-  - `0x0044`: minor third and fifth (minor triad).
-  - `0x0248`: major third, fifth and minor seventh (dominant 7th, vocalfun).
-  - The next byte (00, 01, 07) may be a chord-type index. Some Ditty chords carry a string `min`. **INFERRED**, low to medium confidence.
+**Objects.** `MChordTrackEvent` → `MChordTrackNode`. The node starts with the track's name ("Chord Track") and the node header, then holds `MScaleEvent` and `MChordEvent` objects. In GA it is the first node to refer to the tempo and signature tracks, so their objects are serialised inline inside it. **VERIFIED.**
+
+**`MChordEvent` is serialised like a note:** f64 position · channel · two data bytes · u32 flags · properties (`CHRD`, `XFLG`, `IUEX`, `relP`, `ScAr`, `HRDT`, `OffV`, `ncda`) · f64 length (0.0) · 17-byte tail · one extra byte. `ScAr` is a `CmAttribCollection` holding one `ChordData` (v3). **VERIFIED** (GA, Ditty, Beat003vs, vocalfun).
+
+- **Position:** f64 ticks at the start of the body (480 per quarter note). A chord has no length: it lasts until the next one. **VERIFIED** against every screenshot.
+- **Root:** the byte after the channel (body offset 9), **mod 12**, is the pitch class. It is `60 + pc` in most events and `pc` in some (Cmaj7 in c34, C/E and G/B in c34b), so only mod 12 is safe. **VERIFIED** for all 12 roots (c34r).
+- **Muted chord:** a chord muted on its own carries the muted-note flag (`0x20000`) in the u32 at body offset 11. **VERIFIED** by one chord (the F in c35-chords); none of the other chords in the fixtures has it. It is imported as X (no chord), and counted.
 - `CHRD` values 0, 1, 2, 4 or absent: **UNKNOWN**.
-- **`MScaleEvent`** (derived from `MMidiNote`) sits at chord positions in the same node. Its body is *not* note-shaped after the properties. **UNKNOWN.**
-- Experiment in section 7, Q2.
+
+**`ChordData`** is 20 bytes, or 24 in some chords of Ditty, which hold the string `min`. Bytes are counted from 0. Bytes 8 to 11 look like the length of an optional text (Ditty: `00 00 00 04`, then `min` and a NUL), so other lengths may be valid. **INFERRED**: no project we have shows another. What the text is for is **UNKNOWN**. A reader reads bytes 0 to 7 and doesn't refuse a chord for the length of what follows.
+
+| Byte | Meaning |
+| --- | --- |
+| 0 | Flags for the notes 9 (`01`), 10 (`02`) and 11 (`04`) semitones above the root |
+| 1 | Bit mask for the notes 1 to 8 semitones above the root: bit n−1 is n semitones |
+| 2 | The basic chord (table below). `ff` with no notes is X, no chord |
+| 3 | Spelling forced by the user: `00` flats, `01` sharps, `ff` none |
+| 4 | Slash bass: `(root − bass) mod 12`, or 0 for none |
+| 7 | Signed. Negative, with `ff` in byte 3, means forced flats |
+
+- **Notes:** bytes 0 and 1 give the chord's notes, tensions included, except for dim7. **VERIFIED**: all 32 chords of c35-types match the name Cubase gives them.
+- **The stored notes can leave some out, and the type gives the name.** A project of the owner's (not in the repository) stores its Cmaj7 as type `06` with only the notes 4 and 11 semitones up, and its Am7 as type `08` with only 3 and 10: no fifth. Cubase names them Cmaj7 and Amin7, and still plays the fifth when it writes them out as notes (its Cmaj7 is C1 E2 G2 B2). **VERIFIED** for those two types (check and owner, 2026-12-27). That such chords come from Cubase's own chord detection is **INFERRED**. A reader therefore names a chord by its type and tensions, whether or not all the type's notes are there. A chord with another note that can't be named keeps the type's name, and the import says it was simplified.
+- **A forced spelling is stored in two different ways.** Sharps are `01` in byte 3. Flats are `00` in byte 3 (the Eb/Bb in c35-types2, with 0 in byte 7), or a negative byte 7 with `ff` in byte 3 (Eb and Ab in c34f: `fd`, `fc`). Why there are two is **UNKNOWN**. Forced flats and sharps both write the white keys plainly. Ditty's chords hold positive values in byte 7 (the sharps in the chord's key), which aren't used.
+- **A chord nobody forced holds no spelling** (byte 3 `ff`, byte 7 0): Cubase spells its root by the root and the basic chord, as below. **VERIFIED** for all 16 types on all 12 roots: every part Cubase made from the 628 chords of c36-spelling and c36-spelling-types has the spelling in the table (check and owner, 2026-12-27). The scale, the chord before and Automatic Scales changed nothing ([findings](../CHORD_TRACK_FINDINGS.md), section 9, tests 5 and 6).
+
+| Basic chord | C♯ | D♯ | F♯ | G♯ | A♯ |
+| --- | --- | --- | --- | --- | --- |
+| major, major 7th, major 7th ♯5, augmented, sus2, 7sus2, 7sus4, minor major 7th | Db | Eb | Gb | Ab | Bb |
+| dominant 7th, sus4 | Db | Eb | F# | Ab | Bb |
+| minor, minor 6th, minor 7th | C# | Eb | F# | G# | Bb |
+| diminished, minor 7th ♭5, diminished 7th | C# | D# | F# | G# | A# |
+
+  White keys are written plainly, except that a diminished 7th on C is B# and on F is E#. That tensions don't change the spelling is **INFERRED**.
+- **Slash bass:** the notes are **VERIFIED** by the nine slash chords of c34b and Cubase's export of them. Its spelling:
+  - Forced: in the forced spelling. **VERIFIED** for C/A♯ and C/F♯ with sharps (c34b.png) and Eb/Bb with flats (c35-types2).
+  - Not forced: the letter of its place in the chord, so Gm/Bb, C/Bb and Db/Cb. A major chord over its flat seventh has its root spelled as a dominant 7th's: F#/E. **VERIFIED** by the 80 chords of c36-spelling-bass: major, minor and dominant 7th on all 12 roots, over their third, fifth or flat seventh (check and owner, 2026-12-27). That other basic chords follow the same rule for their own notes is **INFERRED**.
+  - Not forced, with a bass note outside the chord: **UNKNOWN**. The reader writes a flat where the root is written with one, and otherwise a sharp.
+- **Also not tested:** the spelling of a chord nobody forced that comes straight after a forced one.
+- **The 16 basic chords** (byte 2), each read from a real project and checked against Cubase's name for it (**VERIFIED**, 2026-12-26). No number above `0f` has been seen; whether Cubase has any is **UNKNOWN**. A chord with one is skipped and counted.
+
+| Value | Chord | Value | Chord |
+| --- | --- | --- | --- |
+| `00` | major | `08` | minor 7th |
+| `01` | minor | `09` | minor 6th |
+| `02` | sus4 | `0a` | minor 7th, flat 5th |
+| `03` | sus2 | `0b` | minor, major 7th |
+| `04` | diminished | `0c` | sus4 with a 7th |
+| `05` | augmented | `0d` | sus2 with a 7th |
+| `06` | major 7th | `0e` | diminished 7th |
+| `07` | dominant 7th | `0f` | major 7th, sharp 5th |
+
+- **dim7 can be stored wrongly.** A dim7 chosen in Cubase is stored as 3, 6 and 11 semitones, but Cubase plays 3, 6 and 9 (its own notes, dragged to a MIDI track, c35-chords). The type number (`0e`) is needed to correct it. The 23 dim7 chords of c36-spelling-types, which Cubase made from MIDI, are stored correctly as 3, 6 and 9, and Cubase names those just "dim". No other type needs correcting. **VERIFIED.**
+- **Names versus shapes:** Cubase's "C9" and "Cmin9" from its basic menu are stored without a seventh (add9 shapes), and Cubase plays them that way. Cubase also names C with a ♯9 "C#9" and with a b9 "Cb9". `core/chords.py` therefore makes its own names from the stored chord (`Cadd9`, `Cadd#9`, `Caddb9`).
+
+**Track versions.** The active version's chords and scales sit on the track itself. A hidden version's sit inside an `MTrackVariation`, as parts do (section 4.3), and aren't read. **VERIFIED** (c35-version, c35-types).
+
+**Track mute:** bit 1 (`0x02`) of the u16 that starts the `MChordTrackEvent` body, the same bit as a part event's mute. **VERIFIED** by c34m (0003) against c34 (0001); bit 0 varies and isn't read. A muted folder around the chord track is **not** read.
+
+**`MScaleEvent`** (derived from `MMidiNote`): f64 position, a `CmString` child with the scale's name ("Major", "Aeolian (nat. minor)", "Harmonic Minor", "Dorian", "Hungarian", "Pentatonic", "Blues 1", "Melodic Minor", "No Scale"), and **the root pitch class as the u32 just before the last 4 bytes of the body**. **VERIFIED** against the screenshots of c34, c34s, c34f and c34c. The byte at body offset 9 is not the root. Cubase shows a black-key scale root with a sharp (owner, 2026-12-27), and so does the reader.
+
+**Not read, or not known:**
+
+- How a chord track on the linear time base stores positions. No fixture has one. **UNKNOWN.**
+- Cubase's voicing follows the previous chord (Adaptive Voicing), so it can't be recomputed from the file.
+- The notes Cubase writes when a chord is dragged to a MIDI track are **not** always the chord's own: with tensions it leaves notes out or adds others (c35-types, c35-types2). The name it gives the dragged part is reliable, apart from the ambiguous forms above.
 
 ### 4.13 Pattern Editor, Drum Track, lyrics, ARA, audio
 
@@ -667,21 +725,22 @@ These findings are from this document's checks on BBCSO (check, 2026-11-22).
 | --- | --- |
 | Part window, trims, content offset (including negative) | Audio tracks and media |
 | Part mute → clip mute; track mute and solo; folder mute and solo folded into contained tracks | Pattern Editor parts (`MPatternEvent`) |
-| Shared copies share one event list | Chord track |
+| Shared copies share one event list | |
+| Chords, as markers (a muted one as X), and scales, as text, both with the chord track's mute | |
 | Muted notes dropped, but not their lyrics | Score events other than lyrics (articulations, symbols); text on notes, such as Omnivocal beta lyrics |
 | Cubase 16 lyrics, their sounds (mnemonic form) and how long each is held | A lyric's language and line |
 | MIDI Modifiers **transpose** (summed over slots) added to pitches | MIDI Modifiers velocity shift and delay (read, reported, not applied); other modifiers; MIDI inserts (for example Arpache 5); instruments |
 | Tempo points (ramps stepped once per beat at the midpoint tempo); signatures | Controller curve shapes (`cuOb`): only stored points imported |
-| Markers (cycle markers: start, plus a closing "name \|" marker) | SysEx, and anything after it in that part |
+| Markers, one track each (cycle markers: start, plus a closing "name \|" marker, worked out within the track) | SysEx, and anything after it in that part |
 | Display offset recorded, not applied | Automation, expression maps, ARA |
 | Fractional ticks kept as exact fractions (denominator ≤ 10⁶) | Parts in inactive track versions (not reported) |
 | Linear-time-base tracks, converted at the tempo as saved (section 4.7) | |
 
 ### Confidence and evidence (section 4)
 
-- **High**: parts, trims, mute (part, track, folder, note), shared copies, event layout, Cubase 16 lyrics (RIF2), tempo points and ramps, signatures, markers, display offset, the node header. Each rests on a one-change fixture and a test, and most also on agreement with Cubase's MIDI export.
+- **High**: parts, trims, mute (part, track, folder, note), shared copies, event layout, Cubase 16 lyrics (RIF2), tempo points and ramps, signatures, markers, display offset, the node header, the chord track. Each rests on a one-change fixture and a test, and most also on agreement with Cubase's MIDI export.
 - **Medium**: the linear-time-base layout (c26 and d8 baseline, both matching Cubase's export), and the articulation storage (one large project, exact match with its export).
-- **Low**: the chord encoding, the meaning of `TLID`, and the remaining property keys.
+- **Low**: the meaning of `TLID`, and the remaining property keys.
 
 ---
 
@@ -766,7 +825,7 @@ High for the replace-by-rename pattern on this Mac: it was seen on every save of
 | Special characters in lyrics | Written as Windows-1252, with one or more stray zero bytes after the word. A character that doesn't fit is lost: 歌 becomes "?" | Windows-1252 without the zero bytes; UTF-8 for a word that doesn't fit | VERIFIED (lyrics-test, lyrics-test-2) |
 | Cycle markers | A marker at the start only | Start, plus a closing "name \|" marker at the end, unless another marker or range starts there | VERIFIED (c23) |
 | Linear-time-base tracks | Exported, seconds converted at the tempo as saved | Imported the same way; a Source Info note names the track | VERIFIED (c26 and d8 baseline, note for note) |
-| Chord track | **UNKNOWN** (expected: not voiced unless converted to MIDI) | Skipped | — |
+| Chord track | Left out | Chord names as markers, scales as text | VERIFIED (GA, Ditty and vocalfun exports hold no chord names) |
 | Instrument stack naming | Stack name ("Instrument Stack 01") | Same | VERIFIED (c18is) |
 
 Cubase's **DAWproject** export, for comparison:
@@ -809,14 +868,7 @@ Each question says what would settle it. Where a Cubase experiment helps, it giv
 
 ### Q2. How is a chord stored?
 
-**Settled by.** Chords whose names are known, to confirm the root byte and the `ChordData` bitmask hypothesis (section 4.12).
-
-1. New empty project, 120 BPM, 4/4. Add a **Chord Track**.
-2. Add one chord per bar on bars 1–10: C, Cm, C7, Cmaj7, Cm7, Cdim, Caug, Csus4, C/E (slash bass), D.
-3. Save As `q2-chords.cpr`. Take a screenshot of the chord track showing the names.
-4. Change only bar 10's chord from D to D♭. Save As `q2-chords-b.cpr`.
-5. Add an instrument track. Drag the chord track onto it (or use **Chords to MIDI**) to create a MIDI part. Save As `q2-chords-midi.cpr` and export MIDI as `q2-chords-midi.mid`.
-6. Optional: set a scale on the chord track's scale lane. Save As `q2-scale.cpr`.
+**Answered** by the c34 and c35 fixtures (section 4.12).
 
 ### Q3. Expression-map articulations: are attribute-type ones exported, and is the layout general?
 
@@ -857,8 +909,6 @@ Each changes one thing in the file before it, starting from c26, and needs a MID
 - c31: track transpose +12 in the Inspector, on the first track
 - c32: MIDI Modifiers, velocity shift +20
 - c33: Arpache 5 as a MIDI insert on the first track. Export twice: Export Inserts off (`c33.mid`) and on (`c33-inserts.mid`)
-- c34: a chord track with two chord events, not converted to MIDI (Q2 supersedes it)
-
 Add one step: **c32b**, the MIDI Modifiers slot bypassed with Transpose +12 left in it. That settles the bypass question in section 4.3.
 
 ### Q8. SysEx and poly pressure
@@ -893,7 +943,7 @@ These need no experiment unless a feature needs them:
 - The u16 in marker bodies.
 - The `MMidiTrack` u32 before the flags (channel?).
 - `MTrack`.
-- `MScaleEvent` after its properties.
+- `MScaleEvent` after its properties, apart from the root.
 - The rest of `PArrangeSetup`.
 
 `VOCE` (Ditty only) and the tail f64 might be checked by asking the owner what Ditty uses (voices in the Score Editor? note detune?) before designing an experiment.
