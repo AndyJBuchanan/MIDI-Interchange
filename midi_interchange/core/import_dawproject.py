@@ -18,6 +18,7 @@ import mido
 from .document import Clip, Source, Track, new_id, track_channels
 from .events import Event, meta_text
 from .import_smf import ImportError_
+from .placement import source_length
 from .timing import TempoMap, TempoChange, TimeSigChange
 
 MAX_XML_BYTES = 16 * 1024 * 1024
@@ -326,7 +327,8 @@ def import_dawproject(path: str | None, name: str, data: bytes = b'', *, byte_si
                       path=path, app=application, track_names=tuple(t.get('name', '') for t in definitions),
                       warnings=tuple(warnings), song=title,
                       byte_size=byte_size if byte_size is not None else (len(data) if data else os.path.getsize(path)),
-                      input_format='dawproject', format_version=root.get('version')), tracks
+                      input_format='dawproject', format_version=root.get('version'),
+                      song_length=source_length(tracks)), tracks
     except (ValueError, TypeError, KeyError, OSError, UnicodeError, zipfile.BadZipFile, ET.ParseError, RecursionError, ZeroDivisionError,
             RuntimeError, NotImplementedError, EOFError, zlib.error) as exc:
         raise ImportError_(f'Could not read DAWproject: {exc}') from exc

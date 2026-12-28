@@ -23,6 +23,8 @@ Rules (agreed 2026-11-09, modelled on Cubase/Reason):
   exactly the same start and end (a like-for-like round trip). A trimmed clip
   counts by its visible edges (``Placement.compare_full_extent`` compares the
   full extents instead). Partial overlaps are kept and tinted. Clips added by the same drop are never replaced.
+* A file never joins a chord track yet, whatever its name: a track that would
+  have joined one joins an ordinary track of that name, or becomes a new track.
 * Dropped anywhere else: every imported track becomes a new track (the way to
   avoid matching).
 * Several *files* may be laid end to end (revised 2026-11-10): each file starts
@@ -137,7 +139,8 @@ assign_tracks = _assign      # public name, for core.mirror
 def plan_drop(ws: Workspace, files: list[tuple[Source, list[Track]]], placement: Placement) -> DropPlan:
     """Decide where each imported track goes. Changes nothing."""
     target = ws.track(placement.target_track_id) if placement.target_track_id else None
-    existing = list(ws.tracks)           # tracks made by this drop are never match candidates
+    # Tracks made by this drop are never match candidates, and nor are chord tracks.
+    existing = [t for t in ws.tracks if not t.is_chords]
 
     def song_of(track: Track) -> set[str]:
         return track_songs(ws, track)
@@ -172,6 +175,8 @@ def plan_drop(ws: Workspace, files: list[tuple[Source, list[Track]]], placement:
         tsongs = sorted(song_of(target))
         detail.append(f"the track's song title is {quoted(tsongs)}" if tsongs else "the track has no song title")
         plan.no_match = f"nothing matches “{target.name}” ({'; '.join(detail)})"
+    elif matching and not plan.onto():
+        plan.no_match = f"“{target.name}” is a chord track, which a file can't join yet"
     return plan
 
 

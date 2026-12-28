@@ -15,7 +15,7 @@ from midi_interchange.ui import main_window
 from midi_interchange.ui.source_info import SourceInfoDialog
 from midi_interchange.ui.track_panel import BOX_MIN_LANE, CONTROL_GAP, BOX_W, channel_text_color
 
-ITEMS = ['', 'More colours…', 'Export MIDI channel', 'Rename', 'Merge Into', "Use This Track's Tempo Map",
+ITEMS = ['', 'More colours…', 'Export MIDI channel', 'Rename', 'Merge Into', 'Chord Track', "Use This Track's Tempo Map",
          'Save This Track…', 'Save Track Ranges (concatenated)…', 'Source Info…', 'Remove Track']
 MIRROR_ITEMS = ["Follow File's Mute/Solo", 'Save This Track…', 'Save Track Ranges (concatenated)…', 'Source Info…']
 

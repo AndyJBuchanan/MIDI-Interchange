@@ -42,6 +42,7 @@ Everything else about a clip stays as it is today. The events in a clip are neve
 - **Chord Track** on the track menu turns the tag on and off. A track can be tagged if at least 75% of its marker and text events are chord names. X counts as one. This is checked when you tag it, not after later edits. *Agreed 6 Dec.*
 - A key signature or copyright text on the track doesn't count either way, and stays on it. *Agreed 26 Dec, Q9.* **Reading:** the same goes for any other text or information event. A track with notes, controllers, SysEx or lyrics can't be tagged. That includes any hidden by a trim or in a muted clip, and the same goes for clips moved, merged or dropped onto a chord track. *Agreed 27 Dec.* Cue markers count as markers.
 - When it can't be tagged, the item is greyed with the reason as its tooltip. *Agreed 6 Dec.*
+- **Tagging unmutes the track,** in the same undo step. *Agreed 27 Dec ("Always when tagged"), from trying the rough version.* Five of the six real Cubase projects we have keep their chord track muted, so it would otherwise stay grey and out of exports. Untagging leaves the mute as it is. Solo isn't changed.
 - A track whose clips already overlap can't be tagged. The item is greyed, and says the clips overlap. *Agreed 26 Dec, plan Q2.*
 - **The last chord.** A Cubase marker file ends exactly on its last marker, so its last chord would have no length. It lasts to the end of the song, or for one bar if nothing in the file is later. *Agreed 15 and 26 Dec, Q2.* **Reading:**
   - Tagging makes the clip longer to fit, so you can see it. It never runs into the next clip.
@@ -93,11 +94,11 @@ It accepts the usual spellings listed in the December plan, plus those the old p
 
 ### From a Cubase project
 
-- **The chord track** arrives tagged, with the mute it has in Cubase. *Agreed 6 Dec.* Its last chord lasts to the end of the song, or one bar. *Agreed 8 Dec.* The import gives the clip that length, from part 1 on. *Agreed 27 Dec.*
+- **The chord track** arrives tagged, and unmuted even if it's muted in Cubase. *Tagged: agreed 6 Dec. Unmuted: agreed 27 Dec, replacing Cubase's mute, agreed 6 Dec.* Its last chord lasts to the end of the song, or one bar. *Agreed 8 Dec.* The import gives the clip that length, from part 1 on. *Agreed 27 Dec.*
 - **Names** are short and plain (`Cm7b5`, `C/E`, `X`), made from the stored chord. *Agreed 7 Dec.* All 16 chord types are read, with any tensions. dim7 needs a correction, because Cubase can store it wrongly. A chord stored without one of its notes is still named by its type, and one with an extra note that can't be named keeps its basic name and is counted. *Agreed 27 Dec, after testing part 1.*
 - **Sharps and flats** follow Cubase: a spelling the user forced, or else Cubase's own for that root and type ([the table](../../investigation/CHORD_TRACK_FINDINGS.md#9-studio-tests), test 6). *Agreed 27 Dec, after testing part 1.* A slash bass takes the letter of its place in the chord, as Cubase writes it (test 7). *Agreed 27 Dec.* **Reading:** where a short name would be misread, it's spelled out, so C with a ♯9 is `Cadd#9`, not Cubase's `C#9`.
 - **A chord muted in Cubase** arrives as an X, and the import says how many there were. *Agreed 26 Dec, Q10.*
-- **Scales** arrive as a separate text track, "<name> (scales)", with the chord track's mute. *Agreed 7 and 8 Dec, kept 26 Dec, Q5.*
+- **Scales** arrive as a separate text track, "<name> (scales)", with the mute the chord track has in Cubase. *Agreed 7 and 8 Dec, kept 26 Dec, Q5.* They keep it when the chord track is unmuted. *Agreed 27 Dec.*
 - **Only the active track version** is read, as for notes. **Reading.**
 - **One damaged chord** is skipped and counted, and no longer stops the whole project importing. **Reading.**
 - **A project with only a chord track** imports. *Agreed 9 Dec.* So does one with only scales, or with every MIDI track disabled. Mirror mode says "no importable tracks" only when there are no tracks at all, which also changes files that hold only markers. *Agreed 27 Dec.*
@@ -132,7 +133,7 @@ If a new chord track went to the top during the drag, every lane would shift und
 
 | Operation | On a chord track | Status |
 |---|---|---|
-| **Mute, solo** | As any track, **Solo all source tracks** and **Clear All Solos** included | Agreed 6 Dec |
+| **Mute, solo** | As any track, **Solo all source tracks** and **Clear All Solos** included. Tagging unmutes it | Agreed 6 Dec. Unmuting: agreed 27 Dec |
 | **Merge tracks** | Only with another chord track, and only if nothing overlaps; otherwise greyed with the reason. The target keeps its export choice | Agreed 9 and 12 Dec. Export choice: reading |
 | **Remove, rename** | As any track | Reading |
 | **Reorder** | Only among the chord tracks. An ordinary track dragged above them lands just below | Agreed 6 and 26 Dec |
@@ -166,6 +167,7 @@ If a new chord track went to the top during the drag, every lane would shift und
 | **Simplify CC data, Omnivocal lyrics** | No effect | Reading |
 | **Mirror mode** | The tag and export choice can be changed, and carry over each save. A Cubase chord track is tagged again each time. Clip edits stay blocked. If a tagged track comes back with notes on it, it returns as an ordinary track, and the status bar says so | Agreed 6 and 9 Dec. With notes: agreed 26 Dec, plan Q3 |
 | | The same if it comes back with controllers, SysEx or lyrics. Falling below 75% chord names doesn't untag it | Agreed 27 Dec |
+| | The unmute counts as the user's own setting, so a save in Cubase doesn't mute the chord track again. **Follow File's Mute/Solo** and **Sync Mutes to File** put Cubase's mute back | Agreed 27 Dec. Sync: reading |
 | | Its last chord is made longer again after every save | Agreed 27 Dec |
 | | Chord tracks are paired first, with the file's tracks that could be chord tracks. Otherwise a notes track and a chord track of the same name swap places, and with them the tag, colour, channel, mute and range settings | Agreed 27 Dec |
 | **Undo** | Tagging and the export choice are one step each | Reading |
@@ -245,13 +247,13 @@ The first build passed 1,422 tests and still failed in use, so the owner's free 
 - **Names and notes agree.** For a set of tracks with trims, splits, gaps, muted clips and doubled chords, exported in every mode: at every moment, the last name written matches the notes sounding.
 - **Nothing overlaps.** Run long random series of clip edits on chord tracks. After each one, no clips overlap, an edit that was refused has changed nothing, and undo returns to the start.
 - **Every way onto a track** (move, copy, menu, merge, drop, end to end), with a note clip and a chord clip, in both directions.
-- **Tagging:** the 75% limit, X counted, key signature and copyright text ignored, and overlapping clips, hidden notes and muted notes refused.
+- **Tagging:** a muted track is unmuted in one undo step; the 75% limit, X counted, key signature and copyright text ignored, and overlapping clips, hidden notes and muted notes refused.
 - **Order:** on top in the window and in exports, reordering, an ordinary track dragged above, and untagging with and without an old place.
 - **Voicing and names out:** bass C1 to B1, root F♯2 to F3, top note E4 at most, velocity 80, the export channel. Symbols in plain letters, with the original still shown.
 - **Both:** two tracks, and neither in a range that leaves the chord track out.
 - **Silence:** chords shorter than the song, a joined range without the chord track, an X with a chord, and Trim silence and Save Track Ranges with a held chord and with only an X.
 - **The last chord again:** after a drop, the same drop twice, and a mirror save; with a trimmed clip, a close next clip, and a session from before version 8.
-- **Mirror mode:** the tag and export choice after several saves; a Cubase chord track arriving tagged; a notes track and a chord track of the same name; and a track that comes back with notes, controllers, SysEx or lyrics.
+- **Mirror mode:** the tag and export choice after several saves; a Cubase chord track arriving tagged and unmuted, and staying unmuted over saves; a notes track and a chord track of the same name; and a track that comes back with notes, controllers, SysEx or lyrics.
 - **Keys during a drag:** M, Delete, Undo and Redo, on an ordinary track and a chord track.
 - **Cubase projects:** separate marker tracks and their cycle markers, scales, only chords, only scales, every MIDI track disabled, the count of muted chords, and a damaged chord.
 - **Sessions:** version 8 saved and reopened, and version 7 refused.

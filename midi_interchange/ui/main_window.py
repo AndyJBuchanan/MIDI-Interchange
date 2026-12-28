@@ -604,11 +604,18 @@ class MainWindow(QMainWindow):
         many = f"{n_files} files" if n_files > 1 else ""
         if pl.target_track_id and self._drag_parsed is None:
             tgt = self.ctl.ws.track(pl.target_track_id)
-            label = f"Onto “{tgt.name}” (and other tracks) at {bbt} if the names match, else new track(s)"
+            if tgt.is_chords:
+                label = f"New track(s) at {bbt}, or onto other tracks if the names match: a file can't join a chord track yet"
+                lane = None
+            else:
+                label = f"Onto “{tgt.name}” (and other tracks) at {bbt} if the names match, else new track(s)"
         else:
             plan = plan_drop(self.ctl.ws, self._drag_parsed or [], pl)
-            if plan.matching:
-                label = f"Onto {quoted(t.name for t in plan.onto())} at {bbt}"
+            onto = plan.onto()
+            if onto:
+                if plan.target not in onto:         # over a chord track, which the file's tracks can't join
+                    lane = self.ctl.ws.tracks.index(onto[0])
+                label = f"Onto {quoted(t.name for t in onto)} at {bbt}"
                 if plan.new_names:
                     label += f", {len(plan.new_names)} new track(s)"
             else:
@@ -1059,6 +1066,8 @@ class MainWindow(QMainWindow):
                 mg.addAction(o.name, lambda oid=o.id: self.ctl.merge_tracks(track_id, oid))
         mg.setEnabled(len(ws.tracks) > 1)
         m.addSeparator()
+        self._add_chord_actions(m, t)
+        m.addSeparator()
         ws_src = self._track_tempo_source(t)
         if ws_src is not None:
             a = m.addAction("Use This Track's Tempo Map", lambda: self.ctl.adopt_tempo(ws_src))
@@ -1069,6 +1078,21 @@ class MainWindow(QMainWindow):
         m.addSeparator()
         m.addAction("Remove Track", lambda: self.ctl.remove_track(track_id))
         return True
+
+    def _add_chord_actions(self, m: QMenu, t) -> None:
+        a = m.addAction("Chord Track", lambda: self.ctl.set_chord_track(t.id, not t.is_chords))
+        a.setCheckable(True)
+        a.setChecked(t.is_chords)
+        problem = None if t.is_chords else self.ctl.ws.tag_problem(t)
+        a.setEnabled(problem is None)
+        a.setToolTip(problem or "Show this track's markers or text as chords, and choose how they are exported")
+        m.setToolTipsVisible(True)              # shows only tooltips that have been set
+        if t.is_chords:
+            forms = m.addMenu("Export Chords As")
+            for text, choice in (("Marker events", "markers"), ("Block chords", "blocks"), ("Both", "both")):
+                a = forms.addAction(text, lambda c=choice: self.ctl.set_chord_export(t.id, c))
+                a.setCheckable(True)
+                a.setChecked(t.chord_export == choice)
 
     def _add_track_saves(self, m: QMenu, track_id: str) -> None:
         a = m.addAction("Save This Track…", lambda: self.save_track(track_id))

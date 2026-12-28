@@ -46,6 +46,14 @@ CONTROLLER_EDGE = QColor(12, 12, 15, 210)       # thin dark edge under an overla
 CONTROLLER_CENTRE = QColor(255, 255, 255, 38)   # pitch bend's centre line
 
 
+CHORDS = QColor("#9b7bff")                      # chord tracks, whatever colour the track had
+
+
+def track_color(track) -> QColor:
+    """The colour a track is drawn in."""
+    return QColor(CHORDS if track.is_chords else track.color)
+
+
 def mix(a: QColor, b: QColor, amount: float) -> QColor:
     """`a` moved `amount` (0..1) of the way toward `b`."""
     return QColor(round(a.red() + (b.red() - a.red()) * amount),

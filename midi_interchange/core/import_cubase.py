@@ -22,6 +22,7 @@ from .chords import chord_name, note_name
 from .document import Clip, Source, Track, new_id, track_channels
 from .events import HELD, Event, held_lyric, is_note_on, join_lyric, meta_text
 from .import_smf import ImportError_
+from .placement import source_length
 from .timing import TempoChange, TempoMap, TimeSigChange
 
 MAX_CPR_BYTES = 256 * 1024 * 1024
@@ -549,7 +550,8 @@ def import_cubase(path: str | None, name: str, data: bytes = b'', *, byte_size=N
                         app=f'Cubase {version}', track_names=tuple(names), warnings=tuple(warnings),
                         byte_size=byte_size if byte_size is not None else len(data),
                         input_format='cubase', format_version=version,
-                        display_bar_offset=cf.display_bar_offset(wk))
+                        display_bar_offset=cf.display_bar_offset(wk),
+                        song_length=source_length(tracks))
         if all_disabled:
             raise NoEnabledTracks(all_disabled_text, source)
         return source, tracks

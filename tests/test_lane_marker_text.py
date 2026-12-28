@@ -1,5 +1,5 @@
-"""A marker clip ends on its last marker, so that marker's text runs past the clip's edge in the lane, up
-to the next clip on the track (headless)."""
+"""A marker clip ends on its last marker, so that marker's text runs past the clip's edge in the lane, over
+the next clip if there is one, up to the first text of any other clip on the track (headless)."""
 from fractions import Fraction as F
 from pathlib import Path
 
@@ -8,10 +8,12 @@ import pytest
 
 pytest.importorskip("PySide6")
 
+from PySide6.QtGui import QColor  # noqa: E402
 from PySide6.QtWidgets import QApplication  # noqa: E402
 
 from helpers import conductor, note, smf, track  # noqa: E402
 from midi_interchange.interchange.payload import Payload  # noqa: E402
+from midi_interchange.ui import theme  # noqa: E402
 from test_omnivocal_lyrics import drawn, load  # noqa: E402,F401
 from test_ui_assembly import app, win  # noqa: E402,F401
 
@@ -79,10 +81,11 @@ def test_the_last_markers_text_keeps_the_usual_limit(win, drawn):
     assert text.endswith("…") and 150 < width <= 200
 
 
-def two_clips(w, next_start):
-    """Two marker clips on one track: the first ends at beat 8, the second starts at ``next_start``."""
+def two_clips(w, next_start, first_text=0, meta="marker"):
+    """Two clips on one track: the first ends on a marker at beat 8, the second starts at ``next_start``
+    and has its first text ``first_text`` beats in."""
     first, second = load(w, texts_file((0, "Intro"), (8, LONG), name="One"),
-                         texts_file((0, "Next"), (4, "Later"), name="Two"))
+                         texts_file((first_text, "Next"), (4, "Later"), meta=meta, name="Two"))
     w.ctl.checkpoint()
     moved = second.clips[0]
     w.ctl.move_clip_to_track(moved.id, first.id)
@@ -98,25 +101,68 @@ def last_of_the_first_clip(tl, rows):
             and text not in ("Next", "Later")]
 
 
-def test_the_last_markers_text_stops_at_the_next_clip(win, drawn):
-    t = two_clips(win, 11)                                              # 3 beats on: 72 pixels
+def others(rows):
+    return sorted(text for _, text, _ in words(rows) if text in ("Intro", "Next", "Later"))
+
+
+@pytest.mark.parametrize("meta", ["marker", "text", "lyrics"])
+@pytest.mark.parametrize("next_start, first_text, stop", [
+    (11, 0, 11),        # a gap, and a text on the next clip's edge
+    (8, 2, 10),         # touching, with its first text partway in
+    (10, 1, 11),        # a gap, and partway in
+    (6, 1, 10),         # lying over the end, with one text before it and one after
+])
+def test_the_last_markers_text_stops_at_the_next_text_of_another_clip(win, drawn, meta, next_start, first_text, stop):
+    t = two_clips(win, next_start, first_text, meta)
     tl = view(win)
     ((x, text, width),) = last_of_the_first_clip(tl, drawn(t))
-    assert text.endswith("…") and 40 < width and x + width <= tl.x_of(11.0)
-    assert [text for _, text, _ in words(drawn(t))][-1] == "Later"      # and the next clip's last runs on
+    assert text.endswith("…") and tl.x_of(float(stop)) - 24 < x + width <= tl.x_of(float(stop))
+    # and the next clip's last text runs on in its turn, if it is a marker
+    assert others(drawn(t)) == (["Intro", "Later", "Next"] if meta == "marker" else ["Intro", "Next"])
 
 
-def test_nothing_runs_on_into_a_clip_that_starts_where_this_one_ends(win, drawn):
-    t = two_clips(win, 8)
+@pytest.mark.parametrize("trimmed", [False, True])
+def test_only_the_next_clips_text_shows_when_both_are_at_one_position(win, drawn, trimmed):
+    t = two_clips(win, F(8))
     tl = view(win)
-    assert [text for _, text, _ in words(drawn(t))] == ["Intro", "Next", "Later"]
-    assert last_of_the_first_clip(tl, drawn(t)) == []
+    if trimmed:                                                         # hidden by a trim: no longer in the way
+        win.ctl.trim_clip_live(sorted(t.clips, key=lambda c: c.start)[1].id, "start", F(9), bypass_snap=True)
+        assert others(drawn(t)) == ["Intro", "Later"] and len(last_of_the_first_clip(tl, drawn(t))) == 1
+    else:
+        assert others(drawn(t)) == ["Intro", "Later", "Next"] and last_of_the_first_clip(tl, drawn(t)) == []
 
 
-def test_a_clip_lying_over_the_end_keeps_the_cut_at_the_edge(win, drawn):
-    t = two_clips(win, 6)                                               # beats 6 to 10, over the end at 8
+def test_touching_copies_of_one_clip_both_show_their_last_marker(win, drawn):
+    (t,) = load(win, texts_file((2, "Edit"), (8, "Edit point")))
+    win.ctl.duplicate_clip(t.clips[0].id)
+    assert sorted((c.start, c.end) for c in t.clips) == [(0, 8), (8, 16)]
+    tl = view(win, ppb=40.0)
+    places = [(x, text) for x, text, _ in sorted(words(drawn(t)))]
+    assert places == [(tl.x_of(b) + 3, text) for b, text in ((2, "Edit"), (8, "Edit point"), (10, "Edit"), (16, "Edit point"))]
+
+
+def test_two_copies_in_one_place_show_the_text_once(win, drawn):
+    (t,) = load(win, texts_file((0, "Intro"), (8, "Outro")))
+    win.ctl.duplicate_clip(t.clips[0].id, F(0))
+    for c in t.clips:
+        c.offset = F(1, 3)
     view(win)
-    assert [text for _, text, _ in words(drawn(t))] == ["Intro", "Next", "Later"]
+    assert [text for _, text, _ in words(drawn(t))].count("Outro") == 1
+
+
+@pytest.mark.parametrize("muted", [False, True])
+def test_the_text_is_drawn_on_top_of_the_next_clip(win, drawn, muted):
+    t = two_clips(win, 8, 3)
+    following = sorted(t.clips, key=lambda c: c.start)[1]
+    if muted:
+        win.ctl.toggle_clip_mute(following.id)
+    tl = view(win)
+    ((_x, text, _width),) = last_of_the_first_clip(tl, drawn(t))
+    assert text.endswith("…")
+    image = tl.viewport().grab().toImage()
+    scale = image.devicePixelRatio()
+    tick = QColor(image.pixel(int((tl.x_of(8.0) + 0.5) * scale), int((tl.lane_top(0) + tl.lane_h - 7) * scale)))
+    assert tick.name() == theme.LYRIC.name()                            # its full colour, with no fill over it
 
 
 def test_the_text_still_shows_once_its_clips_edge_has_scrolled_off(win, drawn):
