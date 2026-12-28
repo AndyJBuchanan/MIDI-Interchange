@@ -1,6 +1,6 @@
 # Feature: chord track
 
-Status: **agreed by the owner** (written and agreed 2026-12-26): the six questions, then the rest, its readings and known gaps included. A fresh session then reviewed it for missing cases, and the owner agreed what to do about each on 27 December. Nothing is built. It replaces the December plan, which is still in git (`git show 928922a:docs/plans/0.6.0/chord-track.md`) and lists the usual chord spellings and what each c34 project holds.
+Status: **agreed by the owner** (written and agreed 2026-12-26): the six questions, then the rest, its readings and known gaps included. A fresh session then reviewed it for missing cases, and the owner agreed what to do about each on 27 December. **Built so far (28 December):** part 1 is merged. In part 2, the owner has tried the rough version ("This actually all seems fine") and mirror mode ("Works fine"). What's left is under [Part 2](#part-2-featurechord-lanes). It replaces the December plan, which is still in git (`git show 928922a:docs/plans/0.6.0/chord-track.md`) and lists the usual chord spellings and what each c34 project holds.
 
 It is written from the [findings](../../investigation/CHORD_TRACK_FINDINGS.md), which the owner finished reviewing on 26 December. Don't use the abandoned `feature/chord-track` except to read it (`git show 8081677:<file>`).
 
@@ -58,7 +58,8 @@ Everything else about a clip stays as it is today. The events in a clip are neve
 
 - Fixed violet, a **CHORDS** tag on the header, and no colour choice. The track's own colour returns when it's untagged. *Agreed 6 Dec.*
 - Chord tracks are always at the top, in the window and in exports. Untagging returns a track to its old place. *Agreed 6 Dec.* A track with no old place goes to its position in the Cubase project, or else to the end; a place past the end means the end. *Agreed 27 Dec.* They can be reordered among themselves. *Agreed 26 Dec, Q12.*
-- The lane shows a box for each chord with its name. When block chords are exported, it shows the notes with a small name above each. *Agreed 6 Dec.* **Both** looks the same as block chords. *Agreed 27 Dec.*
+- The lane shows a box for each chord with its name. When block chords are exported, it shows the notes with the name above them. *Agreed 6 Dec.* **Both** looks the same as block chords. *Agreed 27 Dec.*
+- **While block chords are exported,** each chord has a faint violet box, with its name in a stronger band at the top and the notes under it. *Agreed 28 Dec ("Mock-up B"), from pictures,* after the owner found this view "less well defined than the marker event view". Built.
 - Two chords at one position share a box: "D + G", or "D ×2" for the same one twice. *Agreed 26 Dec, Q6.*
 - A chord track's names leave the marker row. *Agreed 6 Dec.*
 
@@ -165,8 +166,9 @@ If a new chord track went to the top during the drag, every lane would shift und
 | **Save separate files** | As any track | Reading |
 | **Trim silence** | Block chords count as content. Names alone don't, but a range holding only names keeps its full length, one under a held chord included. That is a change: such a range is removed today | Reading. Held chord: agreed 27 Dec |
 | **Simplify CC data, Omnivocal lyrics** | No effect | Reading |
-| **Mirror mode** | The tag and export choice can be changed, and carry over each save. A Cubase chord track is tagged again each time. Clip edits stay blocked. If a tagged track comes back with notes on it, it returns as an ordinary track, and the status bar says so | Agreed 6 and 9 Dec. With notes: agreed 26 Dec, plan Q3 |
+| **Mirror mode** | The tag and export choice can be changed, and carry over each save. A Cubase chord track is tagged each time, unless the user has untagged it. Clip edits stay blocked. If a tagged track comes back with notes on it, it returns as an ordinary track, and the status bar says so | Agreed 6 and 9 Dec. With notes: agreed 26 Dec, plan Q3 |
 | | The same if it comes back with controllers, SysEx or lyrics. Falling below 75% chord names doesn't untag it | Agreed 27 Dec |
+| | **An untag lasts** over saves, until the user tags the track again or stops mirroring. It replaces "tagged again each time" | Agreed 28 Dec ("Yes, make it last"), after trying it |
 | | The unmute counts as the user's own setting, so a save in Cubase doesn't mute the chord track again. **Follow File's Mute/Solo** and **Sync Mutes to File** put Cubase's mute back | Agreed 27 Dec. Sync: reading |
 | | Its last chord is made longer again after every save | Agreed 27 Dec |
 | | Chord tracks are paired first, with the file's tracks that could be chord tracks. Otherwise a notes track and a chord track of the same name swap places, and with them the tag, colour, channel, mute and range settings | Agreed 27 Dec |
@@ -218,7 +220,7 @@ Keys are ignored during a clip drag in this version too, as undo is part of what
 
 **Then stop.** If the owner finds the editing wrong, it goes back to this plan, not to patches.
 
-**Then the rest, mirror mode first:** then drops, end to end, reordering, greyed items and their reasons, the status bar counts, and the documents.
+**Then the rest, mirror mode first** (built 28 December)**:** then drops, end to end, reordering, greyed items and their reasons, the status bar counts, and the documents.
 
 **Mirror mode matters most here.** The owner, 27 Dec: "Mirroring can wait until after the rough version, but don't forget, Mirroring is likely when the feature will be most useful". So the feature isn't finished without it: while mirroring, a Cubase chord track arrives tagged, any track that qualifies can be tagged, and both the tag and the export choice survive each save. **Reading:** that is why it comes first after the rough version, and the owner tries it on real mirrored projects before the feature merges.
 
@@ -253,7 +255,7 @@ The first build passed 1,422 tests and still failed in use, so the owner's free 
 - **Both:** two tracks, and neither in a range that leaves the chord track out.
 - **Silence:** chords shorter than the song, a joined range without the chord track, an X with a chord, and Trim silence and Save Track Ranges with a held chord and with only an X.
 - **The last chord again:** after a drop, the same drop twice, and a mirror save; with a trimmed clip, a close next clip, and a session from before version 8.
-- **Mirror mode:** the tag and export choice after several saves; a Cubase chord track arriving tagged and unmuted, and staying unmuted over saves; a notes track and a chord track of the same name; and a track that comes back with notes, controllers, SysEx or lyrics.
+- **Mirror mode:** the tag and export choice after several saves; an untag that lasts over them; a Cubase chord track arriving tagged and unmuted, and staying unmuted over saves; a notes track and a chord track of the same name; and a track that comes back with notes, controllers, SysEx or lyrics.
 - **Keys during a drag:** M, Delete, Undo and Redo, on an ordinary track and a chord track.
 - **Cubase projects:** separate marker tracks and their cycle markers, scales, only chords, only scales, every MIDI track disabled, the count of muted chords, and a damaged chord.
 - **Sessions:** version 8 saved and reopened, and version 7 refused.

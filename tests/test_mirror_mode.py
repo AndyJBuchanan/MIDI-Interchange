@@ -911,8 +911,8 @@ def test_the_track_menu_offers_only_what_stays_allowed(mirrored):
     bass = mirrored.ctl.ws.tracks[0]
     m = QMenu()
     assert w._add_track_actions(m, bass.id)
-    assert action_texts(m) == ["Follow File's Mute/Solo", 'Save This Track…', 'Save Track Ranges (concatenated)…',
-                               'Source Info…']
+    assert action_texts(m) == ["Follow File's Mute/Solo", 'Chord Track', 'Save This Track…',
+                               'Save Track Ranges (concatenated)…', 'Source Info…']
     for banned in ('Mute', 'Rename', 'Move Up', 'Move Down', 'Merge Into', "Use This Track's Tempo Map", 'Remove Track'):
         assert banned not in action_texts(m)
 

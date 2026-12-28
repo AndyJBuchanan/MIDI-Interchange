@@ -651,7 +651,7 @@ def test_mirroring_the_handle_and_both_items_work_and_a_save_mid_drag_waits(mirr
     menu.close()
     assert texts(menu) == MIRROR_ITEMS
     action(menu, SAVE).trigger()
-    action(menu, MIRROR_ITEMS[2]).trigger()
+    action(menu, MIRROR_ITEMS[-2]).trigger()
     assert saves.files == ["Bass - Verse.mid", "Bass.mid"] and len(ctl._undo) == undo
 
 
@@ -671,7 +671,7 @@ def test_mirroring_a_save_under_the_open_menu_that_removes_or_empties_the_track(
     w, ctl = mirrored.win, mirrored.ctl
     add(w, 0, 2)
     menu = open_menu(w, "Bass")
-    assert action(menu, SAVE).isEnabled() and action(menu, MIRROR_ITEMS[2]).isEnabled()
+    assert action(menu, SAVE).isEnabled() and action(menu, MIRROR_ITEMS[-2]).isEnabled()
     mirrored.saved(song(Keys=60))
     if left == "empty":                                     # the track is there, with a muted clip
         mirrored.saved(song(Bass=40, Keys=60))
@@ -681,7 +681,7 @@ def test_mirroring_a_save_under_the_open_menu_that_removes_or_empties_the_track(
         bass.clips[0].muted = True
     deliver_deletes()
     menu.close()
-    for item, message in ((SAVE, EMPTY), (MIRROR_ITEMS[2], NOT_IN_RANGES)):
+    for item, message in ((SAVE, EMPTY), (MIRROR_ITEMS[-2], NOT_IN_RANGES)):
         w.statusBar().clearMessage()
         action(menu, item).trigger()
         assert status(w) == (message if left else GONE)

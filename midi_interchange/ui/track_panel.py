@@ -249,7 +249,7 @@ class TrackHeader(QFrame):
         self.solo_btn.setToolTip(("Solo; Alt/Option-click: exclusive solo" + ("\n" + note if note else "")))
         self.color_btn.setText("" if track.export_channel is None else str(track.export_channel))
         channel_label = "Original channels" if track.export_channel is None else f"Export MIDI channel {track.export_channel}"
-        holds = "mute/solo, save and source info" if self.ctl.mirroring else ("export MIDI channel and track actions" if track.is_chords
+        holds = "mute/solo, chord track, save and source info" if self.ctl.mirroring else ("export MIDI channel and track actions" if track.is_chords
                                                                   else "colour, export MIDI channel and track actions")
         self.color_btn.setToolTip(f"Track menu: {holds}\n{channel_label}")
         color = theme.track_color(track)

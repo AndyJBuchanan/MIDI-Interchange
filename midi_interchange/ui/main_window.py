@@ -911,8 +911,12 @@ class MainWindow(QMainWindow):
         n = counts["tracks"]
         shown = "no importable tracks" if not self.ctl.ws.tracks else \
             f"{n} track{'s' if n != 1 else ''}"
+        ordinary = "".join(f". “{name}” is an ordinary track again: it came back with {what}"
+                           for name, what in counts.get("untagged", ()))
+        if ordinary:
+            self._mirror_log_write(f"{_wall()} {ordinary.removeprefix(". ")}")
         self.statusBar().showMessage(f"Mirror: {self._mirror_name()} re-imported at {stamp}: "
-                                     f"{shown}" + (f" ({detail})" if detail else ""), 10000)
+                                     f"{shown}" + (f" ({detail})" if detail else "") + ordinary, 10000)
         self._update_mirror_banner()
 
     def _mirror_unchanged(self) -> None:
@@ -1055,6 +1059,8 @@ class MainWindow(QMainWindow):
         if self.ctl.mirroring:          # only what stays allowed
             follow = m.addAction("Follow File's Mute/Solo", lambda: self.ctl.sync_mutes(track_id))
             follow.setEnabled(self.ctl.ms_differs(track_id))
+            m.addSeparator()
+            self._add_chord_actions(m, t)
             m.addSeparator()
             self._add_track_saves(m, track_id)
             m.addAction("Source Info…", lambda: self._source_info(track_id))

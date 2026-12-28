@@ -333,18 +333,24 @@ def name_for_export(msg: Msg) -> str:
     return msg.text if plain == shown else meta_text(plain)
 
 
-def content_problem(clips: Iterable[Clip]) -> str | None:
-    """What in these clips keeps them off a chord track, or None. Everything in
-    them counts, whether trimmed away or muted. Any text or information event is
-    welcome but a lyric."""
+def unwelcome(clips: Iterable[Clip]) -> str | None:
+    """What in these clips keeps them off a chord track ("notes"), or None.
+    Everything in them counts, whether trimmed away or muted. Any text or
+    information event is welcome but a lyric."""
     for clip in clips:
         for ev in clip.events:
             m = ev.msg
             what = ("notes" if is_note_on(m) or is_note_off(m) else "lyrics" if m.type == "lyrics"
                     else "SysEx" if m.type == "sysex" else None if m.is_meta else "controllers")
             if what:
-                return f"This track has {what}. A chord track holds only markers or text"
+                return what
     return None
+
+
+def content_problem(clips: Iterable[Clip]) -> str | None:
+    """``unwelcome``, as a message."""
+    what = unwelcome(clips)
+    return f"This track has {what}. A chord track holds only markers or text" if what else None
 
 
 def names_problem(clips: Iterable[Clip]) -> str | None:

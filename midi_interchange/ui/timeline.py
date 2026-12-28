@@ -835,8 +835,9 @@ class Timeline(QAbstractScrollArea):
 
     def _paint_chords(self, p: QPainter, track: Track, spans: list[chords.Span], lay: TrackLayout, base: QColor,
                       enabled: bool, w: int) -> None:
-        """A chord clip's names in boxes or, when block chords are exported, its notes with the names
-        above them. An X is dimmed, as it plays nothing. In a lane too low for both, the names win."""
+        """A box for each chord, with its name. When block chords are exported the box is fainter, with
+        the name in a band at its top and the notes under it. An X is dimmed, as it plays nothing. In a
+        lane too low for both, the names win."""
         p.setFont(self.font_small)
         fm = QFontMetrics(self.font_small)
         name_h = fm.height()
@@ -851,18 +852,26 @@ class Timeline(QAbstractScrollArea):
                 break
             box = QRectF(x0 + 1, lay.note_top, max(x1 - x0 - 2, 1), lay.note_h)
             sounds = bool(span.chords)
+            fill = QColor(base if sounds else theme.DISABLED)
+            fill.setAlpha((120 if sounds else 50) if enabled else 40)
+            p.setPen(Qt.NoPen)
             if as_notes:
+                faint = QColor(fill)
+                faint.setAlpha(fill.alpha() // 2)
+                p.setBrush(faint)
+                p.drawRoundedRect(box, 2, 2)
+                p.setBrush(fill)
+                p.drawRoundedRect(QRectF(box.left(), box.top(), box.width(), name_h), 2, 2)
                 note = base.lighter(135) if enabled else QColor(base)
                 note.setAlpha(230 if enabled else 110)
+                inset = 1 if box.width() > 4 else 0
                 for pitch in chords.voicing(span.chords):
-                    p.fillRect(QRectF(box.left(), y_base + (CHORD_PITCHES[1] - pitch) * row, box.width(), draw_h), note)
+                    p.fillRect(QRectF(box.left() + inset, y_base + (CHORD_PITCHES[1] - pitch) * row,
+                                      box.width() - 2 * inset, draw_h), note)
             else:
-                fill = QColor(base if sounds else theme.DISABLED)
-                fill.setAlpha((120 if sounds else 50) if enabled else 40)
-                p.setPen(Qt.NoPen)
                 p.setBrush(fill)
                 p.drawRoundedRect(box, 2, 2)
-            left = max(box.left(), 0) + (1 if as_notes else 4)          # a long chord's name stays in view
+            left = max(box.left(), 0) + 4                               # a long chord's name stays in view
             name = fm.elidedText(span.label, Qt.ElideRight, int(box.right() - left - 1))
             if name and name != "…":
                 p.setPen(theme.TEXT if enabled and sounds else theme.TEXT_DIM)

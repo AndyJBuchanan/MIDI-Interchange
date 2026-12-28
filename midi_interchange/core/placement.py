@@ -25,6 +25,8 @@ Rules (agreed 2026-11-09, modelled on Cubase/Reason):
   full extents instead). Partial overlaps are kept and tinted. Clips added by the same drop are never replaced.
 * A file never joins a chord track yet, whatever its name: a track that would
   have joined one joins an ordinary track of that name, or becomes a new track.
+  A Cubase project's own chord track never joins anything: it is always a new
+  track, and end to end it isn't lined up with the other files' tracks.
 * Dropped anywhere else: every imported track becomes a new track (the way to
   avoid matching).
 * Several *files* may be laid end to end (revised 2026-11-10): each file starts
@@ -152,13 +154,15 @@ def plan_drop(ws: Workspace, files: list[tuple[Source, list[Track]]], placement:
     run_len = 0
     for src, tracks in files:
         names = [t.name for t in tracks]
+        dests: list[Dest] = [None] * len(tracks)
+        free = [i for i, t in enumerate(tracks) if not t.is_chords]         # a file's own chord track is always new
         if matching:
-            dests: list[Dest] = list(_assign(existing, target, names, src.song, song_of))
+            for i, dest in zip(free, _assign(existing, target, [names[i] for i in free], src.song, song_of)):
+                dests[i] = dest
         elif placement.end_to_end:
-            dests = [i if i < run_len else None for i in range(len(tracks))]
-            run_len = max(run_len, len(tracks))
-        else:
-            dests = [None] * len(tracks)
+            for place, i in enumerate(free[:run_len]):
+                dests[i] = place
+            run_len = max(run_len, len(free))
         by_song = [isinstance(d, Track) and not names_match(d, n) for d, n in zip(dests, names)]
         for d, song_only in zip(dests, by_song):
             if song_only:
@@ -176,7 +180,8 @@ def plan_drop(ws: Workspace, files: list[tuple[Source, list[Track]]], placement:
         detail.append(f"the track's song title is {quoted(tsongs)}" if tsongs else "the track has no song title")
         plan.no_match = f"nothing matches “{target.name}” ({'; '.join(detail)})"
     elif matching and not plan.onto():
-        plan.no_match = f"“{target.name}” is a chord track, which a file can't join yet"
+        plan.no_match = (f"“{target.name}” is a chord track, which a file can't join yet" if target.is_chords
+                         else f"a project's chord track can't join “{target.name}”")
     return plan
 
 
@@ -225,7 +230,7 @@ def place_imports(ws: Workspace, parsed: list[tuple[Source, list[Track]]],
                 dest = run[dest]
             else:
                 fresh.append(t)
-                if placement.end_to_end:
+                if placement.end_to_end and not t.is_chords:
                     run.append(t)
                 continue
             dest.clips.extend(t.clips)

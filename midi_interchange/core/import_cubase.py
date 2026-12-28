@@ -360,7 +360,7 @@ def _text_track(name: str, kind: str, rows: list[tuple[F, str]], end: F, sid: st
 def _meta_tracks(wk: cf.Walker, versions: list[cf.Obj], tempo_map: TempoMap, music_end: F, sid: str,
                  warn) -> list[Track]:
     """The marker tracks, each with its own name, and each chord track as a
-    marker track of chord names with a text track of its scales beside it, in
+    chord track of marker names with a text track of its scales beside it, in
     the project's track order.
 
     A marker clip ends on its last marker. A chord lasts until the next, and
@@ -383,6 +383,7 @@ def _meta_tracks(wk: cf.Walker, versions: list[cf.Obj], tempo_map: TempoMap, mus
         made = []
         if ct.chords:
             made.append(_text_track(ct.name, 'marker', ct.chords, end, sid, ct.muted))
+            made[0].is_chords = True            # it arrives as a chord track, unmuted (Workspace.tag_arrivals)
         if ct.scales:
             made.append(_text_track(f'{ct.name} (scales)', 'text', ct.scales, end, sid, ct.muted))
         found.append((ct.tag_at, made))

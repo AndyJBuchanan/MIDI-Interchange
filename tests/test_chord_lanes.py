@@ -185,15 +185,16 @@ def test_untagging_leaves_the_mute_and_tagging_leaves_solos(win, muted):
     assert ctl.ws.track(tid).muted == muted
 
 
-def test_a_cubase_chord_track_that_arrives_muted(win):
+def test_a_cubase_chord_track_muted_there_arrives_tagged_and_unmuted(win):
     path = SAMPLES / "project-cubase-phases/Tier 4/Cubase 16/c34m.cpr"
     win.ctl.import_payloads([payload_from_path(str(path))])
     chord, scales = by(win, "Chord Track"), by(win, "Chord Track (scales)")
-    assert chord.muted and scales.muted
-    win.ctl.set_chord_track(chord.id, True)
-    assert not chord.muted and scales.muted
+    assert chord.is_chords and not chord.muted and scales.muted and not scales.is_chords
+    assert win.ctl.ws.tracks[0] is chord                # above the tracks that were here
     exported = [t.name for r in win.ctl.build_exports() for t in r.midi.tracks]
     assert "Chord Track" in exported and "Chord Track (scales)" not in exported
+    win.ctl.undo()
+    assert order(win) == ["Bass", "Keys"]               # one step for the whole import
 
 
 def test_the_colour_is_fixed_and_the_tracks_own_returns(cw):
@@ -244,18 +245,6 @@ def test_a_track_whose_clips_overlap_or_with_too_few_names_is_greyed(win):
     assert state(win) == before and stacks(win) == undo
     ctl.import_payloads([names_file({0: "C", 1: "Verse", 2: "F"}, 4, "Few", "f.mid")])
     assert "Only 2 of 3" in menu_item(track_menu(win, "Few"), "Chord Track").toolTip()
-
-
-def test_unavailable_while_mirroring(cw):
-    t = by(cw, "Chords")
-    cw.ctl.mirroring = True
-    try:
-        assert "Chord Track" not in [a.text() for a in track_menu(cw, "Chords").actions()]
-        cw.ctl.set_chord_track(t.id, False)
-        cw.ctl.set_chord_export(t.id, "both")
-        assert t.is_chords and t.chord_export == "markers"
-    finally:
-        cw.ctl.mirroring = False
 
 
 # -- the last chord ----------------------------------------------------------------
@@ -715,6 +704,29 @@ def test_the_lane_shows_boxes_or_notes(cw):
     cw.ctl.set_chord_export(by(cw, "Chords").id, "both")
     both = grab(cw, "Chords")
     assert [both(3, dy).name() for dy in column] == [notes(3, dy).name() for dy in column]
+
+
+def test_block_chords_have_a_box_each_with_the_name_in_a_band(win):
+    """So it shows where one chord ends and the next starts, as the boxes of the names do."""
+    tl = win.timeline
+    t = tag(win, names_file({0: "C", 4: "F", 8: "X"}, 12))
+    win.ctl.set_chord_export(t.id, "blocks")
+    tl.set_lane_height(120)
+    lay = tl.track_layout(t)
+    band, under = round(lay.note_top) + 4, round(lay.note_top + lay.note_h) - 2     # clear of the notes
+    at = grab(win, t.name)
+    edge = 4 - 0.5 / tl.ppb                                         # between the C's box and the F's
+    violet = lambda c: c.blue() - c.green()
+    for dy in (band, under):
+        assert at(3, dy) == at(7, dy)
+        assert violet(at(3, dy)) > violet(at(edge, dy)) + 5         # a gap between the chords
+        assert violet(at(3, dy)) > violet(at(11, dy)) + 5           # an X is dimmed
+    assert violet(at(3, band)) > violet(at(3, under)) + 10          # the name's band is the stronger
+    tl.set_lane_height(30)                                          # too low for notes: the names' boxes
+    low = grab(win, t.name)
+    win.ctl.set_chord_export(t.id, "markers")
+    names = grab(win, t.name)
+    assert [low(3, dy) for dy in range(4, 24)] == [names(3, dy) for dy in range(4, 24)]
 
 
 def test_the_drag_handle_says_when_there_are_no_block_chords(win):

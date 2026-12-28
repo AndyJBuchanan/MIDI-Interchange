@@ -164,6 +164,8 @@ class Track:
     # None follows the view's choice, "none" shows nothing, otherwise a key ("cc7", "pb", "at").
     controller: str | None = None
     # Chord tracks (core/chords.py). ``color`` stays the track's own, for when it is untagged.
+    # A reader sets ``is_chords`` on a project's own chord track, with the mute it has there;
+    # Workspace.tag_arrivals then makes it one here.
     is_chords: bool = False
     chord_export: str = "markers"       # one of chords.EXPORTS
     chord_place: int | None = None      # its place in the track list before it was tagged (Workspace.tag_chords)
@@ -289,10 +291,22 @@ class Workspace:
         """Why the track can't be tagged as a chord track, or None when it can."""
         if problem := chords.content_problem(track.clips) or chords.names_problem(track.clips):
             return problem
-        for i, a in enumerate(track.clips):
-            if any(a.start < b.end and b.start < a.end for b in track.clips[i + 1:]):
-                return "The clips on this track overlap, and clips on a chord track can't"
+        if self.clips_overlap(track):
+            return "The clips on this track overlap, and clips on a chord track can't"
         return None
+
+    @staticmethod
+    def clips_overlap(track: Track) -> bool:
+        return any(a.start < b.end and b.start < a.end
+                   for i, a in enumerate(track.clips) for b in track.clips[i + 1:])
+
+    def tracks_in_place(self) -> list[Track]:
+        """The tracks as they would be with every chord track back in its old place (without one: last)."""
+        order = [t for t in self.tracks if not t.is_chords]
+        chord_tracks = [t for t in self.tracks if t.is_chords]
+        for t in sorted((t for t in chord_tracks if t.chord_place is not None), key=lambda t: t.chord_place):
+            order.insert(t.chord_place, t)
+        return order + [t for t in chord_tracks if t.chord_place is None]
 
     def tag_chords(self, track_id: str) -> None:
         """Make a track a chord track. Its last chord gets a length, and it goes
@@ -303,17 +317,21 @@ class Workspace:
         track = self.track(track_id)
         if track is None or track.is_chords:
             return
-        order = [t for t in self.tracks if not t.is_chords]
-        for t in sorted((t for t in self.tracks if t.is_chords and t.chord_place is not None),
-                        key=lambda t: t.chord_place):
-            order.insert(t.chord_place, t)
-        track.chord_place = order.index(track)
+        track.chord_place = next(i for i, t in enumerate(self.tracks_in_place()) if t is track)
         track.is_chords = True
         for clip in track.clips:
             self.extend_last_chord(track, clip)
         self.order_tracks()
         track.muted = False
         self.sync_ranges()
+
+    def tag_arrivals(self, tracks: list[Track]) -> None:
+        """Tag the tracks just added that their file says are chord tracks."""
+        arrived = [t for t in tracks if t.is_chords]
+        for t in arrived:
+            t.is_chords = False
+        for t in arrived:
+            self.tag_chords(t.id)
 
     def untag_chords(self, track_id: str) -> None:
         """Make a chord track ordinary again, back in its old place. Without one,
@@ -394,6 +412,7 @@ class Workspace:
             self._add_track(t)
             if preserve_track_state:
                 t.muted, t.soloed = muted, soloed
+        self.tag_arrivals(tracks)
         self.sync_ranges()
         if not source.tempo_map.is_empty:
             if self.tempo_source_id is None:

@@ -17,7 +17,7 @@ from midi_interchange.ui.track_panel import BOX_MIN_LANE, CONTROL_GAP, BOX_W, ch
 
 ITEMS = ['', 'More colours…', 'Export MIDI channel', 'Rename', 'Merge Into', 'Chord Track', "Use This Track's Tempo Map",
          'Save This Track…', 'Save Track Ranges (concatenated)…', 'Source Info…', 'Remove Track']
-MIRROR_ITEMS = ["Follow File's Mute/Solo", 'Save This Track…', 'Save Track Ranges (concatenated)…', 'Source Info…']
+MIRROR_ITEMS = ["Follow File's Mute/Solo", 'Chord Track', 'Save This Track…', 'Save Track Ranges (concatenated)…', 'Source Info…']
 
 
 def texts(menu):
@@ -324,7 +324,7 @@ def test_mirroring_the_pop_up_has_only_the_allowed_items(mirrored):
     w = mirrored.win
     h = header(w, 'Bass')
     assert h.color_btn.isEnabled()
-    assert h.color_btn.toolTip() == 'Track menu: mute/solo, save and source info\nOriginal channels'
+    assert h.color_btn.toolTip() == 'Track menu: mute/solo, chord track, save and source info\nOriginal channels'
     menu = open_menu(w, 'Bass')
     assert texts(menu) == MIRROR_ITEMS
     assert not action(menu, "Follow File's Mute/Solo").isEnabled()
