@@ -28,7 +28,7 @@ from midi_interchange.core.import_cubase import import_cubase  # noqa: E402
 from midi_interchange.core.import_result import ImportResult  # noqa: E402
 from midi_interchange.core.import_smf import import_smf_bytes  # noqa: E402
 from midi_interchange.core.mirror import carry_over, file_state_of  # noqa: E402
-from midi_interchange.core.placement import Placement, assign_tracks, place_imports, plan_drop, track_songs  # noqa: E402
+from midi_interchange.core.placement import Placement, assign_tracks, place_imports, track_songs  # noqa: E402
 from midi_interchange.core.ranges import Range  # noqa: E402
 
 PPQ = 480
@@ -93,37 +93,6 @@ def test_a_projects_chord_track_arrives_tagged_unmuted_and_on_top(name):
 
 def test_ordinary_marker_tracks_of_chord_names_arrive_untagged():
     assert not any(t.is_chords for t in Mirror(cubase("c35-markers")).ws.tracks)
-
-
-@pytest.mark.parametrize("tag_it", [False, True])
-def test_a_dropped_chord_track_joins_nothing(tag_it):
-    """Not an ordinary track of its name, nor a chord track, while the file's other tracks join theirs."""
-    ws = Workspace()
-    place_imports(ws, [result(midi(tune("MIDI 01"), names_track({0: "C", 4: "F"}, CT)))], Placement())
-    here = next(t for t in ws.tracks if t.name == CT)
-    if tag_it:
-        ws.tag_chords(here.id)
-    plan = plan_drop(ws, [cubase("c34")], Placement(F(0), here.id))
-    assert plan.onto() == [] and plan.new_names == [CT, SCALES] and f"“{CT}”" in plan.no_match
-    assert ("is a chord track" in plan.no_match) == tag_it
-    target = next(t for t in ws.tracks if t.name == "MIDI 01")
-    for _ in range(2):
-        place_imports(ws, [cubase("c35-chords")], Placement(F(16), target.id))
-    assert len(here.clips) == 1 and len([t for t in ws.tracks if t.name == "MIDI 01"]) == 1
-    made = [t for t in ws.tracks if t.name == CT and t is not here]
-    assert [(t.is_chords, t.muted, len(t.clips)) for t in made] == [(True, False, 1)] * 2
-    assert [t.is_chords for t in ws.tracks] == sorted((t.is_chords for t in ws.tracks), reverse=True)
-
-
-def test_end_to_end_a_projects_chord_track_never_shares_a_track():
-    """c34 is a chord track and its scales; the notes in the next files must not land on the chords."""
-    for files in permutations(("c34", "c35-chords", "notes")):
-        ws = Workspace()
-        place_imports(ws, [cubase(f) if f != "notes" else result(midi(tune("Lead"), tune("Pad"))) for f in files],
-                      Placement(end_to_end=True))
-        tagged = [t for t in ws.tracks if t.is_chords]
-        assert len(tagged) == 2 and all(len(t.clips) == 1 and not chords.unwelcome(t.clips) for t in tagged)
-        assert ws.tracks[:2] == tagged
 
 
 # -- over several saves ------------------------------------------------------------

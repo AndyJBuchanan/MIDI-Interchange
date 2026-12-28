@@ -352,15 +352,16 @@ class Workspace:
         """Chord tracks come first. The order is otherwise kept."""
         self.tracks.sort(key=lambda t: not t.is_chords)
 
-    def extend_last_chord(self, track: Track, clip: Clip) -> None:
+    def extend_last_chord(self, track: Track, clip: Clip, source: Source | None = None) -> None:
         """Give a clip that ends on its last chord name, as a marker file does,
         the rest of the song, or one bar when nothing in its file is later. The
         whole clip is made longer; one that wasn't trimmed shows it, up to the
-        next clip on the chord track."""
+        next clip on the chord track. ``source``: the clip's, when it isn't in
+        the workspace yet."""
         last = chords.last_name_time(clip)
         if last is None or last < clip.length:
             return
-        source = self.source(clip.source_id or track.source_id)
+        source = source or self.source(clip.source_id or track.source_id)
         end = source.song_length if source is not None else None
         if end is None:                         # an older session: what is left of the file's other clips
             end = max((c.full_end - clip.offset for t in self.tracks for c in t.clips

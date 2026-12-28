@@ -604,20 +604,17 @@ class MainWindow(QMainWindow):
         many = f"{n_files} files" if n_files > 1 else ""
         if pl.target_track_id and self._drag_parsed is None:
             tgt = self.ctl.ws.track(pl.target_track_id)
-            if tgt.is_chords:
-                label = f"New track(s) at {bbt}, or onto other tracks if the names match: a file can't join a chord track yet"
-                lane = None
-            else:
-                label = f"Onto “{tgt.name}” (and other tracks) at {bbt} if the names match, else new track(s)"
+            fit = " and the chords fit" if tgt.is_chords else ""
+            label = f"Onto “{tgt.name}” (and other tracks) at {bbt} if the names match{fit}, else new track(s)"
         else:
             plan = plan_drop(self.ctl.ws, self._drag_parsed or [], pl)
             onto = plan.onto()
             if onto:
-                if plan.target not in onto:         # over a chord track, which the file's tracks can't join
+                if plan.target not in onto:         # its own track of the file can't join it, but others join theirs
                     lane = self.ctl.ws.tracks.index(onto[0])
                 label = f"Onto {quoted(t.name for t in onto)} at {bbt}"
                 if plan.new_names:
-                    label += f", {len(plan.new_names)} new track(s)"
+                    label += f", {len(plan.new_names)} new track(s)" + (f": {plan.overlap}" if plan.overlap else "")
             else:
                 label = f"New track(s) at {bbt}" + (f": {plan.no_match}" if plan.no_match else "")
                 lane = None

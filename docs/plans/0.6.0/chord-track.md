@@ -220,7 +220,7 @@ Keys are ignored during a clip drag in this version too, as undo is part of what
 
 **Then stop.** If the owner finds the editing wrong, it goes back to this plan, not to patches.
 
-**Then the rest, mirror mode first** (built 28 December)**:** then drops, end to end, reordering, greyed items and their reasons, the status bar counts, and the documents.
+**Then the rest, mirror mode first:** then drops, end to end, reordering, greyed items and their reasons, the status bar counts, and the documents. *Built 28 December:* mirror mode, drops and end to end. The owner has tried them all (drops and end to end: "Works").
 
 **Mirror mode matters most here.** The owner, 27 Dec: "Mirroring can wait until after the rough version, but don't forget, Mirroring is likely when the feature will be most useful". So the feature isn't finished without it: while mirroring, a Cubase chord track arrives tagged, any track that qualifies can be tagged, and both the tag and the export choice survive each save. **Reading:** that is why it comes first after the rough version, and the owner tries it on real mirrored projects before the feature merges.
 

@@ -21,7 +21,7 @@ from test_chord_export import marks  # noqa: E402
 from test_ui_assembly import app, win  # noqa: E402,F401
 
 from midi_interchange.core import chords  # noqa: E402
-from midi_interchange.core.placement import Placement, plan_drop  # noqa: E402
+from midi_interchange.core.placement import Placement  # noqa: E402
 from midi_interchange.interchange.payload import Payload  # noqa: E402
 from midi_interchange.interchange.readers import payload_from_path, read_payload  # noqa: E402
 from midi_interchange.ui import theme  # noqa: E402
@@ -544,22 +544,26 @@ def test_keys_wait_during_an_edge_drag(cw, name, end):
 
 # -- drops -------------------------------------------------------------------------
 
-def test_a_file_never_joins_a_chord_track(cw):
+def test_a_file_dropped_on_a_chord_track(cw):
+    """One undo step each, and the status bar says what became of the chords."""
     ctl = cw.ctl
     again = names_file({0: "Dm"}, 4, bass=4)
     low = tag_free(ctl, again)
-    ctl.import_payloads([again], Placement(F(16), by(cw, "Chords").id))
-    assert places(cw, "Chords")[0] == (0, 12) and len(by(cw, "Chords").clips) == 1
-    assert [t.name for t in ctl.ws.tracks].count("Chords") == 2     # a new, ordinary one
-    assert len(low().clips) == 2                                    # and its other track joined by name
-    ordinary = [t for t in ctl.ws.tracks if t.name == "Chords" and not t.is_chords][0]
-    ctl.import_payloads([again], Placement(F(24), by(cw, "Chords").id))
-    assert len(ordinary.clips) + len([t for t in ctl.ws.tracks if t.id == ordinary.id][0].clips) == 4
-    only = names_file({0: "Dm"}, 4, "More")
-    plan = plan_drop(ctl.ws, [read_payload(only)], Placement(F(0), by(cw, "More").id))
-    assert plan.new_names == ["More"] and "chord track" in plan.no_match
-    ctl.import_payloads([only])
-    assert [t.is_chords for t in ctl.ws.tracks] == sorted((t.is_chords for t in ctl.ws.tracks), reverse=True)
+    drops = [(16, [(0, 12), (16, 20)], "2 onto existing “Chords”, “Low”"),
+             (16, [(0, 12), (16, 20)], "replacing 2 identical clip(s)"),
+             (8, [(0, 12), (16, 20)], "a new chord track because the chords would overlap those on “Chords”")]
+    for i, (time, chords_at, words) in enumerate(drops):
+        before, undo = state(cw), len(ctl._undo)
+        chord = by(cw, "Chords").id
+        ctl.import_payloads([again], Placement(F(time), chord))
+        assert places(cw, "Chords") == chords_at and words in cw.said[-1] and len(ctl._undo) == undo + 1
+        after = state(cw)
+        ctl.undo()
+        assert state(cw) == before
+        ctl.redo()
+        assert state(cw) == after
+    assert len(low().clips) == 3
+    assert [(t.name, t.is_chords) for t in ctl.ws.tracks][:3] == [("Chords", True), ("More", True), ("Chords", True)]
 
 
 def tag_free(ctl, payload):
@@ -571,16 +575,31 @@ def tag_free(ctl, payload):
     return lambda: ctl.ws.track(tid)
 
 
-@pytest.mark.parametrize("parsed", [True, False])
-def test_the_drop_label_over_a_chord_track(cw, parsed):
-    only = names_file({0: "Dm"}, 4, "More")
+@pytest.mark.parametrize("names, beat, on_lane, words", [
+    ({0: "Dm"}, 8, True, "Onto “More” at 3.1"),
+    ({0: "Dm"}, 1, False, "New track(s) at 1.2.000: the chords would overlap those on “More”"),
+    ({0: "Verse"}, 8, False, "“More” is a chord track, and the file's “More” has too few chord names"),
+    (None, 8, True, "if the names match and the chords fit, else new track(s)")])
+def test_the_drop_label_over_a_chord_track(cw, names, beat, on_lane, words):
+    only = names_file(names or {0: "Dm"}, 4, "More")
     cw._drag_payloads = [only]
-    cw._drag_parsed = [read_payload(only)] if parsed else None
-    vp = cw.timeline.viewport()
-    pos = vp.mapTo(cw, at(cw, "More", 8))
+    cw._drag_parsed = [read_payload(only)] if names else None
+    pos = cw.timeline.viewport().mapTo(cw, at(cw, "More", beat))
     cw._preview_drop(pos.toPointF(), False)
     lane, _t, label = cw.timeline._drop_ind
-    assert lane is None and label.startswith("New track(s)") and "chord track" in label
+    assert lane == (order(cw).index("More") if on_lane else None) and words in label
+    cw.timeline.set_drop_indicator(None)
+
+
+def test_the_drop_label_when_only_the_other_tracks_join(cw):
+    file = names_file({0: "Dm"}, 4, bass=4)
+    tag_free(cw.ctl, file)
+    cw._drag_payloads, cw._drag_parsed = [file], [read_payload(file)]
+    cw._preview_drop(cw.timeline.viewport().mapTo(cw, at(cw, "Chords", 8)).toPointF(), False)
+    lane, _t, label = cw.timeline._drop_ind
+    assert lane == order(cw).index("Low")
+    assert label.startswith("Onto “Low”") and label.endswith(
+        ", 1 new track(s): the chords would overlap those on “Chords”")
     cw.timeline.set_drop_indicator(None)
 
 
@@ -651,12 +670,20 @@ def test_a_long_series_of_edits(cw, seed):
             lambda: ctl.delete_clip(c.id) if len(t.clips) > 1 else None,
             lambda: ctl.move_track(t.id, rng.randrange(6))])()
 
+    def dropped():
+        """The file has chords and a bass of the names here, so nothing but chords lands on a chord track."""
+        t = rng.choice([t for t in ctl.ws.tracks if t.is_chords])
+        if len(ctl.ws.tracks) < 9 and sum(len(t.clips) for t in ctl.ws.tracks) < 25:
+            names = {b: rng.choice(["C", "Am", "X"]) for b in sorted(rng.sample(range(8), 2))}
+            ctl.import_payloads([names_file(names, 8, t.name, bass=rng.choice([None, 12]))],
+                                Placement(F(rng.randrange(100), 2), t.id))
+
     for _ in range(90):
         before, undo = state(cw), stacks(cw)
         cw.said.clear()
-        rng.choice([dragged, dragged, edge, menu, menu])()
+        rng.choice([dragged, dragged, dragged, edge, edge, menu, menu, menu, dropped])()
         check(cw)
-        if any("overlap" in m or "Only clips from" in m or "reordered" in m for m in cw.said) and stacks(cw) == undo:
+        if any("can't overlap" in m or "Only clips from" in m or "reordered" in m for m in cw.said) and stacks(cw) == undo:
             assert state(cw) == before
         if len(ctl._undo) > len(undo[0]):
             assert len(ctl._undo) == len(undo[0]) + 1

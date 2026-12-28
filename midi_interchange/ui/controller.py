@@ -226,6 +226,8 @@ class Controller(QObject):
                 parts.append(f"{stats['by_song']} matched ignoring song {word} {songs}")
             if stats["no_match"]:
                 parts.append(f"new because {stats['no_match']}")
+            elif stats["overlap"]:
+                parts.append(f"a new chord track because {stats['overlap']}")
             if stats["replaced"]:
                 parts.append(f"replacing {stats['replaced']} identical clip(s)")
             if placement and placement.time:
