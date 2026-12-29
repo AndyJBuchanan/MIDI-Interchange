@@ -2,7 +2,7 @@
 
 All outstanding features and fixes, agreed or not, are listed here and only here. Each feature gets its own plan in [plans/](plans) and its own branch when it is picked up. When something is finished, remove it from this list. [APP.md](APP.md) says what the app does now, and the [release history](development/RELEASE_HISTORY.md#old-plans) says where to find old plans.
 
-Updated 2026-12-27.
+Updated 2026-12-29.
 
 ## Agreed, not started
 
@@ -29,7 +29,7 @@ Updated 2026-12-27.
 ## Suggested, not agreed
 
 - **Faults noted while writing APP.md** (2026-12-12): the fixes haven't been discussed. Update [APP.md](APP.md) when one is fixed.
-  - **New Track on a track's only clip:** it looks as if nothing happened, but the track's colour, export channel and mute are reset.
+  - **Dragging a track's only clip below the last track:** the track moves to the end, but its colour, export channel and mute are reset. The menu's **New Track** did the same, and is now greyed for a track's only clip.
   - **Empty undo step:** clicking a clip or range edge without moving it adds one.
   - **Escape doesn't cancel a clip drag** within the timeline.
   - **Restoring a trimmed clip can start it before bar 1:** this happens when the trimmed clip was moved close to bar 1. A whole export then squeezes the early events onto bar 1, some as zero-length notes. To decide: what restoring should do there.

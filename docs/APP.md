@@ -2,11 +2,11 @@
 
 What the app does now, not what is planned. Use it when planning: go down the operations and ask what each one does to the new thing.
 
-Checked on 2026-12-12 by reading the code and running parts of it headless, not by hand or in a DAW. The rows on exporting one track and on **Trim silence** were added on 2026-12-13, in the same way. Drag results with other apps come from the owner's tests.
+Checked on 2026-12-12 by reading the code and running parts of it headless, not by hand or in a DAW. The rows on exporting one track and on **Trim silence** were added on 2026-12-13, and those on chord tracks on 2026-12-29, in the same way. Drag results with other apps come from the owner's tests.
 
 If this file and the code disagree, the code shows what happens and the owner decides what should. Report the difference.
 
-Sections: [Operations](#operations) · [Rules these rely on](#rules-these-rely-on) · [Not in the app](#not-in-the-app) · [Features](#features) · [How it fits together](#how-it-fits-together) · [Terms](#terms) · [Reasons worth keeping](#reasons-worth-keeping) · [Upkeep](#upkeep)
+Sections: [Operations](#operations) (with [chord tracks](#chord-tracks)) · [Rules these rely on](#rules-these-rely-on) · [Not in the app](#not-in-the-app) · [Features](#features) · [How it fits together](#how-it-fits-together) · [Terms](#terms) · [Reasons worth keeping](#reasons-worth-keeping) · [Upkeep](#upkeep)
 
 ## Operations
 
@@ -15,7 +15,9 @@ Two things hold throughout:
 - **Nothing is linked.** A clip edit changes one clip. Clips from the same file, including a separate track of lyrics or markers, stay where they are.
 - **Everything in a clip travels with it:** notes, controllers, lyrics and markers.
 
-**Where the actions are.** A clip's menu (right-click the clip) holds clip actions only. A track's menu holds its actions, with the colour and export channel, and opens from the colour box on its header (marked with three dots) or a right-click on the header or name; a name being edited gives its text menu instead. Opening a track's menu first saves a track name, or a range's name or position, still being typed, as its own undo step. An empty part of a lane has no menu.
+A **chord track** follows these tables except where [Chord tracks](#chord-tracks) says otherwise.
+
+**Where the actions are.** A clip's menu (right-click the clip) holds clip actions only. A track's menu holds its actions, with the colour and export channel, and opens from the colour box on its header (marked with three dots) or a right-click on the header or name; a name being edited gives its text menu instead. Opening a track's menu first saves a track name, or a range's name or position, still being typed, as its own undo step. An empty part of a lane has no menu. An item that an edit would refuse is greyed, with the reason as its tooltip.
 
 ### Clips
 
@@ -27,22 +29,22 @@ Two things hold throughout:
 | **Split** | Two clips sharing the same events, each trimmed to its part, both keeping the mute. A note across the cut exports as two notes, and controller values repeat at the cut. | No change | No change |
 | **Butt** | Starts at the latest end among clips that start before it on the track, so it can move later as well as earlier. Later clips don't follow. | No change | No change |
 | **Restore full clip** | Both edges go back to the full length; the contents don't shift. It can overlap its neighbours: a restored half of a split repeats the other half. It can start before bar 1, and a whole export then squeezes the early events onto bar 1. | No change | No change |
-| **Mute clip** | Nothing in it exports, in any mode. It still counts towards a whole export's length, and its markers still show in the marker row. | Still exports, empty, if all its clips are muted | Applies in locked ranges too |
+| **Mute clip** (menu, or **M** with the pointer over it) | Nothing in it exports, in any mode. It still counts towards a whole export's length, and its markers still show in the marker row. | Still exports, empty, if all its clips are muted | Applies in locked ranges too |
 | **Delete clip** | Menu only: the Delete key deletes the selected range. | Goes when its last clip goes, with its settings | Stay |
 | **Move to another track** | Keeps trims, mute and name. The menu keeps its time; a drag can change it (Shift keeps it). | The clip now follows the target's mute, solo and export channel. An emptied track is removed. | The target's place in each range applies |
-| **Move to New Track** | As above. Dragging below the last track does the same, but a clip alone on the last track stays on it. | Takes the old track's name only. Colour, export channel and mute are new, and it joins any solo. **Known fault:** for a track's only clip, it looks as if nothing happened, but these settings are reset. | Included in every range, locked ones too, even where the old track was left out |
+| **Move to New Track** | As above. Dragging below the last track does the same, but a clip alone on the last track stays on it. | Takes the old track's name only. Colour, export channel and mute are new, and it joins any solo. Greyed in the menu for a track's only clip. **Known fault:** dragging that clip below the last track, when its own track isn't the last, resets these settings. | Included in every range, locked ones too, even where the old track was left out |
 
 ### Tracks and workspace
 
 | Operation | Clips | Tracks | Ranges |
 |---|---|---|---|
-| **Mute, solo** (track) | No change | Any solo overrides all mutes, which are kept underneath and return when the solo ends. **Clear All Mutes** clears those too. Muting a soloed track ends its solo, and unmuting it doesn't bring the solo back. | Unlocked ranges follow; locked ones don't |
+| **Mute, solo** (track) | No change | Any solo overrides all mutes, which are kept underneath and return when the solo ends. **Clear All Mutes** clears those too, and **Clear All Solos** ends every solo. **Solo all source tracks** (in the Sources dialog) solos the tracks holding clips from that source, and no others. Muting a soloed track ends its solo, and unmuting it doesn't bring the solo back. | Unlocked ranges follow; locked ones don't |
 | **Merge tracks** | All move across, keeping times, trims and mutes. Overlaps stay. | The target keeps its settings; the other track and its settings go | The target's place applies |
 | **Remove track** | Go with it | Settings go too | Stay |
-| **Reorder** (only by dragging ⋮⋮) | No change | Changes export order, and which of several same-named tracks a drop joins | No change |
+| **Reorder** (only by dragging ⋮⋮) | No change | Changes export order, and which of several same-named tracks a drop joins. The view scrolls to show the track that moved. | No change |
 | **Rename, colour, export channel** | Clip labels keep the old name | The name exports. An export channel puts all the track's channels on one, in exports only. | No change |
 | **Drop or import** | Each track from a MIDI file holds one clip; project files can give several. On a matching track, a clip with exactly the same visible start and end is replaced, and its mute is lost. | Dropped on a track: joins tracks with matching names, which keep their settings. Otherwise, and with **Open**, new tracks. Several files can be laid end to end, which ignores names. New tracks are unmuted and join any solo, but project files bring their own mute and solo, so an imported solo silences the rest. | New tracks join every range; unlocked ones then follow mute and solo |
-| **Choose a tempo map** | Keep their beat positions, so their time in seconds changes | No change | Keep their beat positions |
+| **Choose a tempo map** (Timing menu, a right-click on the ruler, the tempo row or the marker row, or **Use This Track's Tempo Map** on a track's menu) | Keep their beat positions, so their time in seconds changes | No change | Keep their beat positions |
 | **New** | Cleared | Cleared | Cleared. Export settings stay. |
 
 There is one tempo map. The first file that has one sets it; later files' maps are kept but not used until chosen. It stays after that file's clips are deleted.
@@ -53,6 +55,7 @@ There is one tempo map. The first file that has one sets it; later files' maps a
 |---|---|
 | **Add** | Starts with the audible tracks. Switches **Whole workspace** to **rebase & concatenate**, and undo doesn't switch it back. |
 | **Move, resize, rename, delete** | Never changes clips. Ranges can overlap and share names. |
+| **Clear All Ranges** | Deletes every range, as one undo step. Exports are then whole. |
 | **Lock** | The range keeps its own track choices, whatever is muted or soloed. **Include All** and **Exclude All** also lock it. |
 | **Unlock** | Drops those choices and follows mute and solo again. |
 
@@ -68,9 +71,70 @@ There is one tempo map. The first file that has one sets it; later files' maps a
 | **Trim silence** | Only notes and lyrics count as content. Text outside it is dropped. A lyric exactly at the end of the content is kept. A range with neither, but with controllers, markers or anything else, is kept at its full length; one with nothing is removed. |
 | **Omnivocal lyrics** | Off: lyrics from a Cubase project go out as words only, as Cubase's own MIDI export writes them. On: they go out in a form that preserves as much information as possible for Omnivocal in Cubase 16. Each has its sounds in brackets, `star[s t aa r]`. A word held over several notes has them shared between the notes in the same exported part of the clip, a syllable to each: `Living[l ih]`, then `[v ih ng]`. It comes out close to the original, not identical. With more notes than vowels, the last vowel is held; with more vowels than notes, the last note has the rest. A muted note isn't imported, so if a held word starts on one, that note's share of the sounds is lost. A later note whose word isn't in that part gets no lyric. A held word with no stored sounds, or no vowel the app knows, has a hyphen on each later note instead, and no brackets. Brackets a lyric already ends in, as after a trip to Cubase with the box on, are replaced by its stored sounds. With the box off, those brackets stay, because Cubase now holds them as part of the word and its own export has them too. It applies to every way out, and makes no difference to where **Trim silence** cuts. Lyrics from a MIDI file go out as they came, whatever it says, so a file exported with the sounds keeps its brackets when it's brought back in. Greyed when no clip has sounds or held words. |
 | **Drag out** | The same files as **Save MIDI**. A range's arrow gives that range alone from bar 1, whatever the mode. A track header's arrow gives that whole track, the same file as **Save This Track**; it's greyed when that is, and says why. Single clips can't be dragged out. Nothing in the workspace changes. |
-| **Mirror mode** | Starting replaces the workspace and clears undo. Clip, track, import and tempo map edits are refused. Ranges, mute and solo can be changed, without undo. Clips have no menu, and a track's menu holds only **Follow File's Mute/Solo**, **Save This Track…**, **Save Track Ranges…** and **Source Info…**. Dragging a track out works too. Each save of the file replaces every clip and the tempo map. Tracks matched by name keep their id, colour, export channel, shown controller, and any mute or solo changed in the app. Ranges stay at the same times; new tracks join them all. |
-| **Undo** | Covers clips, tracks, ranges, sources, the tempo map and the selected range. Not export settings, snap or view. One step per drag. **Known fault:** clicking a clip or range edge without moving it adds an empty step. |
+| **Mirror mode** | Starting replaces the workspace and clears undo. Clip, track, import and tempo map edits are refused. Ranges, mute, solo and the chord track choices can be changed, without undo. Clips have no menu, and a track's menu holds only **Follow File's Mute/Solo**, **Chord Track**, **Export Chords As** (on a chord track), **Save This Track…**, **Save Track Ranges…** and **Source Info…**. Dragging a track out works too. Each save of the file replaces every clip and the tempo map. Tracks matched by name keep their id, colour, export channel, shown controller, and any mute or solo changed in the app. Ranges stay at the same times; new tracks join them all. |
+| **Undo** | Covers clips, tracks, ranges, sources, the tempo map and the selected range. Not export settings, snap or view. One step per drag. During a clip drag, undo, redo, **M** and Delete do nothing. **Known fault:** clicking a clip or range edge without moving it adds an empty step. |
 | **Save and reopen** | There is no workspace file to save. The session is saved when idle and on quit: all that undo covers, plus snap, view and export settings, except **Simplify CC data** and **Omnivocal lyrics** (deliberate). Undo history and mirror mode aren't kept. |
+
+### Chord tracks
+
+A **chord track** is a track of chord names. It can go out as markers, as block chords (notes any app can play), or as both. Its clips are ordinary clips, and their events never change: the block chords are worked out from the names each time.
+
+**Making one**
+
+- **Chord Track** on the track's menu turns it on and off, as one undo step. At least 75% of the track's marker and text events must be chord names; **X**, for no chord, counts as one. The check is made only then, not after later edits.
+- Greyed, with the reason, for a track with too few names, with clips that overlap, or with notes, controllers, SysEx or lyrics, even hidden by a trim or in a muted clip. A key signature, copyright text or other information counts neither way, and stays on the track.
+- **A Cubase project's chord track** arrives as one, and unmuted whatever its mute in Cubase. No other track does: a MIDI file can't say that a track held chords, so names exported from here come back as an ordinary marker track.
+- It is unmuted, turns violet, has a **CHORDS** tag on its header, and goes to the top, after any other chord tracks. Turned off, it goes back to its old place and its own colour. Its mute stays as it is.
+- **The last chord** lasts to the end of its clip. If the clip ends on its last name, as a marker file's does, the clip is made longer: to the end of its file's song, or by one bar if nothing in the file is later. Its visible end stops at the next clip. Turning the track off doesn't shorten it.
+
+**What sounds when**
+
+- A chord lasts until the next name or the end of its clip. Other text is passed over, and the chord goes on. X, a gap and a muted clip are silent.
+- A clip trimmed or split partway through a chord starts with that chord.
+- Two chords at one position both play. An X beside a chord is ignored.
+- The lane shows a box for each chord, with its name. Set to **Block chords** or **Both**, it shows the notes under the names, if the lane is tall enough. The names aren't in the marker row.
+
+**Operations that differ**
+
+| Operation | On a chord track |
+|---|---|
+| **Move, copy** | Clips can touch but not overlap. One let go on top of another goes back to where it started; a copy isn't made. Neither adds an undo step. A muted clip still takes up its space. |
+| **Duplicate, Restore full clip** | Greyed if there's no room. |
+| **Trim** outwards | Stops where it meets the next clip, even off the snap grid. |
+| **Move to another track, Merge tracks** | Only with another chord track, and only if nothing would overlap. Other clips can't go on a chord track either. Dragged over a track that can't take it, a clip stays in its own lane. A merge keeps the target's export choice. |
+| **Move to New Track** | Makes a chord track with the same export choice. |
+| **Reorder** | Only among the chord tracks. An ordinary track dragged above them lands just below. |
+| **Colour** | Fixed. |
+| **Export channel** | The channel of the block chords, or 1 if none is set. |
+| **Drop or import** | A track joins a chord track of its name if it could be one itself and there's room. An exact match is replaced, wherever it is on the chord tracks of that name. If its chords would overlap, they go on a new chord track with the same export choice, and the label and status bar say so. A track that can't join leaves the file's others to join theirs. A Cubase chord track never joins an ordinary track. |
+| **Several files end to end** | Chord tracks line up only with chord tracks. |
+| **Mirror mode** | The tag and export choice can be changed, and last over saves. The project's own chord track arrives tagged; turned off, it stays off until it's turned on again or mirroring stops. A save never mutes a chord track, but **Follow File's Mute/Solo** and **Sync Mutes to File** put Cubase's mute back. A chord track that comes back with notes, controllers, SysEx, lyrics or overlapping clips is an ordinary track again, and the status bar says so. |
+
+**Export Chords As** on the track's menu is kept for each track:
+
+| Choice | What is written |
+|---|---|
+| **Marker events** (the default) | The names, always as markers, even if they came in as text. |
+| **Block chords** | A note track. |
+| **Both** | The markers, then a second track named "<name> (notes)". Ranges treat the two as one track. |
+
+- **Names and notes agree.** A range that starts partway through a chord starts with its name. An X is written wherever the notes stop, after a trim, a gap or a muted clip, or when the chords end before the song. A range that leaves the track out is silence. No X is written at the very end of a file, or at the start of one that begins in silence with no chord before it.
+- **Block chords** have every note of the chord once, close together, with the root from F♯2 to F3, and one bass note below, from C1 to B1: the root, or the note after a slash. Two chords at once share any note they have in common. Velocity is 80.
+- **Names that aren't chords** are left out of block chords. After a save or a drag, the status bar says how many. They still go out with the markers.
+- **Symbols** (♯, ♭, △, °, ø) in a name go out as plain letters: `A♭` as `Ab`. The app shows the original.
+- **A key signature or copyright text** goes with the markers, or with the notes if there are no markers.
+- **Something to export:** a range under a chord held from before counts, but one with only silence or an X doesn't. **Save This Track** is greyed when block chords would have no notes, unless there's a key signature or copyright text.
+- **Trim silence** counts block chords as content, but not names alone.
+
+**Known gaps** (agreed by the owner, 2026-12-26 and 2026-12-27):
+
+- A chord track inside a muted Cubase folder arrives unmuted.
+- A Cubase chord track on the linear time base may have chords in the wrong places. We have no example.
+- Section names A to E are read as chords, so a track of them can be made a chord track.
+- In files laid end to end, one holding only markers ends on its last marker, so the next file starts there. Made a chord track afterwards, that last chord has no length, and is left out.
+- A Cubase chord of a type other than the 16 we have seen is skipped, and Source Info counts it.
+- In **Both**, the notes track of a chord track with an accented name reaches Cubase with the accents garbled, as a track renamed in the app does.
+- A chord track with nothing in a range is written empty, like any other.
 
 ## Rules these rely on
 
@@ -81,7 +145,10 @@ Functions are in `core/` unless marked. "Part" means the test covers only what i
 | Event lists are shared between copies and undo steps, so never change one in place | `document.py` docstring | Part, split only: `test_split_preserves_source_and_outer_trims` |
 | Place clips with `set_start`, so trims travel | `Clip.set_start` | `test_move_keeps_trim_and_positions_the_visible_start` |
 | A clip edit changes only that clip | `Workspace.move_clip_to_track`, `trim_clip` | Part, split halves: `test_split_halves_move_restore_copy_delete_independently` |
-| Overlapping clips all stay and all export (except a drop's exact match, above) | `Track.overlaps` (shows them) | `test_same_pitch_overlap_keeps_every_note_and_no_stuck_notes` |
+| Overlapping clips all stay and all export (except a drop's exact match, and on chord tracks) | `Track.overlaps` (shows them) | `test_same_pitch_overlap_keeps_every_note_and_no_stuck_notes` |
+| What sounds when on a chord track is worked out in one place, for the lane and every export | `chords.track_spans`, `clip_spans` | `test_names_and_notes_agree`, `test_trims_splits_gaps_and_mutes` |
+| Whether a clip may go on a track, and why not, is asked in one place, by menus and edits | `Workspace.fit_problem`, `edge_limits` | `test_a_greyed_item_is_one_that_would_be_refused`, `test_a_long_series_of_edits` |
+| Chord tracks come first | `Workspace.order_tracks`, `track_index` | `test_tagging_goes_to_the_top_and_untagging_back`, `test_chord_tracks_are_reordered_among_themselves` |
 | Empty tracks are removed after an edit | `Workspace.remove_empty_tracks` | `test_move_clip_to_other_track_then_empty_track_removed` |
 | New tracks are audible and join every range | `Workspace._add_track` | `test_new_tracks_always_on_without_inheriting_source_mute` |
 | A moved clip takes the target track's settings | `Workspace.move_clip_to_track` | Part, export channel: `test_destination_track_controls_moved_copied_clips_and_new_tracks_default` |
@@ -118,7 +185,7 @@ Each absence was checked in the code on 2026-12-12. Planned items are in [ROADMA
 - Save or open a workspace file. There is no recent files list and no settings page.
 - Read folders inside a dropped folder.
 - Receive macOS file promises or Windows virtual files.
-- Make chord tracks, or turn chord names into notes. A Cubase project's chord track comes in only as markers of its names.
+- Edit a chord track's chords, turn it into an ordinary note track, choose a voicing, or read chords from clip names. Its notes exist only in what is exported.
 
 **It can't show these:**
 
@@ -182,6 +249,10 @@ Code is in `midi_interchange/`, tests in `tests/`. These are the main files, not
 | Simplify CC data on export | `core/simplify.py` | `test_simplify.py` |
 | Read lyrics, their pronunciation and held words from Cubase projects | `core/cpr_format.py`, `core/import_cubase.py`, `core/events.py` | `test_import_cubase.py` |
 | Show the sounds under the words, and hyphens on held notes; export the sounds for Omnivocal, shared between held notes | `ui/timeline.py`, `core/events.py`, `core/export_smf.py` | `test_omnivocal_lyrics.py` |
+| Read chord names, chord tracks and scales from Cubase projects | `core/chords.py`, `core/cpr_format.py`, `core/import_cubase.py` | `test_chords.py`, `test_import_cubase_chords.py` |
+| Make chord tracks and edit their clips | `core/document.py`, `ui/controller.py`, `ui/timeline.py` | `test_chord_lanes.py`, `test_chord_menus.py` |
+| Export chord tracks as markers, block chords or both | `core/chords.py`, `core/export_smf.py` | `test_chord_export.py` |
+| Chord tracks in drops and mirror mode | `core/placement.py`, `core/mirror.py` | `test_chord_drops.py`, `test_chord_mirror.py` |
 | Drag one track out; save one track or its ranges | `ui/track_panel.py`, `ui/controller.py`, `ui/main_window.py` | `test_track_drag_out.py` |
 | Save MIDI; drag everything or one range out | `ui/export_panel.py`, `interchange/drag_export.py` | `test_range_drag_out.py`, `test_range_exclusion.py` |
 | Source Info and the Sources list | `ui/source_info.py` | `test_source_metadata.py`, `test_session_sources.py` |
@@ -211,8 +282,8 @@ Code is in `midi_interchange/`, tests in `tests/`. These are the main files, not
 
 | Type | What it is |
 |---|---|
-| `Source` | Where an import came from: name, path, format, resolution, warnings and its own tempo map. Never changes. |
-| `Track` | A name, clips, colour, mute, solo, export channel and shown controller |
+| `Source` | Where an import came from: name, path, format, resolution, length, warnings and its own tempo map. Never changes. |
+| `Track` | A name, clips, colour, mute, solo, export channel and shown controller. For a chord track, also the tag, the export choice and its old place |
 | `Clip` | A list of events and a length, with a position (`offset`), two trims, a mute and its source |
 | `Event` | An exact time, the original MIDI message, and its order among events at the same time |
 | `Range` | A start, an end, a name, a lock, and the ids of the tracks it leaves out |
@@ -236,7 +307,7 @@ Time is an exact fraction of a quarter note, never ticks or seconds. Ticks are w
 - It saves on quit. While you work, it saves changes at most every two minutes, once you have been idle for 15 seconds with no drag or dialog open.
 - Quitting during a drag, during the restore at start-up, or while opened files are still queued waits until that ends, then saves and closes. Anything new that mustn't be interrupted goes in `close_blocked` in `ui/session.py`.
 - `SCHEMA_VERSION` decides whether a file can be read, not the app version. Older versions are upgraded in memory, and the file changes at the next save. A file that can't be read is set aside until a clean quit or the next start, and the app starts empty.
-- **Changing a saved field:** update `RECORDS`, the checks, the upgrade and the tests together. Raise the version if an old file would be read wrongly or refused. First save an old-format file and its exports in `tests/fixtures/`, as for versions 1 and 3.
+- **Changing a saved field:** update `RECORDS`, the checks and the tests together. Sessions are a convenience, with no guarantees between versions. An older one should open if that's easy, or else the app starts empty and says so.
 - Saving runs on another thread and shares event lists, sources and tempo maps with the live workspace. Replace them; never change them.
 - The session must hold all the music. Original files may be gone, so a reader can't leave anything to fetch later.
 - Uninstalling on Windows leaves the session, on purpose, so reinstalling restores it.
@@ -247,7 +318,8 @@ Time is an exact fraction of a quarter note, never ticks or seconds. Ticks are w
 - `ui/mirror.py` watches the file and reads it; the top of the file explains how. It checks the file on a timer because Cubase replaces the file when it saves and Reason writes into it ([Cubase](investigation/formats/CUBASE_FILE_FORMAT.md#5-how-cubase-writes-the-file-on-save), [Reason](investigation/formats/REASON_FILE_FORMAT.md#6-how-reason-writes-the-file-on-save)). `core/mirror.py` decides what survives a save.
 - Reading runs on another thread. `MirrorWatcher.poll` applies the result on the main thread. It drops a result that a newer save has overtaken, and skips a save that left the file's contents the same.
 - Every editing method must call `Controller._blocked` first. `checkpoint`, undo and redo do nothing while mirroring.
-- The controller remembers each track's mute and solo as the file last saved them. That is how it tells the user's changes from the file's.
+- The controller remembers each track's mute and solo, and whether it was the project's chord track, as the file last saved them. That is how it tells the user's changes from the file's.
+- Chord tracks are paired first, with the file's tracks that could be chord tracks. Otherwise a notes track and a chord track of one name could swap, and their settings with them.
 - `mirror-log.txt` records every change seen, every read and every failure. `start_mirror` writes it only when given a `log_path`.
 - `theme.apply(app, mirror=True)` tints the whole app, so a test that uses it must put the normal colours back.
 
@@ -269,6 +341,9 @@ Time is an exact fraction of a quarter note, never ticks or seconds. Ticks are w
 | **Locked range** | Keeps its own track choices. An unlocked range follows mute and solo. |
 | **Whole, keep positions, rebase, separate** | The export modes. In code: `WHOLE`, `PRESERVE`, `REBASE`, `SEPARATE`. |
 | **Meta track** | Has text, markers or SysEx but no notes or controllers. In code: `auxiliary`. |
+| **Chord track** | A track of chord names, tagged as one. In code: `is_chords`. |
+| **Block chords** | A chord track's chords as notes, all sounding together |
+| **X** | The name for no chord, as in Cubase |
 | **Conductor track** | The first track of a MIDI file, holding tempo and time signatures. Not shown if that's all it holds. Every export writes one. |
 | **Song title** | The song name at the end of a file's track names, as in "Drums - My Song" |
 | **Follow view** | A track shows the toolbar's controller, not its own |
@@ -302,12 +377,22 @@ Many reasons are in the code, at the top of `placement.py`, `names.py`, `export_
 - **Notes are cut at clip edges,** though Cubase lets some ring past the end of a part. Changing that is [deferred](ROADMAP.md#later-after-more-real-world-use), as it affects trims, loops and ranges.
 - **A Cubase cycle marker comes in as two markers:** its name at the start, and the name followed by a bar (`Intro |`) at the end, so the range isn't lost. The second is left out if another marker or range on the same marker track starts there.
 - **Each Cubase marker track comes in as its own track,** under its own name.
-- **Cubase's chord track comes in as a marker track,** and its scales as a text track, "<name> (scales)", both muted if the chord track is. The last chord's clip lasts to the end of the song, or one bar. A muted chord comes in as X, no chord. The names are made from the chord as stored (its type, even where Cubase left out one of its notes, plus any added ones), not copied from Cubase, and are spelled out where a short one would be misread: C with a ♯9 is `Cadd#9`, where Cubase writes "C#9". A chord with a note its name can't show keeps the basic name, and Source Info says so. Cubase's own MIDI export leaves the chord track out.
+- **Cubase's chord track comes in as a chord track,** and its scales as a text track, "<name> (scales)". Only the scales keep the chord track's mute: Cubase projects often keep it muted, and it would be left out of exports. The last chord's clip lasts to the end of the song, or one bar. A muted chord comes in as X, no chord. The names are made from the chord as stored (its type, even where Cubase left out one of its notes, plus any added ones), not copied from Cubase, and are spelled out where a short one would be misread: C with a ♯9 is `Cadd#9`, where Cubase writes "C#9". A chord with a note its name can't show keeps the basic name, and Source Info says so. Cubase's own MIDI export leaves the chord track out.
 - **Reason clips come in as Reason plays them,** not as trimmed copies of the whole clip. Trimming a clip here cuts its notes at the edge, but a Reason clip's own end doesn't. The cost is that hidden notes and loops can't be brought back.
 - **Reason's mixer isn't read,** only its clip, lane and track mutes. A Reason track plays a device in the rack and doesn't own a mixer channel, so there is no sure match between the two.
 - **Some DAWproject files are refused** rather than imported wrongly: those with tempo ramps, whose timing would drift, and those with a disabled clip inside another clip, whose mute would be lost. Only files exported by Cubase have been tested.
 - **Cubase's bar offset is recorded but not applied,** because Cubase's MIDI export doesn't apply it either.
 - **Songs from Reason 12 and earlier are refused,** with a request to re-save them. They are encrypted, and we don't try to break that. The exception is 12.6: the one song we have isn't encrypted, but it is refused too ([format notes](investigation/formats/REASON_FILE_FORMAT.md#1-overview-and-versions)).
+
+**Chord tracks**
+
+- **Chords are ordinary clips,** so moving, trimming and splitting work as everywhere else. An earlier build patched each edit separately and failed in use. Two rules replaced the patches, each in one place: what sounds when, and does it fit.
+- **Clips can't overlap** (owner, 2026-12-12), because both clips' names and notes would go out on top of each other.
+- **Names go out as markers,** because Cubase makes a marker track of them and ignores text events. Reason ignores both, so it needs block chords.
+- **An X is written where chords stop,** or the last name would seem to go on in the other app while the notes are silent.
+- **The voicing is close,** with ninths, elevenths and thirteenths inside the octave, so that the notes are always the chord's own. Cubase's own notes for such chords often leave one out or play another ([findings](investigation/INTEROP_FINDINGS.md#chord-names-and-chords-tested-by-hand-2026-12-06-to-2026-12-26)).
+- **Symbols go out as plain letters,** because Cubase would very likely garble them.
+- **Turning a mirrored chord track off lasts,** by the owner's choice (2026-12-28), after trying it with the tag coming back at every save.
 
 **The app itself**
 

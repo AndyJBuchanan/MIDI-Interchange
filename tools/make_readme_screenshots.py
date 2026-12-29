@@ -567,6 +567,24 @@ def main() -> None:
     ]
     compose(parts).save(os.path.join(OUT, "10-open-projects.png"), "PNG")
     print("wrote docs/images/10-open-projects.png")
+
+    # ---- 11. a chord track, from the same Cubase project ---------------------------------------------------------
+    w = new_window(app)
+    w.resize(1280, 640)
+    w.import_paths([cubase_proj])
+    chords = next(t for t in w.ctl.ws.tracks if t.is_chords)
+    w.timeline.set_zoom(26, 0)
+    w.timeline.horizontalScrollBar().setValue(int(26 * 8) - 4)                 # from bar 3, where the chords start
+    parts = []
+    for choice, caption in (("markers", "Export Chords As ▸ Marker events: a box for each chord, with its name"),
+                            ("blocks", "Export Chords As ▸ Block chords: the notes that will go out, under the names")):
+        w.ctl.set_chord_export(chords.id, choice)
+        QApplication.processEvents()
+        y = pos_in(w, w.timeline.viewport(), QPoint(0, 0)).y()
+        parts.append((caption, w.grab().copy(QRect(0, y - 2, w.width(), w.timeline.header_h() + 2 * w.timeline.lane_h))))
+    w.close()
+    compose(parts).save(os.path.join(OUT, "11-chord-tracks.png"), "PNG")
+    print("wrote docs/images/11-chord-tracks.png")
     print("ok")
 
 
