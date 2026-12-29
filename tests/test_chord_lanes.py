@@ -478,10 +478,6 @@ def test_track_order_is_kept(cw):
     was = now(cw)
     ctl.move_track(by(cw, "Keys").id, 0)                            # already there
     assert (state(cw), stacks(cw)) == was
-    for index in (0, 3):
-        was = now(cw)
-        ctl.move_track(by(cw, "More").id, index)
-        refused(cw, was, "reordered")
     panel, tl = cw.track_panel, cw.timeline
     grip = panel.header(by(cw, "Bass").id).grip
     top = panel.mapToGlobal(QPoint(5, tl.header_h() + 2))
@@ -683,7 +679,7 @@ def test_a_long_series_of_edits(cw, seed):
         cw.said.clear()
         rng.choice([dragged, dragged, dragged, edge, edge, menu, menu, menu, dropped])()
         check(cw)
-        if any("can't overlap" in m or "Only clips from" in m or "reordered" in m for m in cw.said) and stacks(cw) == undo:
+        if any("can't overlap" in m or "Only clips from" in m for m in cw.said) and stacks(cw) == undo:
             assert state(cw) == before
         if len(ctl._undo) > len(undo[0]):
             assert len(ctl._undo) == len(undo[0]) + 1

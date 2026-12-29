@@ -645,9 +645,10 @@ class TrackPanel(QWidget):
         if self._drag_tid is None:
             return
         track = self.ctl.ws.track(self._drag_tid)
-        if track is None or track.is_chords:     # can't be reordered yet: no line, and the release says so
+        if track is None:
             return
-        self._drop_index = max(self._index_at_global(gp), sum(t.is_chords for t in self.ctl.ws.tracks))
+        index, chord_tracks = self._index_at_global(gp), sum(t.is_chords for t in self.ctl.ws.tracks)
+        self._drop_index = min(index, chord_tracks) if track.is_chords else max(index, chord_tracks)
         self.update()
         # Draw indicator above child headers.
         self._indicator().setGeometry(QRect(0, self.timeline.row_y(self._drop_index)
@@ -659,8 +660,6 @@ class TrackPanel(QWidget):
         tid, idx = self._drag_tid, self._drop_index
         self._drag_tid = self._drop_index = None
         self._indicator().hide()
-        if tid is not None and (track := self.ctl.ws.track(tid)) is not None and track.is_chords:
-            idx = self._index_at_global(gp)
         if tid is None or idx is None:
             return
         cur = next((i for i, t in enumerate(self.ctl.ws.tracks) if t.id == tid), None)

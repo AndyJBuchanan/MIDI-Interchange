@@ -142,6 +142,15 @@ class ControllerIconButton(QToolButton):
         p.end()
 
 
+def _offer(menu: QMenu, text: str, action, problem: str | None) -> None:
+    """Add a menu item, greyed with the reason as its tooltip when it can't be used."""
+    a = menu.addAction(text, action)
+    if problem:
+        a.setEnabled(False)
+        a.setToolTip(problem)
+        menu.setToolTipsVisible(True)           # shows only tooltips that have been set
+
+
 class MainWindow(QMainWindow):
     def __init__(self, settings: QSettings | None = None) -> None:
         super().__init__()
@@ -998,7 +1007,8 @@ class MainWindow(QMainWindow):
         except OSError as exc:
             QMessageBox.critical(self, "Export failed", str(exc))
             return
-        self.statusBar().showMessage(f"Saved {len(written)} file(s): " + ", ".join(os.path.basename(p) for p in written), 10000)
+        self.statusBar().showMessage(f"Saved {len(written)} file(s): " + ", ".join(os.path.basename(p) for p in written)
+                                     + self.ctl.left_out_note(), 10000)
 
     def _confirm_replace(self, paths: list[str]) -> bool:
         names = [os.path.basename(p) for p in paths]
@@ -1033,18 +1043,20 @@ class MainWindow(QMainWindow):
         title = m.addAction(f"Clip: {clip.name or track.name}")
         title.setEnabled(False)
         m.addAction("Unmute Clip\tM" if clip.muted else "Mute Clip\tM", lambda: self.ctl.toggle_clip_mute(clip_id))
-        m.addAction("Duplicate Clip (after it)", lambda: self.ctl.duplicate_clip(clip_id))
+        _offer(m, "Duplicate Clip (after it)", lambda: self.ctl.duplicate_clip(clip_id),
+               ws.fit_problem(clip, track, clip.end))
         a = m.addAction("Butt Against Previous Clip", lambda: self.ctl.snap_clip_to_previous(clip_id))
         a.setEnabled(any(c is not clip and c.start < clip.start for c in track.clips))
         if clip.is_trimmed:
-            m.addAction("Restore Full Clip", lambda: self.ctl.restore_clip(clip_id))
+            _offer(m, "Restore Full Clip", lambda: self.ctl.restore_clip(clip_id),
+                   ws.fit_problem(clip, track, clip.full_start, clip.full_end))
         mv = m.addMenu("Move Clip to Track")
         for t in ws.tracks:
             if t.id != track.id:
-                mv.addAction(t.name, lambda tid=t.id: self.ctl.move_clip_to_track(clip_id, tid))
+                _offer(mv, t.name, lambda tid=t.id: self.ctl.move_clip_to_track(clip_id, tid), ws.fit_problem(clip, t))
         if len(ws.tracks) > 1:
             mv.addSeparator()
-        mv.addAction("New Track", lambda: self.ctl.move_clip_to_track(clip_id, None))
+        _offer(mv, "New Track", lambda: self.ctl.move_clip_to_track(clip_id, None), ws.new_track_problem(track))
         m.addAction("Delete Clip", lambda: self.ctl.delete_clip(clip_id))
         m.exec(global_pos)
 
@@ -1066,7 +1078,7 @@ class MainWindow(QMainWindow):
         mg = m.addMenu("Merge Into")
         for o in ws.tracks:
             if o.id != track_id:
-                mg.addAction(o.name, lambda oid=o.id: self.ctl.merge_tracks(track_id, oid))
+                _offer(mg, o.name, lambda oid=o.id: self.ctl.merge_tracks(track_id, oid), ws.merge_problem(t, o))
         mg.setEnabled(len(ws.tracks) > 1)
         m.addSeparator()
         self._add_chord_actions(m, t)
@@ -1098,10 +1110,9 @@ class MainWindow(QMainWindow):
                 a.setChecked(t.chord_export == choice)
 
     def _add_track_saves(self, m: QMenu, track_id: str) -> None:
-        a = m.addAction("Save This Track…", lambda: self.save_track(track_id))
-        a.setEnabled(not self.ctl.track_export_problem(track_id))
-        a = m.addAction(SAVE_TRACK_RANGES[self.ctl.export_mode], lambda: self.save_track_ranges(track_id))
-        a.setEnabled(not self.ctl.track_ranges_problem(track_id))
+        _offer(m, "Save This Track…", lambda: self.save_track(track_id), self.ctl.track_export_problem(track_id))
+        _offer(m, SAVE_TRACK_RANGES[self.ctl.export_mode], lambda: self.save_track_ranges(track_id),
+               self.ctl.track_ranges_problem(track_id))
 
     def _track_tempo_source(self, track) -> str | None:
         """The source id whose tempo map this track's file offers, or None when no file of the

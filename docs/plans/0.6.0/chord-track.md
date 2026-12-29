@@ -137,7 +137,7 @@ If a new chord track went to the top during the drag, every lane would shift und
 | **Mute, solo** | As any track, **Solo all source tracks** and **Clear All Solos** included. Tagging unmutes it | Agreed 6 Dec. Unmuting: agreed 27 Dec |
 | **Merge tracks** | Only with another chord track, and only if nothing overlaps; otherwise greyed with the reason. The target keeps its export choice | Agreed 9 and 12 Dec. Export choice: reading |
 | **Remove, rename** | As any track | Reading |
-| **Reorder** | Only among the chord tracks. An ordinary track dragged above them lands just below | Agreed 6 and 26 Dec |
+| **Reorder** | Only among the chord tracks. An ordinary track dragged above them lands just below. The view scrolls to show the track that was moved, for every track | Agreed 6 and 26 Dec. Scrolling: agreed 29 Dec |
 | **Colour** | Fixed | Agreed 6 Dec |
 | **Export channel** | Sets the channel of the block chords | Tested in December |
 | **Drop or import,** by name | Joins a chord track of the same name only if it could be tagged itself. If not, it can still join an ordinary track of that name. An exact match replaces the clip there | Agreed 9 and 12 Dec. Ordinary track: reading |
@@ -220,7 +220,7 @@ Keys are ignored during a clip drag in this version too, as undo is part of what
 
 **Then stop.** If the owner finds the editing wrong, it goes back to this plan, not to patches.
 
-**Then the rest, mirror mode first:** then drops, end to end, reordering, greyed items and their reasons, the status bar counts, and the documents. *Built 28 December:* mirror mode, drops and end to end. The owner has tried them all (drops and end to end: "Works").
+**Then the rest, mirror mode first:** then drops, end to end, reordering, greyed items and their reasons, the status bar counts, and the documents. *Built 28 December:* mirror mode, drops and end to end. The owner has tried them all (drops and end to end: "Works"). *Built 29 December:* reordering, greyed items and the counts. The owner has tried them ("Works"). Only the documents are left.
 
 **Mirror mode matters most here.** The owner, 27 Dec: "Mirroring can wait until after the rough version, but don't forget, Mirroring is likely when the feature will be most useful". So the feature isn't finished without it: while mirroring, a Cubase chord track arrives tagged, any track that qualifies can be tagged, and both the tag and the export choice survive each save. **Reading:** that is why it comes first after the rough version, and the owner tries it on real mirrored projects before the feature merges.
 
@@ -273,7 +273,7 @@ The first build passed 1,422 tests and still failed in use, so the owner's free 
 - **Scale names go out as text.** Cubase doesn't show the text, but makes a MIDI track with an empty part for each scale (*owner, 27 Dec*). They're kept for other uses, and a muted scale track isn't sent. *Agreed 27 Dec, knowing this.*
 - **Section names A to E** are read as chords, so a track of them could be tagged.
 - **Files laid end to end before tagging:** if one holds only markers, the next starts on its last chord, which then has no length.
-- **Move to New Track on a track's only clip** still looks as if nothing happened. That's a [known fault](../../ROADMAP.md) for every track, with its own fix.
+- **Move to New Track on a track's only clip** is greyed in the menu, with the reason, for every track. *Agreed 29 Dec.* Dragging that clip below the last track can still reset the track's settings: that part of the [known fault](../../ROADMAP.md) keeps its own fix.
 - **Empty tracks in range exports** are a separate roadmap item. Until it's built, a chord track with nothing in a range is written empty, like any other.
 - **Accented track names** reach Cubase garbled, "<name> (notes)" included, as other renamed tracks already do. Found by the review, after the owner agreed the other gaps.
 - Whether Cubase turns our block chords back into chord names is known for ten simple chords only.

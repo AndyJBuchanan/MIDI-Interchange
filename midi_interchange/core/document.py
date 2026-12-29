@@ -272,6 +272,11 @@ class Workspace:
         return ("Only clips from another chord track can go on a chord track" if dest.is_chords
                 else "A chord track's clips can only go on another chord track")
 
+    @staticmethod
+    def new_track_problem(track: Track) -> str | None:
+        """Why a clip of the track can't be moved to a new track of its own, or None."""
+        return "This is the only clip on its track" if len(track.clips) == 1 else None
+
     def merge_problem(self, source: Track, dest: Track) -> str | None:
         """Why ``source`` can't be merged into ``dest``, or None when it can."""
         return self.kind_problem(source, dest) or next(filter(None, (self.fit_problem(c, dest) for c in source.clips)), None)
@@ -642,14 +647,18 @@ class Workspace:
         self._color_cycle = itertools.count()
 
     def move_track(self, track_id: str, new_index: int) -> None:
-        """Reorder. An ordinary track stays below the chord tracks. Their own order
-        can't be changed yet."""
+        """Reorder. Chord tracks stay at the top, and move only among themselves."""
         t = self.track(track_id)
-        if t is None or t.is_chords:
+        if t is None:
             return
+        index = self.track_index(t, new_index)
         self.tracks.remove(t)
-        first = sum(o.is_chords for o in self.tracks)
-        self.tracks.insert(max(first, min(new_index, len(self.tracks))), t)
+        self.tracks.insert(index, t)
+
+    def track_index(self, track: Track, index: int) -> int:
+        """The nearest place to ``index`` that the track can be moved to."""
+        among = [i for i, t in enumerate(self.tracks) if t.is_chords == track.is_chords]
+        return min(max(index, among[0]), among[-1])
 
     # -- undo snapshots ----------------------------------------------------------
     def snapshot(self) -> dict:

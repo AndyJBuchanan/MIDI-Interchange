@@ -111,6 +111,7 @@ class ExportOptions:
 class ExportResult:
     label: str
     midi: mido.MidiFile
+    not_chords: frozenset[tuple[str, int]] = frozenset()    # names the block chords leave out: (clip id, place in it)
 
 
 @dataclass(order=True)
@@ -136,7 +137,7 @@ def build_exports(ws: Workspace, opts: ExportOptions | None = None) -> list[Expo
     opts = opts or ExportOptions()
     results = _build_exports(ws, opts)
     if opts.simplify_controllers:
-        results = [ExportResult(r.label, simplify_midi(r.midi)) for r in results]
+        results = [replace(r, midi=simplify_midi(r.midi)) for r in results]
     return results
 
 
@@ -144,16 +145,17 @@ def _build_exports(ws: Workspace, opts: ExportOptions) -> list[ExportResult]:
     ranges = [r for r in (ws.ranges if opts.ranges is None else opts.ranges) if not r.is_empty]
     mode = opts.mode if ranges else ExportMode.WHOLE
     tracks = export_tracks(ws, opts.track_ids, None if mode is ExportMode.WHOLE else ranges)
-    tracks = _with_chord_forms(_with_export_lyrics(ws, tracks, opts.omnivocal_lyrics))
+    left_out = _not_chords(tracks, None if mode is ExportMode.WHOLE else ranges)
+    chosen, tracks = tracks, _with_chord_forms(_with_export_lyrics(ws, tracks, opts.omnivocal_lyrics))
 
     if mode is ExportMode.WHOLE:
         if opts.trim:
             bounds = content_bounds(tracks, ZERO, None)
             if bounds is None:
-                return [ExportResult("", _whole(ws, tracks, opts.partial_notes))]
+                return [ExportResult("", _whole(ws, tracks, opts.partial_notes), left_out)]
             return [ExportResult("", _segmented(ws, tracks, [_Segment(*bounds, ZERO, trimmed=True)],
-                                                opts, preserve=False, end=bounds[1] - bounds[0]))]
-        return [ExportResult("", _whole(ws, tracks, opts.partial_notes))]
+                                                opts, preserve=False, end=bounds[1] - bounds[0]), left_out)]
+        return [ExportResult("", _whole(ws, tracks, opts.partial_notes), left_out)]
 
     if mode is ExportMode.PRESERVE:
         spans = merge_ranges(ranges)
@@ -166,11 +168,11 @@ def _build_exports(ws: Workspace, opts: ExportOptions) -> list[ExportResult]:
             kept = [k for r in ranges if (k := _trimmed_span(tracks, r)) is not None]
             if kept:
                 end = max(k[1] for k in kept)
-        return [ExportResult("", _segmented(ws, tracks, segs, opts, preserve=True, end=end, own=own))]
+        return [ExportResult("", _segmented(ws, tracks, segs, opts, preserve=True, end=end, own=own), left_out)]
 
     if mode is ExportMode.REBASE:
         segs, end, own = _concat_segments(ranges, tracks, opts.trim)
-        return [ExportResult("", _segmented(ws, tracks, segs, opts, preserve=False, end=end, own=own))]
+        return [ExportResult("", _segmented(ws, tracks, segs, opts, preserve=False, end=end, own=own), left_out)]
 
     results = []
     for i, r in enumerate(ranges):
@@ -179,8 +181,27 @@ def _build_exports(ws: Workspace, opts: ExportOptions) -> list[ExportResult]:
             continue
         segs, end, _own = _concat_segments([r], in_range, opts.trim)
         label = range_label(r.name, i)
-        results.append(ExportResult(label, _segmented(ws, in_range, segs, opts, preserve=False, end=end)))
+        results.append(ExportResult(label, _segmented(ws, in_range, segs, opts, preserve=False, end=end),
+                                    _not_chords(chosen, [r])))
     return results
+
+
+def _not_chords(tracks: list[Track], ranges: list[Range] | None) -> frozenset[tuple[str, int]]:
+    """The names in the exported parts (``ranges``, or None: all) that the block chords have nothing for."""
+    out = set()
+    for track in tracks:
+        if not track.is_chords or track.chord_export == "markers":
+            continue
+        parts = [(ZERO, None)] if ranges is None else [(r.start, r.end) for r in ranges if r.includes(track.id)]
+        for clip in track.clips:
+            if clip.muted:
+                continue
+            windows = [clip_window(clip, *part) for part in parts]
+            out |= {(clip.id, i) for i, ev in enumerate(clip.events)
+                    if ev.msg.type in chords.NAME_TYPES and chords.chord_in(ev.msg) is None
+                    and any(lo <= ev.time + clip.offset and (hi is None or ev.time + clip.offset < hi)
+                            for lo, hi in windows)}
+    return frozenset(out)
 
 
 def has_project_lyrics(ws: Workspace, clip: Clip) -> bool:

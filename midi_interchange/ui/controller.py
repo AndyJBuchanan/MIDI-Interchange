@@ -29,6 +29,7 @@ SNAP_CHOICES: list[tuple[str, SnapSetting]] = [
 # Why one track, or its ranges, can't be exported (Controller.track_export_problem, track_ranges_problem)
 TRACK_EMPTY = "Nothing to export: the clips on this track are muted or empty"
 TRACK_NOT_IN_RANGES = "Nothing to export: this track has nothing in the ranges"
+TRACK_WHOLE = "To save this track's ranges, set Export to one of the Ranges choices"
 TRACK_GONE = "Nothing to export: the track has gone"
 TRACK_NO_BLOCKS = "Nothing to export: this track has no block chords to write"
 
@@ -42,7 +43,7 @@ class Controller(QObject):
     exportSettingsChanged = Signal()
     controllerViewChanged = Signal()   # the picker, mode or style (view state: no undo step)
     mirrorChanged = Signal()           # mirror mode entered or left
-    trackMoved = Signal(str)           # a chord track went to the top, or back to its place: show it
+    trackMoved = Signal(str)           # reordered, or a chord track went to the top or back to its place: show it
     message = Signal(str)
 
     UNDO_LIMIT = 200
@@ -62,6 +63,7 @@ class Controller(QObject):
         self.controller_joined = False               # Steps (False) or Joined lines
         self._clip_controllers: dict[str, tuple] = {}
         self.mirroring = False         # mirror mode: every edit is refused (docs/APP.md, "Mirror mode")
+        self._left_out = 0                    # names the last export left out of its block chords
         self._file_state: FileState = {}      # mirroring: each track's mute, solo and chord tag as the file last saved them
         self.file_drag_active = False  # transient native drag-out; never checkpoint mid-drag
         self.clip_drag_active = False  # a clip or its edge is being dragged: undo and redo wait
@@ -383,7 +385,7 @@ class Controller(QObject):
         dest = self.ws.track(track_id) if track_id else None
         if found is None or (track_id and dest is None):
             return
-        if dest is not None and self._refused(self.ws.fit_problem(found[1], dest)):
+        if self._refused(self.ws.fit_problem(found[1], dest) if dest else self.ws.new_track_problem(found[0])):
             return
         self.checkpoint()
         if track_id is None:
@@ -635,14 +637,12 @@ class Controller(QObject):
         t = self.ws.track(track_id)
         if t is None:
             return
-        first = 0 if t.is_chords else sum(o.is_chords for o in self.ws.tracks)
-        if self.ws.tracks.index(t) == min(max(new_index, first), len(self.ws.tracks) - 1):
-            return
-        if self._refused("Chord tracks stay at the top, and can't be reordered yet" if t.is_chords else None):
+        if self.ws.tracks.index(t) == self.ws.track_index(t, new_index):
             return
         self.checkpoint()
         self.ws.move_track(track_id, new_index)
         self.tracksChanged.emit()
+        self.trackMoved.emit(track_id)
 
     def remove_track(self, track_id: str) -> None:
         if self._blocked():
@@ -832,9 +832,22 @@ class Controller(QObject):
         ranges = None if range_ids is None else [r for r in self.ws.ranges if r.id in set(range_ids)]
         return ExportOptions(mode=self.export_mode, track_ids=track_ids, ranges=ranges, **self._shared_options())
 
+    def _build(self, opts: ExportOptions) -> list[ExportResult]:
+        """Every way out builds its files here."""
+        results = build_exports(self.ws, opts)
+        self._left_out = len(frozenset().union(*(r.not_chords for r in results)))
+        return results
+
+    def left_out_note(self) -> str:
+        """For the message after an export: how many names the last one built left out of its block chords,
+        or "" for none."""
+        n = self._left_out
+        return "" if not n else ("  ·  1 name isn't a chord, so the block chords leave it out" if n == 1 else
+                                 f"  ·  {n} names aren't chords, so the block chords leave them out")
+
     def build_exports(self, track_ids: list[str] | None = None,
                       range_ids: list[str] | None = None) -> list[ExportResult]:
-        return build_exports(self.ws, self.export_options(track_ids, range_ids))
+        return self._build(self.export_options(track_ids, range_ids))
 
     def range_export_tracks(self, range_id: str) -> list[Track]:
         """The tracks one range's own drag-out would contain (none for an empty or unknown range)."""
@@ -847,7 +860,7 @@ class Controller(QObject):
         export (``range_export_tracks``)."""
         r = self.ws.range(range_id)
         opts = ExportOptions(mode=ExportMode.REBASE, ranges=[r], **self._shared_options())
-        return build_exports(self.ws, opts), range_label(r.name, self.ws.ranges.index(r))
+        return self._build(opts), range_label(r.name, self.ws.ranges.index(r))
 
     # One track on its own: its header's drag handle and the two save items in its menu. It was picked on
     # purpose, so its mute and any solo don't matter (docs/APP.md, "Save This Track").
@@ -864,7 +877,7 @@ class Controller(QObject):
         """The whole track from bar 1, whatever the export mode and ranges, and its file name. Only for a
         track without a ``track_export_problem``."""
         opts = ExportOptions(mode=ExportMode.WHOLE, track_ids=[track_id], **self._shared_options())
-        return build_exports(self.ws, opts), self.ws.track(track_id).name
+        return self._build(opts), self.ws.track(track_id).name
 
     def _track_ranges(self, track_id: str) -> tuple[list[Range], list[Range]]:
         """(every range, those the track has something in), as copies: the track is in all the unlocked
@@ -885,9 +898,9 @@ class Controller(QObject):
         """Why the track's ranges can't be exported in the current mode, or "" when they can."""
         if self.ws.track(track_id) is None:
             return TRACK_GONE
-        if self.export_mode is ExportMode.WHOLE or not self._track_ranges(track_id)[1]:
-            return TRACK_NOT_IN_RANGES
-        return ""
+        if self.export_mode is ExportMode.WHOLE:
+            return TRACK_WHOLE
+        return "" if self._track_ranges(track_id)[1] else TRACK_NOT_IN_RANGES
 
     def build_track_ranges_export(self, track_id: str) -> tuple[list[ExportResult], str]:
         """The track's parts of the ranges in the current mode, and the suggested file name. Only for a
@@ -899,7 +912,7 @@ class Controller(QObject):
         track = self.ws.track(track_id)
         # several files: saving adds each range's name to the track's
         name = track.name if separate and len(used) > 1 else f"{track.name} - {export_name([track], used)}"
-        return build_exports(self.ws, opts), name
+        return self._build(opts), name
 
     def export_tracks(self, track_ids: list[str] | None = None) -> list[Track]:
         """The tracks an export would contain: track toggles for a whole
