@@ -261,7 +261,8 @@ class ExportPanel(QFrame):
         self.summary.setStyleSheet(f"color: {theme.TEXT_DIM.name()};")
         self.drag_tile = DragTile(ctl)
         self.drag_tile.dragFailed.connect(self.message)
-        self.drag_tile.dragDone.connect(lambda paths: self.message.emit(f"Dragged {len(paths)} file(s)"))
+        self.drag_tile.dragDone.connect(lambda paths: self.message.emit(
+            f"Dragged {len(paths)} file(s)" + ctl.left_out_note()))
         self.save_btn = QPushButton("Save MIDI…")
         self.save_btn.setMinimumHeight(34)
         self.save_btn.setDefault(True)
@@ -391,12 +392,14 @@ class ExportPanel(QFrame):
     def drag_range(self, source: QWidget, range_id: str) -> None:
         """Run a single range's drag-out from ``source``; errors and the file's name go to the status bar."""
         start_range_drag(source, self.ctl, range_id, self.message.emit,
-                         lambda paths: self.message.emit(f"Dragged {os.path.basename(paths[0])}"))
+                         lambda paths: self.message.emit(
+                             f"Dragged {os.path.basename(paths[0])}" + self.ctl.left_out_note()))
 
     def drag_track(self, source: QWidget, track_id: str) -> None:
         """Run one track's drag-out from ``source``, as ``drag_range`` does a range's."""
         start_track_drag(source, self.ctl, track_id, self.message.emit,
-                         lambda paths: self.message.emit(f"Dragged {os.path.basename(paths[0])}"))
+                         lambda paths: self.message.emit(
+                             f"Dragged {os.path.basename(paths[0])}" + self.ctl.left_out_note()))
 
     def commit_fields(self) -> None:
         """Save a range name or position still being typed, as leaving the field does."""

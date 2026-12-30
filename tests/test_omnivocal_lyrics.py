@@ -595,9 +595,9 @@ def drawn(win, monkeypatch):
     rows = []
     paint = Timeline._paint_texts
 
-    def record(self, p, track_, render, off, top, lane_h, t0, t1, x_end, text_end, enabled):
+    def record(self, p, track_, render, off, top, lane_h, t0, t1, x_end, text_end, enabled, **part):
         out = []
-        paint(self, Pen(p, out), track_, render, off, top, lane_h, t0, t1, x_end, text_end, enabled)
+        paint(self, Pen(p, out), track_, render, off, top, lane_h, t0, t1, x_end, text_end, enabled, **part)
         rows.extend((track_.id, (x, y - top, color, text, width, x_end)) for x, y, color, text, width in out)
     monkeypatch.setattr(Timeline, "_paint_texts", record)
 

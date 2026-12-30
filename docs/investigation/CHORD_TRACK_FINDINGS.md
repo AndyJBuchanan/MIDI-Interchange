@@ -1,6 +1,6 @@
 # Chord track: what we know, and what we don't
 
-Gathered 2026-12-14 on `release/0.6.0` at `a4d23b9`, before any new plan. No app code was changed. The [chord track plan](../plans/0.6.0/chord-track.md) and the abandoned branch `feature/chord-track` were treated as claims to check.
+Gathered 2026-12-14 on `release/0.6.0` at `a4d23b9`, before any new plan. No app code was changed. The chord track plan of the time (`git show 928922a:docs/plans/0.6.0/chord-track.md`) and the abandoned branch `feature/chord-track` were treated as claims to check.
 
 **The labels:**
 
@@ -30,7 +30,7 @@ Sections: [What was decided so far](#what-was-decided-so-far) · [What matters m
 
 ## What was decided so far
 
-These are the owner's decisions between 6 and 12 December, taken from the old branch's documents and checked against them line by line on 2026-12-15. They are where the new design starts, for the owner to review. As the [chord track plan](../plans/0.6.0/chord-track.md) says, the design itself is open again, and any of them may change.
+These are the owner's decisions between 6 and 12 December, taken from the old branch's documents and checked against them line by line on 2026-12-15. They are where the new design starts, for the owner to review. As that plan says, the design itself is open again, and any of them may change.
 
 **The old branch's tombstone overrides them.** It "overrides every 'agreed', 'built' or 'awaiting test' status in this branch's plans, handover and checklist", and says "Anything taken forward goes through the roadmap and a fresh plan". So "agreed" below means the owner agreed it then, not that it still stands.
 
@@ -411,7 +411,7 @@ Only what the decisions above left open. **The owner agreed all three recommenda
 
 4. **Block chord voicing.** New on 26 December: for many chords with tensions, Cubase's own notes leave out the tension or play a different note (section 2). The 7 December decision was to write names "so the notes match what Cubase plays". The old plan gives the owner's reason (8 December): "Cubase's own MIDI export shows what Cubase really means by a name." For these chords, block chords made from the name would be the true chord, and wouldn't match Cubase. *The owner, 2026-12-26:* the tests used Cubase's Piano voicing (section 2). "We should work out one or more voicing schemes - a default that just voices all notes in the chord is a reasonable starting point". On where the notes go: "I dunno, make sensible guessed octave 3 or 4 centre +1 upper, and -1 or -2 under. Right? How would I know how to voice these - Cubase examples give a baseline".
    - *Cubase's baseline (measured 2026-12-26,* on `c35-types`, `c35-types2`, c34r, c34b and c34t, 89 chords, C3 = note 60*):* the bass is always between C1 and B1. The other notes lie between E2 and E4.
-   - *Agreed 2026-12-26* ("Yes, use that")*:* the default is every note of the chord once, close together, with the root between F♯2 and F3, and one bass note between C1 and B1 (the root, or the slash bass). The top note is then E4 at most, as in Cubase. The bass sits one or two octaves under the root. *Corrected the same day:* this said it was December's voicing with only the bass moved. It isn't: December stacked tensions above the chord, up to D5, and keeping to E4 puts them inside the octave. Asked again in the [plan](../plans/0.6.0/chord-track.md) (its question 5), the owner agreed the same day to build the close voicing and judge it by ear in the rough version.
+   - *Agreed 2026-12-26* ("Yes, use that")*:* the default is every note of the chord once, close together, with the root between F♯2 and F3, and one bass note between C1 and B1 (the root, or the slash bass). The top note is then E4 at most, as in Cubase. The bass sits one or two octaves under the root. *Corrected the same day:* this said it was December's voicing with only the bass moved. It isn't: December stacked tensions above the chord, up to D5, and keeping to E4 puts them inside the octave. Asked again in the later plan (`git show 42dae0b:docs/plans/0.6.0/chord-track.md`, question 5), the owner agreed the same day to build the close voicing and judge it by ear in the rough version.
    - *Agreed 2026-12-26:* this one voicing only for now. Others stay on the roadmap as a later enhancement.
 5. **The scale track.** *The owner, 2026-12-26:* "Keep them, they're still useful info if dragged elsewhere, or if user is examining structure in the App." So December's decision stands: a separate, untagged text track, "<name> (scales)".
 6. **Two chords at one position,** as Cubase allows. What should the app do with them? *The owner, 2026-12-26:* "Play Both - But we should have a visual/name indication - even if Cubase often doesn't". This changes December's principle that at most one chord is in force. *Agreed 2026-12-26:* one box shows both names, for example "D + G", or "D ×2" when the same chord is there twice, as in GA. A note both chords share is played once. For the plan: that both chords are written again at a range start or after a trim.

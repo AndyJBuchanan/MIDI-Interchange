@@ -149,6 +149,7 @@ class TrackHeader(QFrame):
         self.panel = panel
         self.ctl = ctl = panel.ctl
         self.track_id = track_id
+        self._is_chords = False
         self.setAutoFillBackground(False)
 
         self.grip = _Grip(self)
@@ -185,6 +186,11 @@ class TrackHeader(QFrame):
         f.setPointSizeF(max(f.pointSizeF() - 2, 8))
         self.info.setFont(f)
         self._info_text = ""            # in full; the label holds it shortened to fit
+        self.chords_tag = QLabel("CHORDS", self)
+        self.chords_tag.setStyleSheet(f"color: {theme.BG.name()}; background: {theme.CHORDS.name()}; border-radius: 3px;"
+                                      " padding: 0 4px; font-size: 9px; font-weight: 700;")
+        self.chords_tag.setFixedHeight(14)
+        self.chords_tag.hide()
 
         self.ctl_box = QToolButton(self)
         self.ctl_box.setFixedSize(BOX_W, BOX_H)
@@ -200,6 +206,7 @@ class TrackHeader(QFrame):
         self.info_row = QHBoxLayout()
         self.info_row.setContentsMargins(0, 0, 0, 0)
         self.info_row.setSpacing(CONTROL_GAP)
+        self.info_row.addWidget(self.chords_tag, 0, Qt.AlignLeft | Qt.AlignVCenter)
         self.info_row.addWidget(self.info, 1)
         self.info_row.addWidget(self.drag_low, 0, Qt.AlignRight | Qt.AlignTop)
         self.info_row.addWidget(self.ctl_box, 0, Qt.AlignRight | Qt.AlignTop)
@@ -242,19 +249,22 @@ class TrackHeader(QFrame):
         self.solo_btn.setToolTip(("Solo; Alt/Option-click: exclusive solo" + ("\n" + note if note else "")))
         self.color_btn.setText("" if track.export_channel is None else str(track.export_channel))
         channel_label = "Original channels" if track.export_channel is None else f"Export MIDI channel {track.export_channel}"
-        holds = "mute/solo, save and source info" if self.ctl.mirroring else "colour, export MIDI channel and track actions"
+        holds = "mute/solo, chord track, save and source info" if self.ctl.mirroring else ("export MIDI channel and track actions" if track.is_chords
+                                                                  else "colour, export MIDI channel and track actions")
         self.color_btn.setToolTip(f"Track menu: {holds}\n{channel_label}")
-        foreground = channel_text_color(QColor(track.color))
+        color = theme.track_color(track)
+        foreground = channel_text_color(color)
         self.color_btn.dots = QColor(foreground)
-        self.color_btn.setStyleSheet(f"QToolButton {{ color: {foreground}; background: {track.color}; border: 1px solid #111;"
+        self.color_btn.setStyleSheet(f"QToolButton {{ color: {foreground}; background: {color.name()}; border: 1px solid #111;"
                                      f" border-radius: 3px; }}")
         chans = ",".join(str(c + 1) for c in track.channels)
-        kind = "meta" if track.auxiliary else (f"ch {chans}" if chans else "")
+        kind = "" if track.is_chords else "meta" if track.auxiliary else (f"ch {chans}" if chans else "")
         self._info_text = " · ".join(x for x in (source_label, kind) if x)
         self._refresh_controller_box(track)
         problem = self.ctl.track_export_problem(track.id)
         for handle in (self.drag_low, self.drag_top):
             handle.set_problem(problem)
+        self._show_chords_tag(track.is_chords)
         self._fit_info()
         self.info.setToolTip(source_desc + (f"\nOriginal track name: {display_raw(track.original_name)}" if track.original_name else ""))
         self.name_edit.setEnabled(True)
@@ -275,8 +285,14 @@ class TrackHeader(QFrame):
         self.color_btn.setEnabled(True)
         self.ctl_box.setEnabled(True)
 
+    def _show_chords_tag(self, on: bool) -> None:
+        self._is_chords = on
+        self.chords_tag.setVisible(on and self.height() >= BOX_MIN_LANE)
+
     def _fit_info(self) -> None:
         room = HANDLE_W + BOX_W + 2 * CONTROL_GAP if self.ctl_box.isVisibleTo(self) else 0
+        if self.chords_tag.isVisibleTo(self):
+            room += self.chords_tag.sizeHint().width() + CONTROL_GAP
         self.info.setText(self.info.fontMetrics().elidedText(self._info_text, Qt.ElideMiddle,
                                                             max(self.width() - 20 - room, 40)))
 
@@ -284,6 +300,7 @@ class TrackHeader(QFrame):
         super().resizeEvent(e)
         fits = self.height() >= BOX_MIN_LANE     # below this the second line would cover the colour box
         self.info.setVisible(fits)
+        self._show_chords_tag(self._is_chords)
         self.ctl_box.setVisible(fits)
         self.drag_low.setVisible(fits)
         self.drag_top.setVisible(not fits)
@@ -371,6 +388,20 @@ class TrackHeader(QFrame):
         if self.ctl.mirroring:                   # colour and channel are fixed: only the allowed actions
             self.panel.fill_track_actions(menu, self.track_id)
             return menu
+        if not track.is_chords:                  # their colour is fixed
+            self._add_colours(menu)
+        channels = menu.addMenu("Export MIDI channel")
+        for channel in [None, *range(1, 17)]:
+            action = channels.addAction("Original channels" if channel is None else str(channel))
+            action.setCheckable(True)
+            action.setChecked(track.export_channel == channel)
+            action.triggered.connect(lambda _checked=False, value=channel:
+                                     self.ctl.set_export_channel(self.track_id, value))
+        menu.addSeparator()
+        self.panel.fill_track_actions(menu, self.track_id)
+        return menu
+
+    def _add_colours(self, menu: QMenu) -> None:
         palette = QWidget(menu)
         grid = QGridLayout(palette)
         grid.setContentsMargins(6, 6, 6, 6)
@@ -387,16 +418,6 @@ class TrackHeader(QFrame):
         menu.addAction(action)
         menu.addAction("More colours…", self._pick_color)
         menu.addSeparator()
-        channels = menu.addMenu("Export MIDI channel")
-        for channel in [None, *range(1, 17)]:
-            action = channels.addAction("Original channels" if channel is None else str(channel))
-            action.setCheckable(True)
-            action.setChecked(track.export_channel == channel)
-            action.triggered.connect(lambda _checked=False, value=channel:
-                                     self.ctl.set_export_channel(self.track_id, value))
-        menu.addSeparator()
-        self.panel.fill_track_actions(menu, self.track_id)
-        return menu
 
     def _choose_color(self, menu: QMenu, color: str) -> None:
         menu.close()
@@ -623,7 +644,11 @@ class TrackPanel(QWidget):
     def _grip_move(self, gp: QPoint) -> None:
         if self._drag_tid is None:
             return
-        self._drop_index = self._index_at_global(gp)
+        track = self.ctl.ws.track(self._drag_tid)
+        if track is None:
+            return
+        index, chord_tracks = self._index_at_global(gp), sum(t.is_chords for t in self.ctl.ws.tracks)
+        self._drop_index = min(index, chord_tracks) if track.is_chords else max(index, chord_tracks)
         self.update()
         # Draw indicator above child headers.
         self._indicator().setGeometry(QRect(0, self.timeline.row_y(self._drop_index)

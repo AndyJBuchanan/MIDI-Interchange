@@ -41,7 +41,7 @@ from __future__ import annotations
 import bisect
 import math
 import sys
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from fractions import Fraction
 
 from PySide6.QtCore import QEvent, QPoint, QPointF, QRectF, Qt, QTimer, Signal
@@ -49,7 +49,7 @@ from PySide6.QtGui import (QBrush, QColor, QCursor, QFont, QFontMetrics, QKeyEve
                            QNativeGestureEvent, QPainter, QPainterPath, QPen, QPixmap, QRegion, QWheelEvent)
 from PySide6.QtWidgets import QApplication, QAbstractScrollArea, QMenu
 
-from ..core import controllers as ctlr
+from ..core import chords, controllers as ctlr
 from ..core.document import Clip, Track
 from ..core.events import HELD, TEXT_META, display_raw, display_text, is_held, pair_notes, split_lyric
 from ..core.export_smf import clip_window, has_project_lyrics
@@ -69,6 +69,8 @@ EDGE_PX = 5
 TOGGLE_PX = 13        # range track toggle: size, and gap from the range's left edge
 TOGGLE_GAP = 6
 DRAG_ARROW_CLEAR = 4  # least gap between a range's padlock and its drag-out arrow
+CHORD_PITCHES = (35, 77)       # the lowest and highest rows of a block chord's lane: C1 to E4, and a row to spare
+CHORD_NOTES_MIN = 16          # px under the names for the notes to show
 MIN_PPB, MAX_PPB = 0.1, 1600.0   # 0.1: about 10,000 beats fit 1,000 px (long songs, end-to-end drops)
 
 
@@ -243,6 +245,7 @@ class Timeline(QAbstractScrollArea):
         self.ppb = 28.0          # pixels per quarter note
         self.lane_h = 68
         self._cache: dict[str, ClipRender] = {}
+        self._chord_cache: dict[str, tuple] = {}   # clip id -> (events, stamp, spans, other text): chords_for
         self._line_cache: dict[str, tuple] = {}    # clip id -> (events, trims, {(key, merged): lines})
         self._drag: dict | None = None
         self._external_drag = False
@@ -287,14 +290,18 @@ class Timeline(QAbstractScrollArea):
         ctl.rangesChanged.connect(self._content_changed)
         ctl.selectionChanged.connect(self.viewport().update)
         ctl.mirrorChanged.connect(self.viewport().update)
+        ctl.trackMoved.connect(self.show_track)
         ctl.tempoChanged.connect(self._content_changed)
 
     # ------------------------------------------------------------------ header rows
     def header_markers(self) -> list[tuple[float, str, QColor]]:
         """Markers the header shows: those of the tracks the global mute/solo would export
-        (`Workspace.global_tracks`), each in its track's colour, readable on the row."""
+        (`Workspace.global_tracks`), each in its track's colour, readable on the row. A chord
+        track's names are in its own lane instead."""
         out = []
         for track in self.ctl.ws.global_tracks():
+            if track.is_chords:
+                continue
             color = theme.readable_on_info(QColor(track.color))
             for clip in track.clips:
                 for t, kind, text in self.render_for(clip).texts:
@@ -427,6 +434,18 @@ class Timeline(QAbstractScrollArea):
         self.rowsChanged.emit()
         self.viewport().update()
 
+    def show_track(self, track_id: str) -> None:
+        """Scroll as little as needed to have the track's row in view."""
+        i = next((i for i, t in enumerate(self.ctl.ws.tracks) if t.id == track_id), None)
+        if i is None:
+            return
+        vbar, top = self.verticalScrollBar(), self.row_y(i)
+        room = self.viewport().height() - self.header_h()
+        if top < vbar.value() or self.row_h(i) > room:
+            vbar.setValue(top)
+        elif top + self.row_h(i) > vbar.value() + room:
+            vbar.setValue(top + self.row_h(i) - room)
+
     def lane_top(self, i: int) -> int:
         return self.header_h() + self.row_y(i) - self.verticalScrollBar().value()
 
@@ -503,6 +522,8 @@ class Timeline(QAbstractScrollArea):
         for cid in list(self._cache):
             if cid not in live:
                 del self._cache[cid]
+        for cid in [c for c in self._chord_cache if c not in live]:
+            del self._chord_cache[cid]
         for cid in list(self._line_cache):
             if cid not in live:
                 del self._line_cache[cid]
@@ -516,6 +537,15 @@ class Timeline(QAbstractScrollArea):
         if r is None or r.trims != (clip.trim_start, clip.trim_end):
             r = self._cache[clip.id] = build_render(clip, has_project_lyrics(self.ctl.ws, clip))
         return r
+
+    def chords_for(self, clip: Clip) -> tuple[list[chords.Span], ClipRender]:
+        """What a clip of a chord track plays, and its text that isn't a chord. Cached per clip."""
+        stamp = (clip.trim_start, clip.trim_end, clip.length, clip.offset)
+        entry = self._chord_cache.get(clip.id)
+        if entry is None or entry[0] is not clip.events or entry[1] != stamp:
+            other = replace(clip, events=[ev for ev in clip.events if chords.chord_in(ev.msg) is None])
+            entry = self._chord_cache[clip.id] = (clip.events, stamp, chords.clip_spans(clip), build_render(other))
+        return entry[2], entry[3]
 
     def controller_lines_for(self, track: Track, clip: Clip, key: str) -> list[ctlr.ControllerLine]:
         """The lines to draw for a clip: one per channel, or one merged line when the track
@@ -712,7 +742,7 @@ class Timeline(QAbstractScrollArea):
 
     def _paint_track(self, p: QPainter, track: Track, top: int, rh: int, t0: float, t1: float, w: int,
                      enabled: bool) -> None:
-        base = QColor(track.color)
+        base = theme.track_color(track)
         if not enabled:
             base = QColor(theme.DISABLED)
         lane_h = self.lane_h
@@ -723,16 +753,15 @@ class Timeline(QAbstractScrollArea):
         lay = self.track_layout(track, top)
         y_base, note_h, draw_h = note_rows(lay.note_top, lay.note_h, pmin, pmax)
 
+        run_on = []                        # clips whose last text can run on over the next clip: drawn after them all
         for clip in track.clips:
             x0, x1 = self.x_of(float(clip.start)), self.x_of(float(clip.end))
             if x0 > w + 2:
                 continue
-            if x1 < -2:                    # only a last marker's text, run past the edge, can still be in view
-                render = self.render_for(clip)
-                text_end = self._text_end(track, clip, render)
-                if text_end > max(x1, 0):
-                    self._paint_texts(p, track, render, float(clip.offset), top, lane_h, t0, t1, x1,
-                                      text_end, enabled)
+            runs_on = not track.is_chords and self._runs_on(self.render_for(clip))
+            if runs_on:
+                run_on.append((clip, x1))
+            if x1 < -2:                    # only a last text that runs on can still be in view
                 continue
             cr = QRectF(x0, top + 2, max(x1 - x0, 3), rh - 5)       # the box runs down through the strip
             fill = QColor(theme.DISABLED if clip.muted else base)
@@ -751,6 +780,8 @@ class Timeline(QAbstractScrollArea):
                 p.drawText(QPointF(lx, top + 2 + fm.ascent() + 1), label)
 
             render = self.render_for(clip)
+            if track.is_chords:
+                spans, render = self.chords_for(clip)
             off = float(clip.offset)
             p.save()
             p.setClipRect(cr.adjusted(1, 1, -1, -1), Qt.IntersectClip)          # notes never paint outside their clip
@@ -778,15 +809,21 @@ class Timeline(QAbstractScrollArea):
                 c = QColor(note_col)
                 c.setAlpha(int(140 + vel * 115 / 127) if enabled else 110)
                 p.fillRect(QRectF(nx, ny, nw, draw_h), c)
+            if track.is_chords:
+                self._paint_chords(p, track, spans, lay, QColor(theme.DISABLED if clip.muted else base), enabled, w)
             if lay.key is not None and (lay.strip or (lay.overlay and lay.has_data)):
                 self._paint_controller(p, track, clip, lay, cr, base, enabled, t0, t1)
             p.restore()
 
             if render.texts or render.held:
-                self._paint_texts(p, track, render, off, top, lane_h, t0, t1, x1,
-                                  self._text_end(track, clip, render), enabled)
+                self._paint_texts(p, track, render, off, top, lane_h, t0, t1, x1, x1, enabled,
+                                  part="but last" if runs_on else "all")
             if clip.muted:
                 self._paint_mute_cross(p, cr, enabled)
+
+        for clip, x1 in run_on:
+            self._paint_texts(p, track, self.render_for(clip), float(clip.offset), top, lane_h, t0, t1, x1,
+                              self._text_end(track, clip), enabled, part="last")
 
         if len(track.clips) > 1:
             for lo, hi in track.overlaps():
@@ -795,6 +832,52 @@ class Timeline(QAbstractScrollArea):
                     continue
                 p.fillRect(QRectF(x0, top + 2, max(x1 - x0, 2), rh - 5), theme.OVERLAP_FILL)
                 p.fillRect(QRectF(x0, top + 2, max(x1 - x0, 2), 2), theme.OVERLAP_EDGE)
+
+    def _paint_chords(self, p: QPainter, track: Track, spans: list[chords.Span], lay: TrackLayout, base: QColor,
+                      enabled: bool, w: int) -> None:
+        """A box for each chord, with its name. When block chords are exported the box is fainter, with
+        the name in a band at its top and the notes under it. An X is dimmed, as it plays nothing. In a
+        lane too low for both, the names win."""
+        p.setFont(self.font_small)
+        fm = QFontMetrics(self.font_small)
+        name_h = fm.height()
+        as_notes = track.chord_export != "markers" and lay.note_h >= name_h + CHORD_NOTES_MIN
+        if as_notes:
+            y_base, row, draw_h = note_rows(lay.note_top + name_h, lay.note_h - name_h, *CHORD_PITCHES)
+        for span in spans:
+            x0, x1 = self.x_of(float(span.start)), self.x_of(float(span.end))
+            if x1 < 0:
+                continue
+            if x0 > w:
+                break
+            box = QRectF(x0 + 1, lay.note_top, max(x1 - x0 - 2, 1), lay.note_h)
+            sounds = bool(span.chords)
+            fill = QColor(base if sounds else theme.DISABLED)
+            fill.setAlpha((120 if sounds else 50) if enabled else 40)
+            p.setPen(Qt.NoPen)
+            if as_notes:
+                faint = QColor(fill)
+                faint.setAlpha(fill.alpha() // 2)
+                p.setBrush(faint)
+                p.drawRoundedRect(box, 2, 2)
+                p.setBrush(fill)
+                p.drawRoundedRect(QRectF(box.left(), box.top(), box.width(), name_h), 2, 2)
+                note = base.lighter(135) if enabled else QColor(base)
+                note.setAlpha(230 if enabled else 110)
+                inset = 1 if box.width() > 4 else 0
+                for pitch in chords.voicing(span.chords):
+                    p.fillRect(QRectF(box.left() + inset, y_base + (CHORD_PITCHES[1] - pitch) * row,
+                                      box.width() - 2 * inset, draw_h), note)
+            else:
+                p.setBrush(fill)
+                p.drawRoundedRect(box, 2, 2)
+            left = max(box.left(), 0) + 4                               # a long chord's name stays in view
+            name = fm.elidedText(span.label, Qt.ElideRight, int(box.right() - left - 1))
+            if name and name != "…":
+                p.setPen(theme.TEXT if enabled and sounds else theme.TEXT_DIM)
+                y = lay.note_top + fm.ascent() + (0 if as_notes else (lay.note_h - name_h) / 2)
+                p.drawText(QPointF(left, y), name)
+        p.setPen(Qt.NoPen)
 
     def _paint_controller(self, p: QPainter, track: Track, clip: Clip, lay: TrackLayout, cr: QRectF,
                           base: QColor, enabled: bool, t0: float, t1: float) -> None:
@@ -893,23 +976,37 @@ class Timeline(QAbstractScrollArea):
             self._drop_ind = ind
             self.viewport().update()
 
-    def _text_end(self, track: Track, clip: Clip, render: ClipRender) -> float:
-        """Where the clip's last text has to stop. That is the clip's edge, except for a marker, which
-        may run on to the next clip on the track: a marker clip ends on its last marker."""
-        edge = self.x_of(float(clip.end))
-        if not render.texts or render.texts[-1][1] not in ("marker", "cue_marker"):
-            return edge
-        others = [c for c in track.clips if c is not clip]
-        if any(c.start < clip.end < c.end for c in others):
-            return edge
-        return min((self.x_of(float(c.start)) for c in others if c.start >= clip.end), default=math.inf)
+    @staticmethod
+    def _runs_on(render: ClipRender) -> bool:
+        """Whether a clip's last text may run on past its edge, over what follows. A marker's may, as a
+        marker clip ends on its last marker."""
+        return bool(render.texts) and render.texts[-1][1] in ("marker", "cue_marker")
+
+    def _text_end(self, track: Track, clip: Clip) -> float:
+        """Where the last text of a clip that ``_runs_on`` has to stop: at the first text of any other clip
+        on the track. Of two last markers at one position, only the later clip's has room."""
+        at = self.render_for(clip).texts[-1][0] + float(clip.offset)
+        near = 1e-6                                     # beats: the same position, whatever the rounding
+        end, after = math.inf, False
+        for other in track.clips:
+            if other is clip:
+                after = True
+                continue
+            render, off = self.render_for(other), float(other.offset)
+            for i in range(bisect.bisect_left(render.texts, at - off - near, key=lambda text: text[0]), len(render.texts)):
+                t = render.texts[i][0] + off
+                if t > at + near or after or i + 1 < len(render.texts) or not self._runs_on(render):
+                    end = min(end, t)
+                    break
+        return self.x_of(end)
 
     def _paint_texts(self, p, track: Track, render: ClipRender, off: float, top: int, lane_h: int,
-                     t0: float, t1: float, x_end: float, text_end: float, enabled: bool) -> None:
+                     t0: float, t1: float, x_end: float, text_end: float, enabled: bool, part: str = "all") -> None:
         """Words along the bottom of the lane, with their sounds on a line below where the track shows
         any. Each is cut short at the next one, or at the clip's edge (``x_end``), but for the last,
         which stops at ``text_end``. A hyphen marks each later note a word is held over, where the
-        word and its sounds leave it clear."""
+        word and its sounds leave it clear. ``part``: "all", or the "last" text and all "but last" on
+        their own, for a clip that ``_runs_on``."""
         fm = QFontMetrics(self.font_small)
         p.setFont(self.font_small)
         sounds_y = top + lane_h - 4
@@ -935,11 +1032,13 @@ class Timeline(QAbstractScrollArea):
             return x, x + 3 + max(fm.horizontalAdvance(word), fm.horizontalAdvance(said)), word, said
 
         for k, (t, _kind, _text) in enumerate(texts):
+            if part != "all" and (part == "last") != (k + 1 == len(texts)):
+                continue
             ta = t + off
             if ta > t1:
                 continue
             if ta < t0 - 50 / self.ppb:             # off to the left, unless it runs past its clip into view
-                if k + 1 < len(texts) or text_end <= x_end or place(k)[1] <= 0:
+                if part != "last" or place(k)[1] <= 0:
                     continue
             x, _end, word, said = place(k)
             p.setPen(QPen(tick_col, 1))
@@ -950,7 +1049,7 @@ class Timeline(QAbstractScrollArea):
                 p.setPen(sounds_col)
                 p.drawText(QPointF(x + 3, sounds_y - 1), said)
 
-        if lane_h < WORDS_MIN_LANE:
+        if lane_h < WORDS_MIN_LANE or part == "last":
             return
         p.setPen(QPen(tick_col, 1))
         hyphen, clear, after = fm.horizontalAdvance(HELD), float("-inf"), None
@@ -1306,7 +1405,12 @@ class Timeline(QAbstractScrollArea):
         else:
             self._drag = {"kind": "create", "anchor": self.time_at(pos.x(), bypass), "rid": None}
         if self._drag is not None:
+            self.ctl.clip_drag_active = self._clip_dragged()
             self.begin_drag()
+
+    def _clip_dragged(self) -> bool:
+        """Whether a clip or its edge is held. M, Delete, Undo and Redo wait until it is let go."""
+        return self._drag is not None and self._drag["kind"] in ("clip", "trim")
 
     def mouseMoveEvent(self, e: QMouseEvent) -> None:
         pos = e.position()
@@ -1388,7 +1492,8 @@ class Timeline(QAbstractScrollArea):
                 self.ctl.update_range(r.id, start=new_start, end=new_start + r.length)
 
     def _drag_clip(self, x: float, y: float | None, shift: bool) -> None:
-        """Shift bypasses snap on the source track and locks time on other tracks."""
+        """Shift bypasses snap on the source track and locks time on other tracks. Over a lane that can't
+        hold the clip, it stays on its source track. Whether it overlaps is asked on release."""
         d = self._drag
         ws = self.ctl.ws
         found = ws.find_clip(d["cid"])
@@ -1408,6 +1513,13 @@ class Timeline(QAbstractScrollArea):
                 pending_copy = d["copy"] and not d["checkpointed"]   # the copy isn't made yet
                 to_new = not (last is cur_track and len(cur_track.clips) == 1 and not pending_copy)
                 dest_id = None if to_new else cur_track.id
+        if dest_id is not None and (dest := ws.track(dest_id)) is not None:
+            problem = ws.kind_problem(cur_track, dest)
+            if problem:
+                dest_id = d["origin"].id
+            if problem and d.get("told") != dest.id:
+                self.ctl.message.emit(problem)
+            d["told"] = dest.id if problem else None
         if shift and (to_new or dest_id != d["origin"].id):
             new_off = d["orig_off"]
         else:
@@ -1416,7 +1528,7 @@ class Timeline(QAbstractScrollArea):
         if new_off == clip.start and dest_id == cur_track.id and not to_new:
             return
         if not d["checkpointed"]:
-            self.ctl.checkpoint()
+            self.ctl.begin_clip_gesture()
             d["checkpointed"] = True
             if d["copy"]:
                 dup = self.ctl.duplicate_clip(d["cid"], offset=clip.start, checkpoint=False)
@@ -1439,11 +1551,12 @@ class Timeline(QAbstractScrollArea):
                 self.ctl.message.emit(f"Drag the arrow to drag {label} out as MIDI")
         d = self._drag
         self._drag = None
+        self.ctl.clip_drag_active = False
         self.end_drag()
         if d is None:
             return
         if d["kind"] == "clip" and d["checkpointed"]:
-            self.ctl.end_clip_gesture()
+            self.ctl.end_clip_gesture(d["cid"])
         if d["kind"] == "create":
             if d["rid"] is None:
                 rid = self._range_at_x(e.position().x()) if e.position().y() >= RULER_H else None
@@ -1696,6 +1809,8 @@ class Timeline(QAbstractScrollArea):
         return super().viewportEvent(e)
 
     def keyPressEvent(self, e: QKeyEvent) -> None:
+        if self._clip_dragged() and e.key() in (Qt.Key_M, Qt.Key_Delete, Qt.Key_Backspace):
+            return
         if e.key() == Qt.Key_M and not e.modifiers() & ~Qt.KeypadModifier:
             if self.ctl.mirroring:
                 return                  # M mutes a clip: read-only while mirroring

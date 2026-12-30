@@ -22,6 +22,7 @@ from .chords import chord_name, note_name
 from .document import Clip, Source, Track, new_id, track_channels
 from .events import HELD, Event, held_lyric, is_note_on, join_lyric, meta_text
 from .import_smf import ImportError_
+from .placement import source_length
 from .timing import TempoChange, TempoMap, TimeSigChange
 
 MAX_CPR_BYTES = 256 * 1024 * 1024
@@ -359,7 +360,7 @@ def _text_track(name: str, kind: str, rows: list[tuple[F, str]], end: F, sid: st
 def _meta_tracks(wk: cf.Walker, versions: list[cf.Obj], tempo_map: TempoMap, music_end: F, sid: str,
                  warn) -> list[Track]:
     """The marker tracks, each with its own name, and each chord track as a
-    marker track of chord names with a text track of its scales beside it, in
+    chord track of marker names with a text track of its scales beside it, in
     the project's track order.
 
     A marker clip ends on its last marker. A chord lasts until the next, and
@@ -382,6 +383,7 @@ def _meta_tracks(wk: cf.Walker, versions: list[cf.Obj], tempo_map: TempoMap, mus
         made = []
         if ct.chords:
             made.append(_text_track(ct.name, 'marker', ct.chords, end, sid, ct.muted))
+            made[0].is_chords = True            # it arrives as a chord track, unmuted (Workspace.tag_arrivals)
         if ct.scales:
             made.append(_text_track(f'{ct.name} (scales)', 'text', ct.scales, end, sid, ct.muted))
         found.append((ct.tag_at, made))
@@ -549,7 +551,8 @@ def import_cubase(path: str | None, name: str, data: bytes = b'', *, byte_size=N
                         app=f'Cubase {version}', track_names=tuple(names), warnings=tuple(warnings),
                         byte_size=byte_size if byte_size is not None else len(data),
                         input_format='cubase', format_version=version,
-                        display_bar_offset=cf.display_bar_offset(wk))
+                        display_bar_offset=cf.display_bar_offset(wk),
+                        song_length=source_length(tracks))
         if all_disabled:
             raise NoEnabledTracks(all_disabled_text, source)
         return source, tracks

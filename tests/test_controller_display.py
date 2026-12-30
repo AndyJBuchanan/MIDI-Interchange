@@ -459,6 +459,7 @@ def test_a_new_track_from_a_clip_move_follows_the_view_and_a_merged_override_goe
     w, pad, lead = cw
     c = w.ctl
     c.set_track_controller(pad.id, 'cc7')
+    c.duplicate_clip(pad.clips[0].id)                                 # a track's only clip has nowhere new to go
     c.move_clip_to_track(pad.clips[0].id, None)                       # onto a new track
     new = next(t for t in c.ws.tracks if t.id not in (pad.id, lead.id))
     assert new.controller is None and new.id != pad.id

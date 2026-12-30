@@ -1,4 +1,4 @@
-"""Cubase's chord track and marker tracks (docs/plans/0.6.0/chord-track.md, part 1): the decode against
+"""Cubase's chord track and marker tracks (docs/APP.md, "Reading projects"): the decode against
 the c34 and c35 projects and Cubase's own names, the import, damaged data, and mirror mode. The c34 and c35
 projects are in 'Tier 4/Cubase 16' (with a space)."""
 import json
@@ -249,9 +249,13 @@ def test_chords_arrive_as_a_marker_track_and_scales_as_a_text_track():
 
 
 @pytest.mark.parametrize('name, muted', [('c34', False), ('c34m', True)])
-def test_both_tracks_take_the_chord_tracks_mute(name, muted):
-    _, tracks, _ = read(FIX / f'{name}.cpr')
+def test_the_reader_gives_both_tracks_the_chord_tracks_mute_and_only_the_scales_keep_it(name, muted):
+    _, tracks, result = read(FIX / f'{name}.cpr')
     assert [t.muted for t in tracks] == [muted, muted]
+    ws = Workspace()
+    place_imports(ws, [result], Placement())
+    assert [(t.name, t.is_chords, t.muted) for t in ws.tracks] == [
+        ('Chord Track', True, False), ('Chord Track (scales)', False, muted)]
 
 
 def test_muted_chords_are_x_and_are_counted():
@@ -286,7 +290,7 @@ def test_a_session_keeps_the_chord_and_scale_tracks():
 
 # ---------------------------------------------------------------- the last chord
 
-def patched(path, changes):
+def patched_data(path, changes):
     """The project with bytes of its arrangement replaced: (object, offset in its body, new bytes)."""
     c = cf.read_container(str(path))
     data = bytearray(path.read_bytes())
@@ -294,7 +298,11 @@ def patched(path, changes):
     for o, at, new in changes:
         start = base + o.body_at + at
         data[start:start + len(new)] = new
-    return ic.import_cubase(None, path.name, bytes(data))
+    return bytes(data)
+
+
+def patched(path, changes):
+    return ic.import_cubase(None, path.name, patched_data(path, changes))
 
 
 def objects(wk, cls):
@@ -543,7 +551,7 @@ def test_the_window_mirrors_a_project_of_chords_alone_over_several_saves(mirror,
     def shows(muted, scales):
         chords, scale_track = win.ctl.ws.tracks
         assert bars(chords) == EXPECTED['c34'] and chords.clips[0].end == 52
-        assert chords.muted == scale_track.muted == muted
+        assert chords.is_chords and not chords.muted and scale_track.muted == muted
         assert [text for _, text in listing(scale_track)] == scales
         assert 'No importable tracks' not in win.mirror_label.text()
         assert 'no importable tracks' not in m.status() and '2 tracks' in m.status()

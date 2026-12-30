@@ -28,6 +28,7 @@ from . import reason_format as rf
 from .document import Clip, Source, Track, new_id, track_channels
 from .events import Event
 from .import_smf import ImportError_
+from .placement import source_length
 from .timing import TempoChange, TempoMap, TimeSigChange
 
 PPQ = rf.PPQ
@@ -183,7 +184,8 @@ def import_reason(path: str | None, name: str, data: bytes = b'', *, byte_size=N
         source = Source(sid, name, PPQ, 1, datetime.now(), tempo_map=tempo_map, path=path,
                         app=f'Reason {version}' if version else 'Reason', track_names=names,
                         warnings=tuple(warnings), byte_size=byte_size if byte_size is not None else len(data),
-                        input_format='reason', format_version=version or None)
+                        input_format='reason', format_version=version or None,
+                        song_length=source_length(tracks))
         return source, tracks
     except (ValueError, TypeError, KeyError, IndexError, OSError, UnicodeError, struct.error,
             RecursionError, ZeroDivisionError, OverflowError) as exc:

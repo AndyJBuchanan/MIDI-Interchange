@@ -1,5 +1,11 @@
-"""Chord names: reading the spellings people use, and writing a short plain name
-for a stored chord. Design: docs/plans/0.6.0/chord-track.md. Pure logic: no Qt.
+"""Chord names, and chord tracks: reading the spellings people use, writing a short
+plain name for a stored chord, and what a chord track plays when.
+What they do: docs/APP.md, "Chord tracks". Pure logic: no Qt.
+
+``track_spans`` is the one place that works out what sounds when on a chord
+track. The lane, the names, the block chords and every export use it, so trims,
+splits, gaps, muted clips and range starts have no chord code of their own.
+Whether a clip fits on a chord track is ``Workspace.fit_problem``.
 
 ``parse_chord`` returns None for text it doesn't know: it is never guessed.
 ``chord_name`` writes names that ``parse_chord`` reads back as the chord's notes
@@ -11,7 +17,14 @@ from __future__ import annotations
 
 import re
 from dataclasses import dataclass
+from fractions import Fraction
 from functools import lru_cache
+from typing import TYPE_CHECKING, Iterable
+
+from .events import Event, Msg, display_text, is_note_off, is_note_on, meta_text
+
+if TYPE_CHECKING:                       # document.py uses this module
+    from .document import Clip, Track
 
 
 @dataclass(frozen=True)
@@ -161,12 +174,20 @@ def _note(text: str) -> tuple[int, str] | None:
     return pc % 12, rest
 
 
-def _normalise(text: str) -> str:
-    s = text.strip()
+def plain_letters(name: str) -> str:
+    """A chord name with its symbols in plain letters, which every DAW reads:
+    "A♭" as "Ab", "C△7" as "Cmaj7". The rest stays as typed."""
     for old, new in (("♯", "#"), ("♭", "b"), ("°", "dim"), ("º", "dim"), ("ø7", "m7b5"), ("Ø7", "m7b5"),
-                     ("ø", "m7b5"), ("Ø", "m7b5"), ("–", "-"), ("−", "-"), ("6/9", "69")):
+                     ("ø", "m7b5"), ("Ø", "m7b5")):
+        name = name.replace(old, new)
+    return re.sub(r"[△Δ∆](?=\d)", "maj", name)   # on its own the sign is read two ways, so it stays unknown
+
+
+def _normalise(text: str) -> str:
+    s = plain_letters(text.strip())
+    for old, new in (("–", "-"), ("−", "-"), ("6/9", "69")):
         s = s.replace(old, new)
-    s = re.sub(r"[△Δ∆^](?=\d)", "maj", s)        # on its own the sign is read two ways, so it stays unknown
+    s = re.sub(r"\^(?=\d)", "maj", s)
     return re.sub(r"[()\s,]", "", s)
 
 
@@ -289,3 +310,137 @@ def _tones(rest: str, slash_tensions: list[str]) -> set[int] | None:
         tones.discard(plain)
         tones.add(_DEGREES[degree] + (-1 if flat else 1))
     return tones | set(adds)
+
+
+# -- chord tracks: the names on them -------------------------------------------------
+
+NAME_TYPES = ("marker", "text", "cue_marker")   # the events that can hold a chord name
+EXPORTS = ("markers", "blocks", "both")         # Track.chord_export
+VELOCITY = 80                                   # of block chords
+NAMES_NEEDED = Fraction(3, 4)                   # of a track's marker and text events, for it to be tagged
+
+
+def chord_in(msg: Msg) -> Chord | None:
+    """The chord a marker or text event names, NO_CHORD for X, else None."""
+    return parse_chord(display_text(msg)) if msg.type in NAME_TYPES else None
+
+
+def name_for_export(msg: Msg) -> str:
+    """A chord name's text as mido should write it: the bytes it came with,
+    unless it has symbols to put in plain letters."""
+    shown = display_text(msg)
+    plain = plain_letters(shown)
+    return msg.text if plain == shown else meta_text(plain)
+
+
+def unwelcome(clips: Iterable[Clip]) -> str | None:
+    """What in these clips keeps them off a chord track ("notes"), or None.
+    Everything in them counts, whether trimmed away or muted. Any text or
+    information event is welcome but a lyric."""
+    for clip in clips:
+        for ev in clip.events:
+            m = ev.msg
+            what = ("notes" if is_note_on(m) or is_note_off(m) else "lyrics" if m.type == "lyrics"
+                    else "SysEx" if m.type == "sysex" else None if m.is_meta else "controllers")
+            if what:
+                return what
+    return None
+
+
+def content_problem(clips: Iterable[Clip]) -> str | None:
+    """``unwelcome``, as a message."""
+    what = unwelcome(clips)
+    return f"This track has {what}. A chord track holds only markers or text" if what else None
+
+
+def names_problem(clips: Iterable[Clip]) -> str | None:
+    """Why too few of the clips' marker and text events are chord names (X is
+    one) for a chord track, or None. The halves of a split clip share their
+    events, which count once."""
+    lists = {id(c.events): c.events for c in clips}.values()
+    names = [chord_in(ev.msg) is not None for events in lists for ev in events if ev.msg.type in NAME_TYPES]
+    if not any(names):
+        return "This track has no chord names"
+    if sum(names) < NAMES_NEEDED * len(names):
+        return f"Only {sum(names)} of {len(names)} markers are chord names. A chord track needs at least 75%"
+    return None
+
+
+def last_name_time(clip: Clip) -> Fraction | None:
+    """Where the clip's last chord name (or X) is, in clip time."""
+    return next((ev.time for ev in reversed(clip.events) if chord_in(ev.msg) is not None), None)
+
+
+# -- chord tracks: what sounds when --------------------------------------------------
+
+@dataclass(frozen=True)
+class Span:
+    """A stretch of a chord track, in workspace time, with one thing in force: a
+    chord, several named at the same position, or an X. Silence without an X has
+    no span."""
+    start: Fraction
+    end: Fraction
+    events: tuple[Event, ...]           # the names in force: written at the start, and wherever it is repeated
+    chords: tuple[Chord, ...]           # one for each name; empty for X
+
+    @property
+    def label(self) -> str:
+        """The names as the lane shows them: "D + G", or "D ×2" for the same one twice."""
+        counts: dict[str, int] = {}
+        for ev in self.events:
+            name = display_text(ev.msg).strip()
+            counts[name] = counts.get(name, 0) + 1
+        return " + ".join(name if n == 1 else f"{name} ×{n}" for name, n in counts.items())
+
+
+def clip_spans(clip: Clip) -> list[Span]:
+    """What a clip plays inside its trims, whether or not it is muted. A chord
+    lasts until the next name or the end of the clip, through any other text. A
+    clip trimmed or split partway through a chord starts with it. A name with no
+    length, on the clip's very end, isn't there."""
+    named: list[tuple[Fraction, list[tuple[Event, Chord]]]] = []
+    for ev in clip.events:
+        chord = chord_in(ev.msg)
+        if chord is None:
+            continue
+        if not named or named[-1][0] != ev.time:
+            named.append((ev.time, []))
+        named[-1][1].append((ev, chord))
+    out = []
+    for i, (at, group) in enumerate(named):
+        until = named[i + 1][0] if i + 1 < len(named) else clip.length
+        lo, hi = max(at, clip.trim_start), min(until, clip.trim_end)
+        if hi <= lo:
+            continue
+        sounding = [(ev, c) for ev, c in group if c.root is not None]       # an X beside a chord is ignored
+        out.append(Span(clip.offset + lo, clip.offset + hi, tuple(ev for ev, _ in sounding or group[:1]),
+                        tuple(c for _, c in sounding)))
+    return out
+
+
+def track_spans(track: Track) -> list[Span]:
+    """What sounds when on a chord track, in order and never overlapping.
+    Muted clips are silent, and so is any time without a span."""
+    out: list[Span] = []
+    for span in sorted((s for c in track.clips if not c.muted for s in clip_spans(c)), key=lambda s: s.start):
+        if out and out[-1].end > span.start:    # clips only overlap while one is dragged
+            last = out.pop()
+            if last.start < span.start:
+                out.append(Span(last.start, span.start, last.events, last.chords))
+        out.append(span)
+    return out
+
+
+def voicing(chords: Iterable[Chord]) -> tuple[int, ...]:
+    """The notes of block chords that sound together, lowest first (C3 is 60).
+    Each chord has all its notes once, close together, with its root between F♯2
+    and F3, so the top is E4 at most. Below that is one bass note between C1 and
+    B1: the slash bass, or the root. Chords that share a note play it once."""
+    notes: set[int] = set()
+    for chord in chords:
+        if chord.root is None:
+            continue
+        root = 54 + (chord.root - 54) % 12
+        notes |= {root, *(root + step for step in chord.intervals)}
+        notes.add(36 + (chord.root if chord.bass is None else chord.bass) % 12)
+    return tuple(sorted(notes))

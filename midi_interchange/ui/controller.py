@@ -6,13 +6,14 @@ from fractions import Fraction
 from PySide6.QtCore import QObject, Signal
 
 from ..core import controllers as ctlr
+from ..core.chords import EXPORTS
 from ..core.document import Track, Workspace
 from ..core.events import is_held, split_lyric
 from ..core.export_smf import (ExportMode, ExportOptions, ExportResult, build_exports, clip_window, export_name,
                                export_tracks, has_own_events, has_project_lyrics)
 from ..core.import_smf import ImportError_
 from ..interchange.readers import read_payload
-from ..core.mirror import carry_over
+from ..core.mirror import FileState, carry_over, file_state_of
 from ..core.names import quoted, range_label
 from ..core.placement import Placement, place_imports
 from ..core.ranges import Range
@@ -28,7 +29,9 @@ SNAP_CHOICES: list[tuple[str, SnapSetting]] = [
 # Why one track, or its ranges, can't be exported (Controller.track_export_problem, track_ranges_problem)
 TRACK_EMPTY = "Nothing to export: the clips on this track are muted or empty"
 TRACK_NOT_IN_RANGES = "Nothing to export: this track has nothing in the ranges"
+TRACK_WHOLE = "To save this track's ranges, set Export to one of the Ranges choices"
 TRACK_GONE = "Nothing to export: the track has gone"
+TRACK_NO_BLOCKS = "Nothing to export: this track has no block chords to write"
 
 
 class Controller(QObject):
@@ -40,6 +43,7 @@ class Controller(QObject):
     exportSettingsChanged = Signal()
     controllerViewChanged = Signal()   # the picker, mode or style (view state: no undo step)
     mirrorChanged = Signal()           # mirror mode entered or left
+    trackMoved = Signal(str)           # reordered, or a chord track went to the top or back to its place: show it
     message = Signal(str)
 
     UNDO_LIMIT = 200
@@ -59,8 +63,11 @@ class Controller(QObject):
         self.controller_joined = False               # Steps (False) or Joined lines
         self._clip_controllers: dict[str, tuple] = {}
         self.mirroring = False         # mirror mode: every edit is refused (docs/APP.md, "Mirror mode")
-        self._file_ms: dict[str, tuple[bool, bool]] = {}   # mirroring: each track's (muted, soloed) as the file last saved them
+        self._left_out = 0                    # names the last export left out of its block chords
+        self._file_state: FileState = {}      # mirroring: each track's mute, solo and chord tag as the file last saved them
         self.file_drag_active = False  # transient native drag-out; never checkpoint mid-drag
+        self.clip_drag_active = False  # a clip or its edge is being dragged: undo and redo wait
+        self._before_drag: tuple | None = None      # begin_clip_gesture
         self._undo: list[tuple[dict, str | None]] = []
         self._redo: list[tuple[dict, str | None]] = []
         self._clip_lyrics: dict[str, tuple] = {}
@@ -91,13 +98,13 @@ class Controller(QObject):
         return bool(self._redo)
 
     def undo(self) -> None:
-        if self._undo and not self.mirroring:
+        if self._undo and not self.mirroring and not self.clip_drag_active:
             self._redo.append((self.ws.snapshot(), self.selected_range_id))
             snap, sel = self._undo.pop()
             self._apply(snap, sel)
 
     def redo(self) -> None:
-        if self._redo and not self.mirroring:
+        if self._redo and not self.mirroring and not self.clip_drag_active:
             self._undo.append((self.ws.snapshot(), self.selected_range_id))
             snap, sel = self._redo.pop()
             self._apply(snap, sel)
@@ -120,8 +127,8 @@ class Controller(QObject):
         self._redo.clear()
         self.ws.clear()
         self.selected_range_id = None
+        self._file_state = file_state_of(result)        # before a chord track is unmuted
         notes, _stats = place_imports(self.ws, [result], Placement())
-        self._file_ms = {t.id: (t.muted, t.soloed) for t in self.ws.tracks}
         self._clip_controllers.clear()
         self.tracksChanged.emit()
         self.tempoChanged.emit()
@@ -134,7 +141,7 @@ class Controller(QObject):
 
     def apply_mirror(self, result) -> dict:
         """A re-import of the mirrored file (no undo step). Returns carry_over's counts."""
-        snap, counts, self._file_ms = carry_over(self.ws, result, self._file_ms)
+        snap, counts, self._file_state = carry_over(self.ws, result, self._file_state)
         self.ws.restore(snap)
         if not self.ws.range(self.selected_range_id or ""):
             self.selected_range_id = None
@@ -147,7 +154,7 @@ class Controller(QObject):
     def leave_mirror(self) -> None:
         """Unmirror: the workspace stays as it is; undo and redo start clean."""
         self.mirroring = False
-        self._file_ms = {}
+        self._file_state = {}
         self._undo.clear()
         self._redo.clear()
         self.undoStateChanged.emit()
@@ -158,25 +165,25 @@ class Controller(QObject):
         if not self.mirroring:
             return False
         tracks = self.ws.tracks if track_id is None else [t for t in self.ws.tracks if t.id == track_id]
-        return any((t.muted, t.soloed) != self._file_ms.get(t.id, (t.muted, t.soloed)) for t in tracks)
+        return any((t.muted, t.soloed) != self._file_state.get(t.id, (t.muted, t.soloed))[:2] for t in tracks)
 
     def ms_note(self, track_id: str) -> str:
         """For the marker's tooltip: how this track differs from what the file last saved."""
         def words(muted: bool, soloed: bool) -> str:
             return "soloed" if soloed else "muted" if muted else "not muted or soloed"
         t = self.ws.track(track_id)
-        if t is None or track_id not in self._file_ms:
+        if t is None or track_id not in self._file_state:
             return ""
         return (f"Differs from the file: here it is {words(t.muted, t.soloed)}, the file saved it "
-                f"{words(*self._file_ms[track_id])}.\nOpen the track's menu (its colour box) and choose Follow File's Mute/Solo to match.")
+                f"{words(*self._file_state[track_id][:2])}.\nOpen the track's menu (its colour box) and choose Follow File's Mute/Solo to match.")
 
     def sync_mutes(self, track_id: str | None = None) -> None:
         """Mirroring: put this track (or every track) back to the file's mute and solo. No undo step."""
         if not self.ms_differs(track_id):
             return
         for t in self.ws.tracks:
-            if track_id in (None, t.id) and t.id in self._file_ms:
-                t.muted, t.soloed = self._file_ms[t.id]
+            if track_id in (None, t.id) and t.id in self._file_state:
+                t.muted, t.soloed = self._file_state[t.id][:2]
         self._ms_changed()
 
     def restore_session(self, snap: dict, selection: str | None) -> None:
@@ -221,6 +228,8 @@ class Controller(QObject):
                 parts.append(f"{stats['by_song']} matched ignoring song {word} {songs}")
             if stats["no_match"]:
                 parts.append(f"new because {stats['no_match']}")
+            elif stats["overlap"]:
+                parts.append(f"a new chord track because {stats['overlap']}")
             if stats["replaced"]:
                 parts.append(f"replacing {stats['replaced']} identical clip(s)")
             if placement and placement.time:
@@ -254,6 +263,9 @@ class Controller(QObject):
         src, clip = found
         offset = max(offset, ZERO)
         dest = track_id or src.id
+        to = self.ws.track(dest)
+        if to is None or self.ws.kind_problem(src, to):
+            return                       # a drag asks first; whether it overlaps is asked when it ends
         if offset != clip.start or dest != src.id:
             self.ws.move_clip_to_track(clip_id, dest, offset)
             self.tracksChanged.emit()
@@ -327,20 +339,53 @@ class Controller(QObject):
         found = self.ws.find_clip(clip_id)
         if found is None or not found[1].is_trimmed:
             return
+        track, clip = found
+        if self._refused(self.ws.fit_problem(clip, track, clip.full_start, clip.full_end)):
+            return
         self.checkpoint()
         self.ws.restore_clip(clip_id)
         self.tracksChanged.emit()
 
-    def end_clip_gesture(self) -> None:
-        if self.ws.remove_empty_tracks():
+    def _refused(self, problem: str | None) -> bool:
+        """Say why an edit isn't allowed, if it isn't."""
+        if problem:
+            self.message.emit(problem)
+        return bool(problem)
+
+    def begin_clip_gesture(self) -> None:
+        """The undo step for a clip drag, taken as the clip first moves."""
+        if self.mirroring:
+            return
+        before = list(self._undo), list(self._redo)
+        self.checkpoint()
+        self._before_drag = (*before, self._undo[-1])
+
+    def end_clip_gesture(self, clip_id: str | None = None) -> None:
+        """The clip was let go. If it doesn't fit there, everything goes back to
+        how it was, undo and redo included."""
+        before, self._before_drag = self._before_drag, None
+        found = self.ws.find_clip(clip_id or "")
+        if before is not None and found is not None and self._refused(self.ws.fit_problem(found[1], found[0])):
+            self._undo, self._redo, (snap, selection) = before
+            self._apply(snap, selection)
+            return
+        order = [t.id for t in self.ws.tracks]
+        gone = self.ws.remove_empty_tracks()
+        now = [t.id for t in self.ws.tracks]
+        if now != order:
             self.tracksChanged.emit()
+        if found is not None and now != [tid for tid in order if tid not in gone]:
+            self.trackMoved.emit(found[0].id)       # a new chord track went up to the others
 
     def move_clip_to_track(self, clip_id: str, track_id: str | None) -> None:
         """Menu command: move to another track, or to a new track when track_id is None."""
         if self._blocked():
             return
         found = self.ws.find_clip(clip_id)
-        if found is None:
+        dest = self.ws.track(track_id) if track_id else None
+        if found is None or (track_id and dest is None):
+            return
+        if self._refused(self.ws.fit_problem(found[1], dest) if dest else self.ws.new_track_problem(found[0])):
             return
         self.checkpoint()
         if track_id is None:
@@ -363,9 +408,15 @@ class Controller(QObject):
                        track_id: str | None = None, checkpoint: bool = True) -> str | None:
         if self._blocked():
             return
-        if not self.ws.find_clip(clip_id):
+        found = self.ws.find_clip(clip_id)
+        if not found:
             return None
-        if checkpoint:
+        if checkpoint:                   # else a drag, which asks when it ends
+            track, clip = found
+            dest = self.ws.track(track_id) if track_id else track
+            if dest is None or self._refused(self.ws.fit_problem(
+                    clip, dest, clip.end if offset is None else max(offset, ZERO))):
+                return None
             self.checkpoint()
         dup = self.ws.duplicate_clip(clip_id, offset, track_id)
         self.tracksChanged.emit()
@@ -390,7 +441,8 @@ class Controller(QObject):
     def merge_tracks(self, from_id: str, into_id: str) -> None:
         if self._blocked():
             return
-        if self.ws.track(from_id) and self.ws.track(into_id) and from_id != into_id:
+        source, dest = self.ws.track(from_id), self.ws.track(into_id)
+        if source and dest and from_id != into_id and not self._refused(self.ws.merge_problem(source, dest)):
             self.checkpoint()
             self.ws.merge_tracks(from_id, into_id)
             self.tracksChanged.emit()
@@ -473,6 +525,36 @@ class Controller(QObject):
             track.export_channel = channel
             self.tracksChanged.emit()
 
+    # -- chord tracks ----------------------------------------------------------
+    def set_chord_track(self, track_id: str, on: bool) -> None:
+        """Tag a track as a chord track, or make it ordinary again. Allowed while
+        mirroring, without undo; carry_over keeps the tag over each save."""
+        track = self.ws.track(track_id)
+        if track is None or track.is_chords == on:
+            return
+        if on and self._refused(self.ws.tag_problem(track)):
+            return
+        self.checkpoint()
+        if on:
+            self.ws.tag_chords(track_id)
+        else:
+            self.ws.untag_chords(track_id)
+        self.tracksChanged.emit()
+        if on:
+            self.rangesChanged.emit()               # unlocked ranges follow the unmute
+        self.trackMoved.emit(track_id)
+
+    def set_chord_export(self, track_id: str, choice: str) -> None:
+        """How a chord track is exported: one of ``chords.EXPORTS``. Allowed while mirroring, as the tag is."""
+        if choice not in EXPORTS:
+            raise ValueError(f"A chord track is exported as one of {EXPORTS}")
+        track = self.ws.track(track_id)
+        if track is None or not track.is_chords or track.chord_export == choice:
+            return
+        self.checkpoint()
+        track.chord_export = choice
+        self.tracksChanged.emit()
+
     # -- controller display ----------------------------------------------------
     def set_track_controller(self, track_id: str, value: str | None) -> None:
         """A track's own controller: None follows the view, "none" shows nothing, else a key.
@@ -544,7 +626,7 @@ class Controller(QObject):
         if self._blocked():
             return
         t = self.ws.track(track_id)
-        if t and t.color != color:
+        if t and t.color != color and not t.is_chords:      # a chord track's colour is fixed
             self.checkpoint()
             t.color = color
             self.tracksChanged.emit()
@@ -555,11 +637,12 @@ class Controller(QObject):
         t = self.ws.track(track_id)
         if t is None:
             return
-        if self.ws.tracks.index(t) == min(max(new_index, 0), len(self.ws.tracks) - 1):
+        if self.ws.tracks.index(t) == self.ws.track_index(t, new_index):
             return
         self.checkpoint()
         self.ws.move_track(track_id, new_index)
         self.tracksChanged.emit()
+        self.trackMoved.emit(track_id)
 
     def remove_track(self, track_id: str) -> None:
         if self._blocked():
@@ -749,9 +832,22 @@ class Controller(QObject):
         ranges = None if range_ids is None else [r for r in self.ws.ranges if r.id in set(range_ids)]
         return ExportOptions(mode=self.export_mode, track_ids=track_ids, ranges=ranges, **self._shared_options())
 
+    def _build(self, opts: ExportOptions) -> list[ExportResult]:
+        """Every way out builds its files here."""
+        results = build_exports(self.ws, opts)
+        self._left_out = len(frozenset().union(*(r.not_chords for r in results)))
+        return results
+
+    def left_out_note(self) -> str:
+        """For the message after an export: how many names the last one built left out of its block chords,
+        or "" for none."""
+        n = self._left_out
+        return "" if not n else ("  ·  1 name isn't a chord, so the block chords leave it out" if n == 1 else
+                                 f"  ·  {n} names aren't chords, so the block chords leave them out")
+
     def build_exports(self, track_ids: list[str] | None = None,
                       range_ids: list[str] | None = None) -> list[ExportResult]:
-        return build_exports(self.ws, self.export_options(track_ids, range_ids))
+        return self._build(self.export_options(track_ids, range_ids))
 
     def range_export_tracks(self, range_id: str) -> list[Track]:
         """The tracks one range's own drag-out would contain (none for an empty or unknown range)."""
@@ -764,20 +860,24 @@ class Controller(QObject):
         export (``range_export_tracks``)."""
         r = self.ws.range(range_id)
         opts = ExportOptions(mode=ExportMode.REBASE, ranges=[r], **self._shared_options())
-        return build_exports(self.ws, opts), range_label(r.name, self.ws.ranges.index(r))
+        return self._build(opts), range_label(r.name, self.ws.ranges.index(r))
 
     # One track on its own: its header's drag handle and the two save items in its menu. It was picked on
     # purpose, so its mute and any solo don't matter (docs/APP.md, "Save This Track").
     def track_export_problem(self, track_id: str) -> str:
         """Why the whole track can't be exported, or "" when it can. Quick: headers ask on every refresh."""
         t = self.ws.track(track_id)
-        return TRACK_GONE if t is None else "" if has_own_events(t) else TRACK_EMPTY
+        if t is None:
+            return TRACK_GONE
+        if has_own_events(t):
+            return ""
+        return TRACK_NO_BLOCKS if t.is_chords and t.chord_export == "blocks" else TRACK_EMPTY
 
     def build_track_export(self, track_id: str) -> tuple[list[ExportResult], str]:
         """The whole track from bar 1, whatever the export mode and ranges, and its file name. Only for a
         track without a ``track_export_problem``."""
         opts = ExportOptions(mode=ExportMode.WHOLE, track_ids=[track_id], **self._shared_options())
-        return build_exports(self.ws, opts), self.ws.track(track_id).name
+        return self._build(opts), self.ws.track(track_id).name
 
     def _track_ranges(self, track_id: str) -> tuple[list[Range], list[Range]]:
         """(every range, those the track has something in), as copies: the track is in all the unlocked
@@ -798,9 +898,9 @@ class Controller(QObject):
         """Why the track's ranges can't be exported in the current mode, or "" when they can."""
         if self.ws.track(track_id) is None:
             return TRACK_GONE
-        if self.export_mode is ExportMode.WHOLE or not self._track_ranges(track_id)[1]:
-            return TRACK_NOT_IN_RANGES
-        return ""
+        if self.export_mode is ExportMode.WHOLE:
+            return TRACK_WHOLE
+        return "" if self._track_ranges(track_id)[1] else TRACK_NOT_IN_RANGES
 
     def build_track_ranges_export(self, track_id: str) -> tuple[list[ExportResult], str]:
         """The track's parts of the ranges in the current mode, and the suggested file name. Only for a
@@ -812,7 +912,7 @@ class Controller(QObject):
         track = self.ws.track(track_id)
         # several files: saving adds each range's name to the track's
         name = track.name if separate and len(used) > 1 else f"{track.name} - {export_name([track], used)}"
-        return build_exports(self.ws, opts), name
+        return self._build(opts), name
 
     def export_tracks(self, track_ids: list[str] | None = None) -> list[Track]:
         """The tracks an export would contain: track toggles for a whole

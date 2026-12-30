@@ -100,6 +100,7 @@ def test_schema_v4_upgrade_defaults_source_transpose_and_rejects_bad_values():
         if rec.get('kind') == 'Track':
             del rec['data']['source_transpose']
             del rec['data']['controller']
+    _without_v8(legacy)
     assert all(t.source_transpose == 0 for t in decode(legacy).workspace['tracks'])
     bad = json.loads(json.dumps(current))
     next(r for r in _records(bad) if r.get('kind') == 'Track')['data']['source_transpose'] = 200
@@ -122,11 +123,22 @@ def test_schema_v5_loads_with_controller_defaults_and_v6_roundtrips_controller()
     for rec in _records(legacy):
         if rec.get('kind') == 'Track':
             del rec['data']['controller']
+    _without_v8(legacy)
     assert [t.controller for t in decode(legacy).workspace['tracks']] == [None, None]
     stray = json.loads(json.dumps(current))
     stray['schema_version'] = 5      # a schema-5 track must not carry the new field
     with pytest.raises(ValueError):
         decode(stray)
+
+
+def _without_v8(data):
+    """Take out what schema 8 added."""
+    for rec in _records(data):
+        if rec['kind'] == 'Track':
+            for key in ('is_chords', 'chord_export', 'chord_place'):
+                del rec['data'][key]
+        elif rec['kind'] == 'Source':
+            del rec['data']['song_length']
 
 
 def _records(obj):
@@ -187,7 +199,7 @@ def test_schema_v1_upgrade_preserves_workspace_and_reference_exports(tmp_path):
         assert [[label, data.hex()] for label, data in export_bytes(restored, mode)] == expected[mode.value]
     store.save(session)
     saved = json.loads(store.path.read_text())
-    assert saved['schema_version'] == SCHEMA_VERSION == 6
+    assert saved['schema_version'] == SCHEMA_VERSION == 8
     assert all(s['data']['raw']['data'] == '' for s in saved['workspace']['sources'])
     assert encode(store.load()) == encode(session)
 

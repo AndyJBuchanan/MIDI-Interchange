@@ -145,6 +145,7 @@ def import_smf_bytes(data: bytes, name: str, path: str | None = None,
         warnings=tuple(warnings),
         song=song_title(conductor, [t.name for t in tracks]),
         byte_size=len(data) if byte_size is None else byte_size,
+        song_length=max((end for *_, end in raw_tracks), default=Fraction(0)),
     )
     return source, tracks
 

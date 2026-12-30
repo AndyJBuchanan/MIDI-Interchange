@@ -142,6 +142,15 @@ class ControllerIconButton(QToolButton):
         p.end()
 
 
+def _offer(menu: QMenu, text: str, action, problem: str | None) -> None:
+    """Add a menu item, greyed with the reason as its tooltip when it can't be used."""
+    a = menu.addAction(text, action)
+    if problem:
+        a.setEnabled(False)
+        a.setToolTip(problem)
+        menu.setToolTipsVisible(True)           # shows only tooltips that have been set
+
+
 class MainWindow(QMainWindow):
     def __init__(self, settings: QSettings | None = None) -> None:
         super().__init__()
@@ -604,13 +613,17 @@ class MainWindow(QMainWindow):
         many = f"{n_files} files" if n_files > 1 else ""
         if pl.target_track_id and self._drag_parsed is None:
             tgt = self.ctl.ws.track(pl.target_track_id)
-            label = f"Onto “{tgt.name}” (and other tracks) at {bbt} if the names match, else new track(s)"
+            fit = " and the chords fit" if tgt.is_chords else ""
+            label = f"Onto “{tgt.name}” (and other tracks) at {bbt} if the names match{fit}, else new track(s)"
         else:
             plan = plan_drop(self.ctl.ws, self._drag_parsed or [], pl)
-            if plan.matching:
-                label = f"Onto {quoted(t.name for t in plan.onto())} at {bbt}"
+            onto = plan.onto()
+            if onto:
+                if plan.target not in onto:         # its own track of the file can't join it, but others join theirs
+                    lane = self.ctl.ws.tracks.index(onto[0])
+                label = f"Onto {quoted(t.name for t in onto)} at {bbt}"
                 if plan.new_names:
-                    label += f", {len(plan.new_names)} new track(s)"
+                    label += f", {len(plan.new_names)} new track(s)" + (f": {plan.overlap}" if plan.overlap else "")
             else:
                 label = f"New track(s) at {bbt}" + (f": {plan.no_match}" if plan.no_match else "")
                 lane = None
@@ -904,8 +917,12 @@ class MainWindow(QMainWindow):
         n = counts["tracks"]
         shown = "no importable tracks" if not self.ctl.ws.tracks else \
             f"{n} track{'s' if n != 1 else ''}"
+        ordinary = "".join(f". “{name}” is an ordinary track again: it came back with {what}"
+                           for name, what in counts.get("untagged", ()))
+        if ordinary:
+            self._mirror_log_write(f"{_wall()} {ordinary.removeprefix(". ")}")
         self.statusBar().showMessage(f"Mirror: {self._mirror_name()} re-imported at {stamp}: "
-                                     f"{shown}" + (f" ({detail})" if detail else ""), 10000)
+                                     f"{shown}" + (f" ({detail})" if detail else "") + ordinary, 10000)
         self._update_mirror_banner()
 
     def _mirror_unchanged(self) -> None:
@@ -990,7 +1007,8 @@ class MainWindow(QMainWindow):
         except OSError as exc:
             QMessageBox.critical(self, "Export failed", str(exc))
             return
-        self.statusBar().showMessage(f"Saved {len(written)} file(s): " + ", ".join(os.path.basename(p) for p in written), 10000)
+        self.statusBar().showMessage(f"Saved {len(written)} file(s): " + ", ".join(os.path.basename(p) for p in written)
+                                     + self.ctl.left_out_note(), 10000)
 
     def _confirm_replace(self, paths: list[str]) -> bool:
         names = [os.path.basename(p) for p in paths]
@@ -1025,18 +1043,20 @@ class MainWindow(QMainWindow):
         title = m.addAction(f"Clip: {clip.name or track.name}")
         title.setEnabled(False)
         m.addAction("Unmute Clip\tM" if clip.muted else "Mute Clip\tM", lambda: self.ctl.toggle_clip_mute(clip_id))
-        m.addAction("Duplicate Clip (after it)", lambda: self.ctl.duplicate_clip(clip_id))
+        _offer(m, "Duplicate Clip (after it)", lambda: self.ctl.duplicate_clip(clip_id),
+               ws.fit_problem(clip, track, clip.end))
         a = m.addAction("Butt Against Previous Clip", lambda: self.ctl.snap_clip_to_previous(clip_id))
         a.setEnabled(any(c is not clip and c.start < clip.start for c in track.clips))
         if clip.is_trimmed:
-            m.addAction("Restore Full Clip", lambda: self.ctl.restore_clip(clip_id))
+            _offer(m, "Restore Full Clip", lambda: self.ctl.restore_clip(clip_id),
+                   ws.fit_problem(clip, track, clip.full_start, clip.full_end))
         mv = m.addMenu("Move Clip to Track")
         for t in ws.tracks:
             if t.id != track.id:
-                mv.addAction(t.name, lambda tid=t.id: self.ctl.move_clip_to_track(clip_id, tid))
+                _offer(mv, t.name, lambda tid=t.id: self.ctl.move_clip_to_track(clip_id, tid), ws.fit_problem(clip, t))
         if len(ws.tracks) > 1:
             mv.addSeparator()
-        mv.addAction("New Track", lambda: self.ctl.move_clip_to_track(clip_id, None))
+        _offer(mv, "New Track", lambda: self.ctl.move_clip_to_track(clip_id, None), ws.new_track_problem(track))
         m.addAction("Delete Clip", lambda: self.ctl.delete_clip(clip_id))
         m.exec(global_pos)
 
@@ -1049,6 +1069,8 @@ class MainWindow(QMainWindow):
             follow = m.addAction("Follow File's Mute/Solo", lambda: self.ctl.sync_mutes(track_id))
             follow.setEnabled(self.ctl.ms_differs(track_id))
             m.addSeparator()
+            self._add_chord_actions(m, t)
+            m.addSeparator()
             self._add_track_saves(m, track_id)
             m.addAction("Source Info…", lambda: self._source_info(track_id))
             return True
@@ -1056,8 +1078,10 @@ class MainWindow(QMainWindow):
         mg = m.addMenu("Merge Into")
         for o in ws.tracks:
             if o.id != track_id:
-                mg.addAction(o.name, lambda oid=o.id: self.ctl.merge_tracks(track_id, oid))
+                _offer(mg, o.name, lambda oid=o.id: self.ctl.merge_tracks(track_id, oid), ws.merge_problem(t, o))
         mg.setEnabled(len(ws.tracks) > 1)
+        m.addSeparator()
+        self._add_chord_actions(m, t)
         m.addSeparator()
         ws_src = self._track_tempo_source(t)
         if ws_src is not None:
@@ -1070,11 +1094,25 @@ class MainWindow(QMainWindow):
         m.addAction("Remove Track", lambda: self.ctl.remove_track(track_id))
         return True
 
+    def _add_chord_actions(self, m: QMenu, t) -> None:
+        a = m.addAction("Chord Track", lambda: self.ctl.set_chord_track(t.id, not t.is_chords))
+        a.setCheckable(True)
+        a.setChecked(t.is_chords)
+        problem = None if t.is_chords else self.ctl.ws.tag_problem(t)
+        a.setEnabled(problem is None)
+        a.setToolTip(problem or "Show this track's markers or text as chords, and choose how they are exported")
+        m.setToolTipsVisible(True)              # shows only tooltips that have been set
+        if t.is_chords:
+            forms = m.addMenu("Export Chords As")
+            for text, choice in (("Marker events", "markers"), ("Block chords", "blocks"), ("Both", "both")):
+                a = forms.addAction(text, lambda c=choice: self.ctl.set_chord_export(t.id, c))
+                a.setCheckable(True)
+                a.setChecked(t.chord_export == choice)
+
     def _add_track_saves(self, m: QMenu, track_id: str) -> None:
-        a = m.addAction("Save This Track…", lambda: self.save_track(track_id))
-        a.setEnabled(not self.ctl.track_export_problem(track_id))
-        a = m.addAction(SAVE_TRACK_RANGES[self.ctl.export_mode], lambda: self.save_track_ranges(track_id))
-        a.setEnabled(not self.ctl.track_ranges_problem(track_id))
+        _offer(m, "Save This Track…", lambda: self.save_track(track_id), self.ctl.track_export_problem(track_id))
+        _offer(m, SAVE_TRACK_RANGES[self.ctl.export_mode], lambda: self.save_track_ranges(track_id),
+               self.ctl.track_ranges_problem(track_id))
 
     def _track_tempo_source(self, track) -> str | None:
         """The source id whose tempo map this track's file offers, or None when no file of the

@@ -194,18 +194,26 @@ def test_schema_2_upgrades_defaults_and_preserves_exports():
                 del obj['data']['input_format']
                 del obj['data']['format_version']
                 del obj['data']['display_bar_offset']   # schema 4
+                assert obj['data'].pop('song_length')   # schema 8
             if obj.get('kind') == 'Clip':
                 del obj['data']['muted']
             if obj.get('kind') == 'Track':
                 del obj['data']['source_transpose']   # schema 5
                 del obj['data']['controller']         # schema 6
+                for key in ('is_chords', 'chord_export', 'chord_place'):
+                    del obj['data'][key]              # schema 8
             for value in obj.values():
                 remove_new_fields(value)
         elif isinstance(obj, list):
             for value in obj:
                 remove_new_fields(value)
     remove_new_fields(legacy)
-    assert encode(decode(legacy)) == current
+    upgraded = encode(decode(legacy))
+    for obj in upgraded['workspace']['sources']:        # the one thing an older session can't give back
+        assert obj['data']['song_length'] is None
+        obj['data']['song_length'] = next(s for s in current['workspace']['sources']
+                                          if s['data']['id'] == obj['data']['id'])['data']['song_length']
+    assert upgraded == current
 
 
 def test_malformed_drop_is_atomic(app):

@@ -74,7 +74,7 @@ Dragging near either edge of the timeline scrolls it, and it grows as you drag r
 
 **Dropping several files at once** asks how to place them:
 
-- **End to End:** each file starts where the previous one ends, on **one** new track named after the first file's track. Multi-track files line up by track position.
+- **End to End:** each file starts where the previous one ends, on **one** new track named after the first file's track. Multi-track files line up by track position, and [chord tracks](#chord-tracks) only with each other.
 - **All at Cursor:** each file lands at the cursor, with the usual name matching.
 
 **Round trips** work the way you'd hope. Send tracks to another app, then drop what comes back on one of its tracks: when a multi-track file matches the track you drop it on, its other tracks also join their same-named tracks, and the rest become new tracks.
@@ -91,7 +91,7 @@ Drop a saved **Cubase** or **Reason** project (or open it) and MIDI Interchange 
 
 | Format | What comes across |
 |---|---|
-| **Cubase 15 and 16** (`.cpr`) | MIDI parts with their trims and names, part and track mute and solo, shared copies, notes, controllers, pitch bend and program changes, tempo and time signatures, markers, the chord and scale track, and Cubase 16 lyrics with their pronunciation. Notes muted in Cubase's editors are left out and the track transpose (MIDI Modifiers) is applied, as Cubase's own MIDI export does. |
+| **Cubase 15 and 16** (`.cpr`) | MIDI parts with their trims and names, part and track mute and solo, shared copies, notes, controllers, pitch bend and program changes, tempo and time signatures, markers, the chord track with its scales, and Cubase 16 lyrics with their pronunciation. Notes muted in Cubase's editors are left out and the track transpose (MIDI Modifiers) is applied, as Cubase's own MIDI export does. |
 | **Reason 13 and 14** (`.reason`) | Each track's note lanes as one track, each clip holding exactly what Reason plays there: loops written out, overlapped parts left out, **Blocks** written out at each placement. Notes, mod wheel, pitch bend (curves too), sustain, expression and aftertouch, tempo and time signatures. Muted clips, lanes and Block placements arrive as muted clips. |
 | **DAWproject 1.0** (`.dawproject`) | Arrangement MIDI, clip positions and mute states, loops, stepped tempo changes, time signatures and markers, from Bitwig, Studio One, Cubase and others that export it. Only files from Cubase have been tested. |
 
@@ -105,7 +105,7 @@ The Cubase and Reason readers are checked against each DAW's own MIDI export of 
 
 - **Versions:** Cubase 15 and 16, and Reason 13 and 14. Other Cubase versions are refused with a clear message. Songs saved by Reason 12 and earlier are encrypted: open them in Reason 13 or later and save them again first. A future DAW update could change the format; if a project won't open, or something looks wrong, a copy of the project helps a lot in a bug report.
 - **MIDI only:** audio, instruments, plug-ins and device automation aren't imported, nor is anything a DAW generates at playback: Cubase Pattern Editor parts and MIDI inserts, and Reason pattern devices and Player devices. They're listed in Source Info.
-- **Chords and markers:** Cubase's chord track comes in as a marker track of short chord names (`Cm7b5`, `C/E`, and `X` for no chord), with its scales on a text track beside it, so they can be dragged or exported with the rest. They are names only: the app doesn't turn them into notes. What another app shows of them is up to that app: see [Step 5](#step-5-hand-it-on). A chord muted in Cubase comes in as `X`, and Source Info says how many. Each marker track stays separate, under its own name.
+- **Chords and markers:** Cubase's chord track comes in as a [chord track](#chord-tracks) of short names (`Cm7b5`, `C/E`, and `X` for no chord), which you can hand on as markers, as notes or as both. It arrives unmuted, even if it's muted in Cubase. Its scales are on a text track of their own. A chord muted in Cubase comes in as `X`, and Source Info says how many. Each marker track stays separate, under its own name.
 - **Lyrics:** those in a Cubase 16 project come in with the notes, placed as Cubase's own MIDI export places them. Each word's pronunciation comes too, shown under the word in lanes of the normal height or taller. A word sung over several notes shows on the first, with a hyphen on each later one, left out where there's no room for it. See **Omnivocal lyrics** in [Step 5](#step-5-hand-it-on) for exporting the pronunciation. Lyrics made with the Cubase 15 Omnivocal beta aren't read, and Source Info says so. Lyrics in a MIDI file are kept as they are, including one exported from Cubase.
 - **Disabled tracks:** a Cubase track switched off with Disable Track isn't imported, as Cubase plays nothing from it and leaves it out of its own MIDI export; a note in Source Info says which. Muted and hidden tracks still come in (hidden ones are noted).
 - **Linear time base:** a Cubase track set to the linear (seconds) time base comes in as an ordinary track, its positions converted to ticks at the project's tempo as saved, as Cubase's own MIDI export does; a note in Source Info says which tracks. It is not rescaled if you change the project's tempo later, but mirror mode converts again on each save.
@@ -136,7 +136,7 @@ Click a track's colour box to open its menu: choose a palette colour or **More c
 
 1. **Trim** a clip: ⌥-drag its left or right edge (the cursor turns to ↔). Here the Bass verse has lost its last bar. Notes outside a trim are left out of exports, and right-click ▸ **Restore Full Clip** puts both edges back.
 2. **Duplicate** a clip: right-click ▸ Duplicate Clip, or ⌥⌘-drag it. The copy goes straight after the original; here the Keys verse was copied into bars 5 to 8.
-3. **Move** a clip: ⌥-drag it in time and onto another track. Here the Lead chorus slid back over the end of its verse. **Overlaps** are allowed and tinted red; both clips' notes are exported, merged.
+3. **Move** a clip: ⌥-drag it in time and onto another track. Here the Lead chorus slid back over the end of its verse. **Overlaps** are allowed and tinted red, except on [chord tracks](#chord-tracks); both clips' notes are exported, merged.
 
 4. **Split** a clip: hold **⌘ on Mac or Ctrl on Windows** over it. The cursor becomes scissors, and a vertical line previews the snapped cut position. **Click** to split into two adjacent pieces on the same track. Hold **Shift** as well to cut off-grid. One Undo rejoins the pieces.
 
@@ -151,9 +151,23 @@ The rest of the rules, in one place:
 
 ![The clip menu and the track menu](docs/images/07-menus.png)
 
-The **clip menu** (left, right-click a clip) has Duplicate, Mute/Unmute Clip, Butt Against Previous Clip, Restore Full Clip (on a trimmed clip), Move Clip to Track (or New Track) and Delete Clip. The **track menu** (right) opens from a track's **colour box**, marked with three dots; right-clicking the track's header or name opens it too (while you're editing a name, right-click gives cut, copy and paste). It has the colours and **Export MIDI channel**, then **Rename**, **Merge Into** another track, **Use This Track's Tempo Map**, **Save This Track…** and **Save Track Ranges…** (that track alone, even if it's muted: see [Step 5](#step-5-hand-it-on)), **Source Info…** and **Remove Track**. An empty part of a lane has no menu.
+The **clip menu** (left, right-click a clip) has Duplicate, Mute/Unmute Clip, Butt Against Previous Clip, Restore Full Clip (on a trimmed clip), Move Clip to Track (or New Track) and Delete Clip. The **track menu** (right) opens from a track's **colour box**, marked with three dots; right-clicking the track's header or name opens it too (while you're editing a name, right-click gives cut, copy and paste). It has the colours and **Export MIDI channel**, then **Rename**, **Merge Into** another track, **Chord Track** (see [Chord tracks](#chord-tracks)), **Use This Track's Tempo Map**, **Save This Track…** and **Save Track Ranges…** (that track alone, even if it's muted: see [Step 5](#step-5-hand-it-on)), **Source Info…** and **Remove Track**. When a clip or track can't be moved, merged or saved the way an item says, the item is greyed, and its tooltip says why. An empty part of a lane has no menu.
 
 Tracks: click a name to rename it, drag ⋮⋮ to reorder, ✕ to remove. File ▸ New (⌘N, also on the toolbar) clears the workspace, and Undo brings it back (see [Returning to your workspace](#returning-to-your-workspace) for what happens if you then quit). **Undo / redo** (⌘Z / ⇧⌘Z) cover everything.
+
+#### Chord tracks
+
+Most DAWs keep chords apart from their MIDI parts, in a chord track or as markers, so they get left behind when MIDI moves between apps. A **chord track** brings them along: it holds chord names, and hands them on as markers, as **block chords** any app can play, or as both.
+
+![A Cubase project's chord track, shown as names and as block chords](docs/images/11-chord-tracks.png)
+
+- **Get one** by opening a Cubase project that has a chord track, or make one: click the colour box of a track of chord names (markers or text, such as `Am7`, `F/A` or `Bbmaj9`) and choose **Chord Track**. At least three quarters of its names must be chords, and it can't hold notes or controllers. If the item is greyed, its tooltip says why.
+- **It goes to the top** in violet, with a **CHORDS** tag. Choose **Chord Track** again to turn it back into an ordinary track, in its old place. You can reorder chord tracks among themselves.
+- **Choose how it goes out** with **Export Chords As** in the same menu. **Marker events** (the default) writes the names. **Block chords** writes notes: each chord close together around C3, with a bass note below. **Both** writes the two as separate tracks. The lane shows the notes when they will be exported.
+- **Edit its clips** like any others: move, copy, trim, split, mute. They can touch but not overlap, and they can only go on another chord track. A clip that starts partway through a chord starts with that chord.
+- **A chord lasts** until the next name, and `X` means no chord. The last one lasts to the end of its clip.
+
+You can't edit the chords themselves, or choose how they are voiced.
 
 ### Step 3: Mark ranges
 
@@ -208,7 +222,9 @@ Tick **Trim leading/trailing silence** to cut the output down to its first and l
 
 Tick **Simplify CC data** to thin dense controller streams (mod wheel, expression, pitch bend, aftertouch and other continuous controllers) to the fewest points that stay within one step of the original. DAW exports write curves as a value every 1/32 beat, which importing back into a DAW turns into a staircase of points; thinned, the same curve comes back as a few clean points. It's off by default because it changes the data. Notes, program changes, bank select and RPN/NRPN controllers are never touched, and large jumps are kept. It applies to dragging out as well as saving. Both Cubase and Reason import controller data as steps. Cubase can switch the lane to ramp mode, where the thinned curve matches the original very well; Reason has no way to turn the steps into curves, so there the thinned data simply gives far fewer, cleaner points.
 
-**Markers, chords and scales** go out as standard MIDI data, each on its own named track: markers and chord names as MIDI markers, scale names as MIDI text. The app that receives them decides what to do with them: it may show them, ignore them, or make a track or an empty part for them. To leave any of them out, mute that track before you export or drag.
+**Markers, chords and scales** go out as standard MIDI data, each on its own named track: markers as MIDI markers, scale names as MIDI text, and a [chord track](#chord-tracks) as markers, notes or both, as you chose for it. The app that receives markers and text decides what to do with them. Cubase puts markers on a marker track, joining the project's active one if it has one, and Reason ignores them, so send it block chords. To leave a track out, mute it before you export or drag.
+
+A range that starts partway through a chord starts with that chord, and where the chords stop the names say `X`, so names and notes always agree. Names that aren't chords, such as `Verse`, are left out of block chords, and the status bar says how many.
 
 Tick **Omnivocal lyrics** to export lyrics read from a Cubase project in a form that preserves as much information as possible for Omnivocal in Cubase 16. Each word has its sounds in brackets after it: `star[s t aa r]`. On an Omnivocal track, Cubase sings those sounds, and shows the brackets in the lyric too.
 
@@ -262,7 +278,7 @@ Normally, moving the latest version of a song means dropping the project in agai
 
 1. In the palette choose **File ▸ Open & Mirror MIDI/Project File…** (or **Mirror…** on the toolbar) and pick one file: a Cubase (`.cpr`), Reason (`.reason`) or DAWproject project, or a MIDI file. If you already hold something, the app asks first, because mirroring replaces it. The project arrives at bar 1, with its tracks, tempo, mutes and controllers, as for any direct import.
 2. Mark the ranges you want (a verse, a chorus, the bars you're about to take to another app), choose which tracks each includes, and set the export mode as usual.
-3. Go back to your DAW and carry on. **Save the project.** The banner's *Last updated* time changes and the timeline shows the new notes, clips and tempo. Your ranges, range locks, track colours, export channels and controller choices are still there.
+3. Go back to your DAW and carry on. **Save the project.** The banner's *Last updated* time changes and the timeline shows the new notes, clips and tempo. Your ranges, range locks, track colours, export channels, controller choices and [chord tracks](#chord-tracks) are still there.
 4. When you want the current state in another app, **drag it out** or **Save MIDI…**, exactly as in Step 5. There's nothing to re-import first.
 5. Repeat from step 3 as often as you like. **Unmirror** when you've finished.
 
@@ -271,14 +287,15 @@ Normally, moving the latest version of a song means dropping the project in agai
 - **It sees what the DAW has saved.** A project only changes on disk when you save it, so anything you haven't saved isn't here yet. Cubase and Reason save in different ways (Cubase writes a new file and swaps it in, Reason writes into the existing one). The app handles both, waits until the file has been still for half a second, and skips a save that changed nothing.
 - **Your ranges survive each save.** They're kept by time, along with their names, colours, locks and selection. Tracks are matched by name, as when you drop a file onto a track, so a range's track choices carry on too. A track that's new in the project joins the ranges like any new track; a track that's gone from it drops out. A track you **rename** in the DAW arrives as a new track.
 - **Mute and solo.** A track you haven't touched follows the project at each save. A track you mute or solo here keeps your setting (marked in cyan, see 3 above). **File ▸ Sync Mutes to File** puts every track back to the project's, and **Follow File's Mute/Solo** in a track's menu (its colour box) does one.
+- **Chords.** A Cubase project's chord track arrives as a [chord track](#chord-tracks), and you can make one of any track of chord names. Both that and **Export Chords As** last from one save to the next. Turn a chord track off and it stays off until you turn it on again or unmirror.
 - **A half-written or unreadable save** keeps the last good version, says so in the status bar and banner, and tries again. If the file goes missing (moved or deleted), the app keeps what it has and waits for it at the same path.
 - **A long gesture isn't interrupted.** If a save arrives while you're dragging a range or dragging MIDI out, it's applied when you let go.
 
 #### What you can't do while mirroring
 
-The workspace belongs to the file, so it's read-only. Drops, **New**, **Open**, **Undo**, **Redo**, track edits (rename, reorder, remove, colour, export channel), clip edits (move, copy, trim, split, mute, delete) and tempo changes are all switched off, and a drop says "Mirroring: unmirror to import". Those edits would be overwritten at the next save anyway. A track's menu holds only **Follow File's Mute/Solo**, **Save This Track…**, **Save Track Ranges…** and **Source Info…**, and clips have no menu.
+The workspace belongs to the file, so it's read-only. Drops, **New**, **Open**, **Undo**, **Redo**, track edits (rename, reorder, remove, colour, export channel), clip edits (move, copy, trim, split, mute, delete) and tempo changes are all switched off, and a drop says "Mirroring: unmirror to import". Those edits would be overwritten at the next save anyway. A track's menu holds only **Follow File's Mute/Solo**, **Chord Track** (with **Export Chords As**), **Save This Track…**, **Save Track Ranges…** and **Source Info…**, and clips have no menu.
 
-You can still make, move, rename, lock and delete ranges, choose which tracks a range includes, mute and solo, change the export settings and the controller display, zoom, look at Source Info, and **drag out** or **Save MIDI…**. Range and mute changes make no undo steps while mirroring.
+You can still make, move, rename, lock and delete ranges, choose which tracks a range includes, mute and solo, make chord tracks, change the export settings and the controller display, zoom, look at Source Info, and **drag out** or **Save MIDI…**. Range, mute and chord track changes make no undo steps while mirroring.
 
 **Unmirror** (the banner button or **File ▸ Unmirror**) stops the watch with no confirmation. The workspace stays as the last import, editing comes back, and the undo history starts empty. A watch is never resumed: after quitting, the app reopens with an ordinary workspace.
 
@@ -296,7 +313,7 @@ You can still make, move, rename, lock and delete ranges, choose which tracks a 
 | Trim a clip | ⌥-drag its left or right edge. Right-click ▸ Restore Full Clip to undo the trim |
 | Copy a clip | ⌥⌘-drag it, or right-click ▸ Duplicate Clip (placed straight after it) |
 | Butt a clip against the previous one | Right-click ▸ Butt Against Previous Clip |
-| Move a clip to another track | Right-click ▸ Move Clip to Track (or New Track) |
+| Move a clip to another track | Right-click ▸ Move Clip to Track (or New Track, if it isn't the only clip on its track) |
 | Delete a clip | Right-click ▸ Delete Clip |
 | Mute a clip | **M** with the pointer over it, or right-click ▸ Mute / Unmute Clip. Muted clips are crossed through and never exported |
 | Set a track's colour or export channel | Click its colour box ▸ a colour, **More colours…**, or **Export MIDI channel** ▸ Original channels or 1–16 |
@@ -304,6 +321,8 @@ You can still make, move, rename, lock and delete ranges, choose which tracks a 
 | Open a track's menu | Click its colour box, or right-click its header or name |
 | Reorder tracks | Drag ⋮⋮ |
 | Combine tracks | Colour box ▸ Merge Into (another track) |
+| Make a chord track | Colour box ▸ Chord Track, on a track of chord names. Choose it again to turn it off |
+| Hand chords on as names, notes or both | A chord track's colour box ▸ Export Chords As ▸ Marker events, Block chords or Both |
 | Remove a track | ✕, or colour box ▸ Remove Track |
 | Save just one track | Colour box ▸ Save This Track… (always the whole track) |
 | Save one track's part of the ranges | Colour box ▸ Save Track Ranges…, as the Export list says |

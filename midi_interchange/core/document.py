@@ -2,6 +2,11 @@
 
 Sources are immutable provenance records. Tracks and clips are lightweight and
 copied for undo snapshots; their event lists are shared, never mutated.
+
+Clips on an ordinary track can overlap. On a chord track they can't, and
+``Workspace.fit_problem`` is the one check for that: every edit that puts a clip
+somewhere asks it when the edit finishes, as clips do overlap for a moment
+during one. ``Workspace.edge_limits`` gives the same answer for a dragged edge.
 """
 from __future__ import annotations
 
@@ -11,6 +16,7 @@ from dataclasses import dataclass, field, replace
 from datetime import datetime
 from fractions import Fraction
 
+from . import chords
 from .events import Event, is_channel_msg
 from .ranges import Range
 from .timing import TempoMap, ZERO
@@ -46,6 +52,9 @@ class Source:
     # Bars the source DAW displays before its bar 1 (Cubase: -1 = one blank bar).
     # Recorded only; imports keep the absolute timeline (as Cubase's own MIDI export does).
     display_bar_offset: int | None = None
+    # Where the file ends, in its own time. The clips can move away from it, and a chord track's last
+    # chord lasts this long. None for a source from a session saved before this was kept.
+    song_length: Fraction | None = None
 
     @property
     def file_summary(self) -> str:
@@ -154,6 +163,12 @@ class Track:
     # Controller this track displays (display only):
     # None follows the view's choice, "none" shows nothing, otherwise a key ("cc7", "pb", "at").
     controller: str | None = None
+    # Chord tracks (core/chords.py). ``color`` stays the track's own, for when it is untagged.
+    # A reader sets ``is_chords`` on a project's own chord track, with the mute it has there;
+    # Workspace.tag_arrivals then makes it one here.
+    is_chords: bool = False
+    chord_export: str = "markers"       # one of chords.EXPORTS
+    chord_place: int | None = None      # its place in the track list before it was tagged (Workspace.tag_chords)
 
     @property
     def start(self) -> Fraction:
@@ -230,6 +245,141 @@ class Workspace:
     def has_solos(self) -> bool:
         return any(t.soloed for t in self.tracks)
 
+    # -- chord tracks: does it fit ---------------------------------------------
+    def fit_problem(self, clip: Clip, track: Track, start: Fraction | None = None,
+                    end: Fraction | None = None) -> str | None:
+        """Why ``clip`` may not sit on ``track`` from ``start`` to ``end``
+        (default: where it is now), or None when it may."""
+        found = self.find_clip(clip.id)
+        if found is not None and (problem := self.kind_problem(found[0], track)):
+            return problem
+        if not track.is_chords:
+            return None
+        if start is None:
+            start = clip.start
+        if end is None:
+            end = start + (clip.trim_end - clip.trim_start)
+        if any(o.id != clip.id and start < o.end and o.start < end for o in track.clips):
+            return f"Clips on a chord track can't overlap, and there is one in the way on “{track.name}”"
+        return None
+
+    @staticmethod
+    def kind_problem(source: Track, dest: Track) -> str | None:
+        """Why no clip of ``source`` may go on ``dest``: the part of ``fit_problem``
+        that doesn't depend on the position."""
+        if source.is_chords == dest.is_chords:
+            return None
+        return ("Only clips from another chord track can go on a chord track" if dest.is_chords
+                else "A chord track's clips can only go on another chord track")
+
+    @staticmethod
+    def new_track_problem(track: Track) -> str | None:
+        """Why a clip of the track can't be moved to a new track of its own, or None."""
+        return "This is the only clip on its track" if len(track.clips) == 1 else None
+
+    def merge_problem(self, source: Track, dest: Track) -> str | None:
+        """Why ``source`` can't be merged into ``dest``, or None when it can."""
+        return self.kind_problem(source, dest) or next(filter(None, (self.fit_problem(c, dest) for c in source.clips)), None)
+
+    @staticmethod
+    def edge_limits(track: Track, clip: Clip) -> tuple[Fraction | None, Fraction | None]:
+        """How far the clip's (start, end) can be dragged out before touching
+        its neighbours on a chord track. None: no limit."""
+        if not track.is_chords:
+            return None, None
+        others = [o for o in track.clips if o.id != clip.id]
+        return (max((o.end for o in others if o.end <= clip.start), default=None),
+                min((o.start for o in others if o.start >= clip.end), default=None))
+
+    # -- chord tracks: the tag -------------------------------------------------
+    def tag_problem(self, track: Track) -> str | None:
+        """Why the track can't be tagged as a chord track, or None when it can."""
+        if problem := chords.content_problem(track.clips) or chords.names_problem(track.clips):
+            return problem
+        if self.clips_overlap(track):
+            return "The clips on this track overlap, and clips on a chord track can't"
+        return None
+
+    @staticmethod
+    def clips_overlap(track: Track) -> bool:
+        return any(a.start < b.end and b.start < a.end
+                   for i, a in enumerate(track.clips) for b in track.clips[i + 1:])
+
+    def tracks_in_place(self) -> list[Track]:
+        """The tracks as they would be with every chord track back in its old place (without one: last)."""
+        order = [t for t in self.tracks if not t.is_chords]
+        chord_tracks = [t for t in self.tracks if t.is_chords]
+        for t in sorted((t for t in chord_tracks if t.chord_place is not None), key=lambda t: t.chord_place):
+            order.insert(t.chord_place, t)
+        return order + [t for t in chord_tracks if t.chord_place is None]
+
+    def tag_chords(self, track_id: str) -> None:
+        """Make a track a chord track. Its last chord gets a length, and it goes
+        to the top, after any others. ``chord_place`` remembers where it was,
+        counting the other chord tracks as if they were back in their places.
+        It is unmuted, as Cubase projects often keep their chord track muted;
+        untagging leaves the mute as it is. Solo and muted clips don't change."""
+        track = self.track(track_id)
+        if track is None or track.is_chords:
+            return
+        track.chord_place = next(i for i, t in enumerate(self.tracks_in_place()) if t is track)
+        track.is_chords = True
+        for clip in track.clips:
+            self.extend_last_chord(track, clip)
+        self.order_tracks()
+        track.muted = False
+        self.sync_ranges()
+
+    def tag_arrivals(self, tracks: list[Track]) -> None:
+        """Tag the tracks just added that their file says are chord tracks."""
+        arrived = [t for t in tracks if t.is_chords]
+        for t in arrived:
+            t.is_chords = False
+        for t in arrived:
+            self.tag_chords(t.id)
+
+    def untag_chords(self, track_id: str) -> None:
+        """Make a chord track ordinary again, back in its old place. Without one,
+        or past the end, it goes last. Its clips keep their length."""
+        track = self.track(track_id)
+        if track is None or not track.is_chords:
+            return
+        self.tracks.remove(track)
+        others = [t for t in self.tracks if t.is_chords]
+        place = len(self.tracks)
+        if track.chord_place is not None:
+            before = sum(t.chord_place is not None and t.chord_place < track.chord_place for t in others)
+            place = len(others) + track.chord_place - before
+        track.is_chords, track.chord_place = False, None
+        self.tracks.insert(place, track)
+
+    def order_tracks(self) -> None:
+        """Chord tracks come first. The order is otherwise kept."""
+        self.tracks.sort(key=lambda t: not t.is_chords)
+
+    def extend_last_chord(self, track: Track, clip: Clip, source: Source | None = None) -> None:
+        """Give a clip that ends on its last chord name, as a marker file does,
+        the rest of the song, or one bar when nothing in its file is later. The
+        whole clip is made longer; one that wasn't trimmed shows it, up to the
+        next clip on the chord track. ``source``: the clip's, when it isn't in
+        the workspace yet."""
+        last = chords.last_name_time(clip)
+        if last is None or last < clip.length:
+            return
+        source = source or self.source(clip.source_id or track.source_id)
+        end = source.song_length if source is not None else None
+        if end is None:                         # an older session: what is left of the file's other clips
+            end = max((c.full_end - clip.offset for t in self.tracks for c in t.clips
+                       if (c.source_id or t.source_id) == (clip.source_id or track.source_id)
+                       and c.events is not clip.events), default=ZERO)
+        if end <= last:
+            tempo_map = source.tempo_map if source is not None else self.tempo_map
+            end = last + tempo_map.timesig_at(last).bar_length
+        trimmed, limit = clip.trim_end < clip.length, self.edge_limits(track, clip)[1]
+        clip.length = end
+        if not trimmed:
+            clip.trim_end = end if limit is None else min(end, limit - clip.offset)
+
     def global_tracks(self) -> list[Track]:
         solo = self.has_solos()
         return [t for t in self.tracks if (t.soloed if solo else not t.muted)]
@@ -243,7 +393,8 @@ class Workspace:
 
     # -- mutation ----------------------------------------------------------
     def _add_track(self, track: Track, index: int | None = None) -> None:
-        """New tracks always start audible to export, joining an existing solo group."""
+        """New tracks always start audible to export, joining an existing solo group.
+        A new chord track stays where it is put until the edit ends (``remove_empty_tracks``)."""
         track.muted = False
         track.soloed = self.has_solos()
         track.color = TRACK_COLORS[next(self._color_cycle) % len(TRACK_COLORS)]
@@ -267,6 +418,7 @@ class Workspace:
             self._add_track(t)
             if preserve_track_state:
                 t.muted, t.soloed = muted, soloed
+        self.tag_arrivals(tracks)
         self.sync_ranges()
         if not source.tempo_map.is_empty:
             if self.tempo_source_id is None:
@@ -295,10 +447,13 @@ class Workspace:
         self.sources = [s for s in self.sources if s.id in used or s.id == self.tempo_source_id]
 
     def remove_empty_tracks(self) -> list[str]:
+        """Tidy up at the end of an edit: tracks without clips go, and a chord
+        track made during a drag moves up to the others. Returns the ids removed."""
         gone = [t.id for t in self.tracks if not t.clips]
         if gone:
             self.tracks = [t for t in self.tracks if t.clips]
             self.prune_sources()
+        self.order_tracks()
         self.sync_ranges()
         return gone
 
@@ -330,7 +485,8 @@ class Workspace:
 
     def new_track_for_clip(self, clip_id: str, index: int | None = None,
                            like: Track | None = None) -> Track | None:
-        """Move a clip onto a new track named after `like` (default: the clip's current track)."""
+        """Move a clip onto a new track named after `like` (default: the clip's current
+        track), which is a chord track with the same export choice if `like` is one."""
         found = self.find_clip(clip_id)
         if found is None:
             return None
@@ -338,6 +494,8 @@ class Workspace:
         like = like or src
         t = Track(id=new_id(), name=like.name, source_id=clip.source_id or src.source_id, clips=[],
                   original_name=like.original_name)
+        if like.is_chords:
+            t.is_chords, t.chord_export, t.auxiliary = True, like.chord_export, like.auxiliary
         self._add_track(t, index)
         self.move_clip_to_track(clip_id, t.id)
         return t
@@ -415,16 +573,17 @@ class Workspace:
         found = self.find_clip(clip_id)
         if found is None:
             return False
-        clip = found[1]
+        track, clip = found
         if min_length is None:
             min_length = self._default_min_trim(clip)
+        first, last = self.edge_limits(track, clip)
         if edge == "start":
             if direction < 0:
-                return clip.trim_start > ZERO and clip.start > ZERO
+                return clip.trim_start > ZERO and clip.start > ZERO and (first is None or clip.start > first)
             return clip.trim_start < clip.trim_end - min_length
         if edge == "end":
             if direction > 0:
-                return clip.trim_end < clip.length
+                return clip.trim_end < clip.length and (last is None or clip.end < last)
             return clip.trim_end > clip.trim_start + min_length
         raise ValueError(edge)
 
@@ -432,7 +591,9 @@ class Workspace:
         """Move a clip's visible ``edge`` ("start" or "end") to workspace
         ``time``. The edge stays within the clip's full extent, and the two
         edges keep at least ``min_length`` apart (default: one tick of the
-        clip's source). Returns whether anything changed."""
+        clip's source). On a chord track it stops where it touches the next
+        clip, whatever ``time`` and ``min_length`` say. Returns whether anything
+        changed."""
         found = self.find_clip(clip_id)
         if found is None:
             return False
@@ -440,11 +601,16 @@ class Workspace:
         if min_length is None:
             min_length = self._default_min_trim(clip)
         t = time - clip.offset                      # clip time
+        first, last = self.edge_limits(track, clip)
         if edge == "start":
             new = min(max(t, ZERO), max(clip.trim_end - min_length, clip.trim_start))
+            if first is not None:
+                new = max(new, first - clip.offset)
             changed, clip.trim_start = new != clip.trim_start, new
         elif edge == "end":
             new = max(min(t, clip.length), min(clip.trim_start + min_length, clip.trim_end))
+            if last is not None:
+                new = min(new, last - clip.offset)
             changed, clip.trim_end = new != clip.trim_end, new
         else:
             raise ValueError(edge)
@@ -481,11 +647,18 @@ class Workspace:
         self._color_cycle = itertools.count()
 
     def move_track(self, track_id: str, new_index: int) -> None:
+        """Reorder. Chord tracks stay at the top, and move only among themselves."""
         t = self.track(track_id)
         if t is None:
             return
+        index = self.track_index(t, new_index)
         self.tracks.remove(t)
-        self.tracks.insert(max(0, min(new_index, len(self.tracks))), t)
+        self.tracks.insert(index, t)
+
+    def track_index(self, track: Track, index: int) -> int:
+        """The nearest place to ``index`` that the track can be moved to."""
+        among = [i for i, t in enumerate(self.tracks) if t.is_chords == track.is_chords]
+        return min(max(index, among[0]), among[-1])
 
     # -- undo snapshots ----------------------------------------------------------
     def snapshot(self) -> dict:

@@ -55,6 +55,14 @@ whatever track the clip is on now. When it is, a held word's sounds are shared
 between its notes in the same exported part of the clip (events.omnivocal_lyrics);
 a later note whose word isn't in that part gets no lyric. Lyrics from any other
 file are written as they came, brackets and all.
+
+Chord tracks (core/chords.py): before a file is built, ``_with_chord_forms`` swaps
+each one for copies holding its names, its block chords, or one of each
+(``Track.chord_export``). The notes are an ordinary clip, cut by the rules above.
+The names are written straight from "what sounds when" (``_name_items``), so that
+the last name always matches the notes sounding: the chord in force is written
+again at a range start, and an X wherever the notes stop. The original clips
+come along for their other text and key signatures.
 """
 from __future__ import annotations
 
@@ -62,13 +70,14 @@ import math
 import os
 from bisect import bisect_left
 from collections import Counter
-from dataclasses import dataclass, field, replace
+from dataclasses import dataclass, field, fields, replace
 from enum import Enum
 from fractions import Fraction
 from typing import Iterable
 
 import mido
 
+from . import chords
 from .document import Clip, Track, Workspace
 from .events import (MODE_CCS, Event, Msg, display_raw, is_note_off, is_note_on, meta_text, pair_notes,
                      is_added, is_held, omnivocal_lyrics, split_lyric)
@@ -102,6 +111,7 @@ class ExportOptions:
 class ExportResult:
     label: str
     midi: mido.MidiFile
+    not_chords: frozenset[tuple[str, int]] = frozenset()    # names the block chords leave out: (clip id, place in it)
 
 
 @dataclass(order=True)
@@ -127,7 +137,7 @@ def build_exports(ws: Workspace, opts: ExportOptions | None = None) -> list[Expo
     opts = opts or ExportOptions()
     results = _build_exports(ws, opts)
     if opts.simplify_controllers:
-        results = [ExportResult(r.label, simplify_midi(r.midi)) for r in results]
+        results = [replace(r, midi=simplify_midi(r.midi)) for r in results]
     return results
 
 
@@ -135,16 +145,17 @@ def _build_exports(ws: Workspace, opts: ExportOptions) -> list[ExportResult]:
     ranges = [r for r in (ws.ranges if opts.ranges is None else opts.ranges) if not r.is_empty]
     mode = opts.mode if ranges else ExportMode.WHOLE
     tracks = export_tracks(ws, opts.track_ids, None if mode is ExportMode.WHOLE else ranges)
-    tracks = _with_export_lyrics(ws, tracks, opts.omnivocal_lyrics)
+    left_out = _not_chords(tracks, None if mode is ExportMode.WHOLE else ranges)
+    chosen, tracks = tracks, _with_chord_forms(_with_export_lyrics(ws, tracks, opts.omnivocal_lyrics))
 
     if mode is ExportMode.WHOLE:
         if opts.trim:
             bounds = content_bounds(tracks, ZERO, None)
             if bounds is None:
-                return [ExportResult("", _whole(ws, tracks, opts.partial_notes))]
+                return [ExportResult("", _whole(ws, tracks, opts.partial_notes), left_out)]
             return [ExportResult("", _segmented(ws, tracks, [_Segment(*bounds, ZERO, trimmed=True)],
-                                                opts, preserve=False, end=bounds[1] - bounds[0]))]
-        return [ExportResult("", _whole(ws, tracks, opts.partial_notes))]
+                                                opts, preserve=False, end=bounds[1] - bounds[0]), left_out)]
+        return [ExportResult("", _whole(ws, tracks, opts.partial_notes), left_out)]
 
     if mode is ExportMode.PRESERVE:
         spans = merge_ranges(ranges)
@@ -157,11 +168,11 @@ def _build_exports(ws: Workspace, opts: ExportOptions) -> list[ExportResult]:
             kept = [k for r in ranges if (k := _trimmed_span(tracks, r)) is not None]
             if kept:
                 end = max(k[1] for k in kept)
-        return [ExportResult("", _segmented(ws, tracks, segs, opts, preserve=True, end=end, own=own))]
+        return [ExportResult("", _segmented(ws, tracks, segs, opts, preserve=True, end=end, own=own), left_out)]
 
     if mode is ExportMode.REBASE:
         segs, end, own = _concat_segments(ranges, tracks, opts.trim)
-        return [ExportResult("", _segmented(ws, tracks, segs, opts, preserve=False, end=end, own=own))]
+        return [ExportResult("", _segmented(ws, tracks, segs, opts, preserve=False, end=end, own=own), left_out)]
 
     results = []
     for i, r in enumerate(ranges):
@@ -170,8 +181,27 @@ def _build_exports(ws: Workspace, opts: ExportOptions) -> list[ExportResult]:
             continue
         segs, end, _own = _concat_segments([r], in_range, opts.trim)
         label = range_label(r.name, i)
-        results.append(ExportResult(label, _segmented(ws, in_range, segs, opts, preserve=False, end=end)))
+        results.append(ExportResult(label, _segmented(ws, in_range, segs, opts, preserve=False, end=end),
+                                    _not_chords(chosen, [r])))
     return results
+
+
+def _not_chords(tracks: list[Track], ranges: list[Range] | None) -> frozenset[tuple[str, int]]:
+    """The names in the exported parts (``ranges``, or None: all) that the block chords have nothing for."""
+    out = set()
+    for track in tracks:
+        if not track.is_chords or track.chord_export == "markers":
+            continue
+        parts = [(ZERO, None)] if ranges is None else [(r.start, r.end) for r in ranges if r.includes(track.id)]
+        for clip in track.clips:
+            if clip.muted:
+                continue
+            windows = [clip_window(clip, *part) for part in parts]
+            out |= {(clip.id, i) for i, ev in enumerate(clip.events)
+                    if ev.msg.type in chords.NAME_TYPES and chords.chord_in(ev.msg) is None
+                    and any(lo <= ev.time + clip.offset and (hi is None or ev.time + clip.offset < hi)
+                            for lo, hi in windows)}
+    return frozenset(out)
 
 
 def has_project_lyrics(ws: Workspace, clip: Clip) -> bool:
@@ -235,6 +265,107 @@ def _with_export_lyrics(ws: Workspace, tracks: list[Track], omnivocal: bool) -> 
         changed = any(a is not b for a, b in zip(clips, track.clips))
         out.append(replace(track, clips=clips) if changed else track)
     return out
+
+
+@dataclass
+class _ChordNames(Track):
+    """A chord track as markers. ``_name_items`` writes the chord names from
+    ``spans``; the clips hold the rest."""
+    spans: list[chords.Span] = field(default_factory=list)
+
+
+def _with_chord_forms(tracks: list[Track]) -> list[Track]:
+    return [form for t in tracks for form in (_chord_forms(t) if t.is_chords else [t])]
+
+
+def _chord_forms(track: Track) -> list[Track]:
+    """What to export for a chord track: its names, its block chords, or both in
+    that order. Both keep its id, which is how ranges leave tracks out."""
+    spans = chords.track_spans(track)
+    plain = replace(track, is_chords=False)
+    out: list[Track] = []
+    if track.chord_export != "blocks":
+        values = {f.name: getattr(plain, f.name) for f in fields(Track)}
+        out.append(_ChordNames(**{**values, "clips": [_without_names(c, texts=True) for c in track.clips]}, spans=spans))
+    if track.chord_export == "blocks":
+        out.append(replace(plain, clips=[*(_without_names(c, texts=False) for c in track.clips),
+                                         _block_clip(track, spans)]))
+    elif track.chord_export == "both":
+        out.append(replace(plain, name=f"{track.name} (notes)", original_name="", clips=[_block_clip(track, spans)]))
+    return out
+
+
+def _without_names(clip: Clip, texts: bool) -> Clip:
+    """The clip without its chord names. Its other text becomes markers, which
+    Cubase reads, or goes too (not ``texts``). Key signatures and the like stay."""
+    kept = []
+    for ev in clip.events:
+        if ev.msg.type not in chords.NAME_TYPES:
+            kept.append(ev)
+        elif texts and chords.chord_in(ev.msg) is None:
+            kept.append(ev if ev.msg.type == "marker" else Event(ev.time, _marker(ev.msg.text), ev.seq))
+    return replace(clip, events=kept)
+
+
+def _marker(text: str) -> mido.MetaMessage:
+    return mido.MetaMessage("marker", text=text)
+
+
+def _block_clip(track: Track, spans: list[chords.Span]) -> Clip:
+    """A clip from the start of the workspace, as long as the track, with the spans' notes."""
+    events: list[Event] = []
+    for span in spans:
+        start = max(span.start, ZERO)
+        if span.end <= start:
+            continue
+        for kind, t, velocity in (("note_on", start, chords.VELOCITY), ("note_off", span.end, 0)):
+            for note in chords.voicing(span.chords):
+                events.append(Event(t, mido.Message(kind, note=note, velocity=velocity), len(events)))
+    return Clip(id="", events=events, length=max(track.end, ZERO),
+                source_id=track.clips[0].source_id if track.clips else track.source_id)
+
+
+def _name_items(track: _ChordNames, segs: list[_Segment], end: Fraction | None) -> list[_Item]:
+    """The chord names to write over the track's own segments, in an output that
+    ends at ``end`` (None: not known, so a last chord counts as reaching it)."""
+    items: list[_Item] = []
+
+    def write(at: Fraction, si: int, msgs: Iterable[Msg]) -> None:
+        items.extend(_Item(at, (si, 0, len(items) + i), msg) for i, msg in enumerate(msgs))
+
+    no_chord = [_marker("X")]
+    stop: Fraction | None = None            # where the last chord written stops sounding (None: silent already)
+    for si, seg in enumerate(segs):
+        silent = True                       # at the segment's start
+        for span in track.spans:
+            lo = max(span.start, seg.start)
+            hi = span.end if seg.end is None else min(span.end, seg.end)
+            if hi <= lo:
+                continue
+            at = seg.dst + (lo - seg.start)
+            if silent and lo > seg.start:
+                _silent_start(track, seg, si, stop, write, no_chord)
+                stop = None
+            silent = False
+            if stop is not None and stop < at:
+                write(stop, si, no_chord)
+            write(at, si, [_marker(chords.name_for_export(ev.msg)) for ev in span.events])
+            stop = seg.dst + (hi - seg.start) if span.chords else None
+        if silent:
+            _silent_start(track, seg, si, stop, write, no_chord)
+            stop = None
+    if stop is not None and end is not None and stop < end:
+        write(stop, len(segs) - 1, no_chord)
+    return items
+
+
+def _silent_start(track: _ChordNames, seg: _Segment, si: int, stop: Fraction | None, write, no_chord) -> None:
+    """A segment that starts in silence: an X where the chord before it in the
+    output stops, and one at the start if any chord came earlier on the track."""
+    if stop is not None:
+        write(stop, si, no_chord)
+    if stop != seg.dst and any(span.chords and span.start < seg.start for span in track.spans):
+        write(seg.dst, si, no_chord)
 
 
 def export_tracks(ws: Workspace, track_ids: list[str] | None = None,
@@ -352,7 +483,15 @@ def content_bounds(tracks: Iterable[Track], s: Fraction, e: Fraction | None) -> 
 def has_own_events(track: Track, s: Fraction = ZERO, e: Fraction | None = None) -> bool:
     """Whether the track exports anything of its own in [s, e) (e None = the
     whole workspace): any event but the settings carried in from before.
-    Stops at the first one found, as track headers ask on every refresh."""
+    Stops at the first one found, as track headers ask on every refresh.
+    A chord carried into a range counts; silence and an X there don't."""
+    if track.is_chords:
+        return any(has_own_events(form, s, e) for form in _chord_forms(track))
+    if isinstance(track, _ChordNames):
+        if e is None and _name_items(track, [_Segment(s, e, s)], None):
+            return True
+        if any(span.chords and span.end > s and (e is None or span.start < e) for span in track.spans):
+            return True
     return any(_clip_has_own(c, s, e) for c in track.clips if not c.muted)
 
 
@@ -449,8 +588,8 @@ def _concat_segments(ranges: list[Range], tracks: list[Track],
             s, e = span
         seg = _Segment(s, e, cursor, trimmed=trim, full_end=r.end)
         segs.append(seg)
-        for t in members:
-            own[t.id].append(seg)
+        for track_id in {t.id for t in members}:         # a chord track's two forms share theirs
+            own[track_id].append(seg)
         cursor += e - s
     return segs, cursor, own
 
@@ -460,8 +599,11 @@ def _whole(ws: Workspace, tracks: list[Track], partial_notes: bool = True) -> mi
     position, unmodified. Trimmed clips go through the edge rules."""
     out_tracks = []
     whole = _Segment(ZERO, None, ZERO)
+    end = max((t.end for t in tracks), default=ZERO)
+    conductor = _tempo_items(ws.tempo_map, [whole], preserve=True)
+    file_end = max([end, *(item.time for item in conductor)])       # tempo changes can come after the last clip
     for track in tracks:
-        items = []
+        items = _name_items(track, [whole], file_end) if isinstance(track, _ChordNames) else []
         for ci, clip in enumerate(track.clips):
             if clip.is_trimmed or clip.muted:
                 continue
@@ -472,8 +614,6 @@ def _whole(ws: Workspace, tracks: list[Track], partial_notes: bool = True) -> mi
                     items.append(_Item(clip.offset + ev.time, (0, ci, ev.seq), msg))
         items.extend(_extract_clips([c for c in track.clips if c.is_trimmed], whole, 0, partial_notes))
         out_tracks.append((track, items, track.end))
-    conductor = _tempo_items(ws.tempo_map, [whole], preserve=True)
-    end = max((t.end for t in tracks), default=ZERO)
     return _serialize(ws, tracks, conductor, out_tracks, end)
 
 
@@ -483,8 +623,9 @@ def _segmented(ws: Workspace, tracks: list[Track], segs: list[_Segment], opts: E
     track the segments it takes part in."""
     out_tracks = []
     for track in tracks:
-        items: list[_Item] = []
-        for si, seg in enumerate(segs if own is None else own[track.id]):
+        mine = segs if own is None else own[track.id]
+        items = _name_items(track, mine, end) if isinstance(track, _ChordNames) else []
+        for si, seg in enumerate(mine):
             items.extend(_extract(track, seg, si, opts.partial_notes))
         out_tracks.append((track, items, end))
     conductor = _tempo_items(ws.tempo_map, segs, preserve=preserve, until=end if preserve else None)

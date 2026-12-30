@@ -20,6 +20,7 @@ from pathlib import Path
 import mido
 
 from .. import __version__
+from .chords import EXPORTS
 from .controllers import is_valid_key
 from .document import Clip, Source, Track, Workspace
 from .events import Event
@@ -28,14 +29,15 @@ from .timing import TempoChange, TempoMap, TimeSigChange
 
 # BUMP for incompatible model/field-meaning/invariant changes, not every release.
 # Update the explicit records, validators and round-trip tests together. See
-# docs/APP.md, "The saved session". Versions 1-5 have explicit upgrades below;
-# all other unsupported versions are preserved and skipped.
-SCHEMA_VERSION = 6
+# docs/APP.md, "The saved session". Versions 1-6 have explicit upgrades below;
+# all other unsupported versions are preserved and skipped. Version 7 was only
+# ever an abandoned build's, with different fields, so it is one of those.
+SCHEMA_VERSION = 8
 
 # Explicit persisted fields: adding a model field requires a compatibility review.
 RECORDS = {
-    Source: 'id name ppq smf_format imported_at raw tempo_map path app track_names warnings song byte_size input_format format_version display_bar_offset',
-    Track: 'id name source_id clips original_name muted soloed color auxiliary channels auto_trim export_channel source_transpose controller',
+    Source: 'id name ppq smf_format imported_at raw tempo_map path app track_names warnings song byte_size input_format format_version display_bar_offset song_length',
+    Track: 'id name source_id clips original_name muted soloed color auxiliary channels auto_trim export_channel source_transpose controller is_chords chord_export chord_place',
     Clip: 'id events length offset source_track_index name source_id trim_start trim_end muted',
     Range: 'start end name id excluded track_locked',
     TempoMap: 'tempos timesigs',
@@ -134,7 +136,7 @@ def encode(session: Session) -> dict:
 def decode(data: dict) -> Session:
     require(type(data) is dict, 'Invalid session document')
     version = data.get('schema_version')
-    require(type(version) is int and version in (1, 2, 3, 4, 5, SCHEMA_VERSION),
+    require(type(version) is int and version in (1, 2, 3, 4, 5, 6, SCHEMA_VERSION),
             'This session uses an unsupported schema version')
     string(data['app_version'], True)  # provenance only; schema decides compatibility
     classes = {cls.__name__: cls for cls in RECORDS}
@@ -176,16 +178,20 @@ def decode(data: dict) -> Session:
         require(kind in classes, 'Unknown session record')
         cls = classes[kind]
         fields = set(RECORDS[cls].split())
-        if cls is Source and version < 4:
-            fields.remove('display_bar_offset')
+        if cls is Source and version < 8:
+            fields.remove('song_length')
+            if version < 4:
+                fields.remove('display_bar_offset')
             if version < 3:
                 fields -= {'input_format', 'format_version'}
             if version == 1:
                 fields.remove('byte_size')
         if cls is Clip and version < 3:
             fields.remove('muted')
-        if cls is Track and version < 6:
-            fields.remove('controller')
+        if cls is Track and version < 8:
+            fields -= {'is_chords', 'chord_export', 'chord_place'}
+            if version < 6:
+                fields.remove('controller')
             if version < 5:
                 fields.remove('source_transpose')
         require(type(value) is dict and set(value) == fields, 'Invalid record fields')
@@ -202,6 +208,8 @@ def decode(data: dict) -> Session:
             args['excluded'] = set(sequence(args['excluded']))
             require(fraction(args['end']) >= fraction(args['start']), 'Reversed range')
         if cls is Source:
+            if version < 8:
+                args['song_length'] = None
             if version < 4:
                 args['display_bar_offset'] = None
             if version < 3:
@@ -215,6 +223,8 @@ def decode(data: dict) -> Session:
             for key in ('track_names', 'warnings'):
                 args[key] = tuple(sequence(args[key]))
         if cls is Track:
+            if version < 8:
+                args.update(is_chords=False, chord_export='markers', chord_place=None)
             if version < 6:
                 args['controller'] = None
             if version < 5:
@@ -240,6 +250,8 @@ def decode(data: dict) -> Session:
         event_lists.append(events)
     session = Session(unpack(data['workspace']), unpack(data['settings']))
     validate_workspace(session.workspace)
+    # One saved partway through a drag can have a new chord track at the bottom.
+    session.workspace['tracks'].sort(key=lambda t: not t.is_chords)
     require(type(session.settings) is dict, 'Invalid session settings')
     return session
 
@@ -295,6 +307,8 @@ def validate_workspace(ws):
             integer(src.display_bar_offset, -9999, 9999)
         if src.byte_size is not None:
             integer(src.byte_size)
+        if src.song_length is not None:
+            fraction(src.song_length)
         require(type(src.raw) is bytes and type(src.imported_at) is datetime)
         tempo(src.tempo_map)
     tempo(ws['tempo_map'])
@@ -317,6 +331,10 @@ def validate_workspace(ws):
             integer(track.export_channel, 1, 16)
         require(track.controller is None or track.controller == 'none' or is_valid_key(track.controller),
                 'Invalid track controller')
+        boolean(track.is_chords)
+        require(track.chord_export in EXPORTS, 'Invalid chord export')
+        if track.chord_place is not None:
+            integer(track.chord_place)
         for clip in sequence(track.clips):
             identify(clip, Clip)
             boolean(clip.muted)
