@@ -16,16 +16,16 @@ Sample files are in `samples/`. Start each section with **File ▸ New**. On Win
 
 ### `feature/chord-lanes`: chord tracks
 
-The owner has already tried tagging, editing, mirror mode, drops, reordering, greyed items and the count of names left out. The steps below need a DAW, and all six passed (owner, 2026-12-30).
+The owner has already tried tagging, editing, mirror mode, drops, reordering, greyed items and the count of names left out. What's left needs a DAW, so the DAW's part of each step is **not tried**; the app's part has been.
 
 Open `project-cubase-phases/Verify/Beat003vs.cpr`. **Chord Track** is at the top, violet, not muted, and starts with C at bar 3 and G at bar 5.
 
-- [x] Click its colour box ▸ **Export Chords As** ▸ **Marker events**. Drag it out by the arrow on its header and drop it at bar 1 of an empty **Cubase** project. The names are on a marker track, at the same bars.
-- [x] Choose **Block chords** and do the same. One MIDI track arrives, with C from bar 3 and G from bar 5. Listen to it: the chords are the right ones, and none hangs.
-- [x] Choose **Both** and do the same. A marker track arrives, and a MIDI track named **Chord Track (notes)**.
-- [x] Choose **Block chords** and drag it into **Reason** at bar 1. The notes are at the right bars.
-- [x] Choose **Both**. Make a range from 4.1.000 to 8.1.000 (bars 4 to 7), which starts partway through the C. Drag it into an empty **Cubase** project at bar 1 by the range's arrow. Two marker tracks arrive, as the project has one of its own. On the one named **Chord Track**, C is at bar 1 and G at bar 2. On **Chord Track (notes)**, C lasts one bar and G starts at bar 2.
-- [x] Open `project-cubase-phases/Tier 4/Cubase 16/c35-types.cpr`, choose **Block chords** and drag the chord track into **Cubase** at bar 1. Listen to C9 (bar 12) and Cmaj9 (bar 18). Have Cubase name the chords from the notes: it named all 32 correctly ([findings](../investigation/INTEROP_FINDINGS.md#chord-names-and-chords-tested-by-hand-2026-12-06-to-2026-12-26)).
+- [ ] Click its colour box ▸ **Export Chords As** ▸ **Marker events**. Drag it out by the arrow on its header and drop it at bar 1 of an empty **Cubase** project. The names are on a marker track, at the same bars.
+- [ ] Choose **Block chords** and do the same. One MIDI track arrives, with C from bar 3 and G from bar 5. Listen to it: the chords are the right ones, and none hangs.
+- [ ] Choose **Both** and do the same. A marker track arrives, and a MIDI track named **Chord Track (notes)**.
+- [ ] Choose **Block chords** and drag it into **Reason** at bar 1. The notes are at the right bars.
+- [ ] Choose **Both**. Make a range from 4.1.000 to 8.1.000 (bars 4 to 7), which starts partway through the C. Drag it into an empty **Cubase** project at bar 1 by the range's arrow. The first marker is C, the first block chord is C and lasts one bar, and G starts at bar 2.
+- [ ] Open `project-cubase-phases/Tier 4/Cubase 16/c35-types.cpr`, choose **Block chords** and drag the chord track into **Cubase** at bar 1. Listen to C9 (bar 12) and Cmaj9 (bar 18). If you have Cubase name the chords from the notes, record which it gets right in [the findings](../investigation/INTEROP_FINDINGS.md#chord-names-and-chords-tested-by-hand-2026-12-06-to-2026-12-26): only simple chords have been tested.
 
 ## 1. Dropping files
 
@@ -73,6 +73,8 @@ Use a project of your own. Listen to each result as well as looking at it.
 - [ ] Open `reason-check/2_assembled_two_channels.mid` and drag it into Reason: the track arrives as two tracks, one for each channel. Here, click the track's colour box ▸ **Export MIDI channel** ▸ **1** and drag it again: one track. Reason may add a **Controller #254** lane, which is a known fault.
 - [ ] Open `reason-check/curves for simplify.reason`. Save it as MIDI twice, without and with **Simplify CC data**, and import both into Reason. The curves match, and the second has far fewer points.
 - [ ] Open `project-cubase-phases/Verify/vocalfun001(16).cpr`, tick **Omnivocal lyrics** and drag the **Omnivocal Reeve** track to an Omnivocal track in **Cubase**. "Living", "edge", "down" and "far" are held, and "on" starts on its own note.
+- [ ] Open `project-cubase-phases/Verify/Beat003vs.cpr`. Click the colour box of **Chord Track**, at the top ▸ **Export Chords As** ▸ **Both**, and drag it by the arrow on its header to bar 1 of an empty **Cubase** project. A marker track arrives with the names, and a MIDI track, **Chord Track (notes)**: C from bar 3 and G from bar 5 on both. The chords sound right, and none hangs.
+- [ ] Choose **Block chords** and drag it into **Reason** at bar 1. The notes are at the same bars.
 
 ## 5. DAW projects
 
