@@ -23,7 +23,7 @@ Rules (agreed 2026-11-09, modelled on Cubase/Reason):
   exactly the same start and end (a like-for-like round trip). A trimmed clip
   counts by its visible edges (``Placement.compare_full_extent`` compares the
   full extents instead). Partial overlaps are kept and tinted. Clips added by the same drop are never replaced.
-* Chord tracks (docs/plans/0.6.0/chord-track.md): a track that could be a chord
+* Chord tracks (docs/APP.md, "Chord tracks"): a track that could be a chord
   track itself joins one of its name; any other track can only join an ordinary
   track. A Cubase project's own chord track never joins an ordinary one. A last
   chord without a length gets one first, so dropping a file again replaces its

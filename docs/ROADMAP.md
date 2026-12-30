@@ -1,12 +1,10 @@
 # Roadmap: outstanding work
 
-All outstanding features and fixes, agreed or not, are listed here and only here. Each feature gets its own plan in [plans/](plans) and its own branch when it is picked up. When something is finished, remove it from this list. [APP.md](APP.md) says what the app does now, and the [release history](development/RELEASE_HISTORY.md#old-plans) says where to find old plans.
+All outstanding features and fixes, agreed or not, are listed here and only here. Each feature gets its own plan in `docs/plans/` and its own branch when it is picked up. When something is finished, remove it from this list. [APP.md](APP.md) says what the app does now, and the [release history](development/RELEASE_HISTORY.md#old-plans) says where to find old plans.
 
 Updated 2026-12-29.
 
 ## Agreed, not started
-
-- **Chord track** (agreed 2026-12-06, for 0.6.0): tag a marker/text track of chord names as a chord track (or read Cubase's own), and export or drag it out as block chords. See [the plan](plans/0.6.0/chord-track.md); earlier notes in the [Cubase chord plan](plans/0.4.0/cubase-chord-track.md). Its actions go on the track menu, on the colour box.
 
 - **Range exports leave out empty tracks** (agreed 2026-12-09; its own branch, agreed 2026-12-12; no version set): a track that a range includes is written today even when it has nothing in that range. Leave it out. The agreed plan is on the abandoned chord branch: `git show 8081677:docs/plans/0.6.0/range-export-empty-tracks.md`. It was built there as `a72160d` and passed the owner's testing, but that code also handles chord tracks, so it can't be taken as it is. One of its decisions has since changed: it left whole exports alone, but a track with only muted clips is now to be left out of those too (see Small behaviour changes below). The check it needs, whether a track has anything of its own in a range, now exists: `has_own_events` in `core/export_smf.py`, built for **Save Track Ranges**.
 
@@ -95,8 +93,8 @@ Updated 2026-12-29.
 
 ## Later, after more real-world use
 
-- **Editable chord tracks** (noted 2026-12-06, needs more thought): make a chord track's chords editable as clips, for example a one-way "Convert to MIDI track" that turns block chords into ordinary note clips, or a full chord-clip edit mode. Probably needs better clip editing first, such as joining clips. Not part of the [chord track](plans/0.6.0/chord-track.md) feature.
-- **Chord track enhancements** (noted 2026-12-06): voicing options, at least open and closed, as a per-track choice; and parsing clip names into chord tracks, probably together with chord track editing. See [the chord track plan](plans/0.6.0/chord-track.md).
+- **Editable chord tracks** (noted 2026-12-06, needs more thought): make a chord track's chords editable as clips, for example a one-way "Convert to MIDI track" that turns block chords into ordinary note clips, or a full chord-clip edit mode. Probably needs better clip editing first, such as joining clips. [APP.md](APP.md#chord-tracks) says what chord tracks do now.
+- **Chord track enhancements** (noted 2026-12-06): voicing options, at least open and closed, as a per-track choice; and parsing clip names into chord tracks, probably together with chord track editing. The one voicing now used, and why, is in [APP.md](APP.md#chord-tracks).
 
 - **Cubase expression-map articulations as text** (noted 2026-11-16, maybe): Cubase's own MIDI export writes each articulation of an expression map as a text event on its track (BBCSO: "Legato", "Spiccato", "StacSs"...). The native reader could import them the same way, so articulations survive to other DAWs. Where they're stored is now known: see the [Cubase format notes](investigation/formats/CUBASE_FILE_FORMAT.md#414-expression-maps-and-articulations).
 - **Cubase Pattern Editor parts as notes** (how it should work was decided 2026-11-15; put here 2026-12-13): today they're skipped and reported. The aim, what's known and the test projects needed are in the [Cubase format notes](investigation/formats/CUBASE_FILE_FORMAT.md#q12-other-open-items), Q12.

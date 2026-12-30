@@ -85,13 +85,14 @@ A **chord track** is a track of chord names. It can go out as markers, as block 
 - Greyed, with the reason, for a track with too few names, with clips that overlap, or with notes, controllers, SysEx or lyrics, even hidden by a trim or in a muted clip. A key signature, copyright text or other information counts neither way, and stays on the track.
 - **A Cubase project's chord track** arrives as one, and unmuted whatever its mute in Cubase. No other track does: a MIDI file can't say that a track held chords, so names exported from here come back as an ordinary marker track.
 - It is unmuted, turns violet, has a **CHORDS** tag on its header, and goes to the top, after any other chord tracks. Turned off, it goes back to its old place and its own colour. Its mute stays as it is.
-- **The last chord** lasts to the end of its clip. If the clip ends on its last name, as a marker file's does, the clip is made longer: to the end of its file's song, or by one bar if nothing in the file is later. Its visible end stops at the next clip. Turning the track off doesn't shorten it.
+- **The last chord** lasts to the end of its clip. If the clip ends on its last name, as a marker file's does, the clip is made longer: to the end of its file's song, or by one bar if nothing in the file is later. Its visible end stops at the next clip. Turning the track off doesn't shorten it. A clip that arrives on a chord track, from a drop or a mirrored save, is made longer in the same way.
+- **Names it reads** are the usual spellings, such as `Cmaj7`, `CM7`, `C△7`, `Cm7b5`, `Cø`, `C7sus4` and `Cadd9`, with **X** or `N.C.` for no chord, and Cubase's own, such as `Csus2/7`. After a slash, a letter is a bass note (`C/E`) and a number is a tension (`C7/b9`). `C#9` is C♯ with a 9. Text it doesn't know is never guessed at.
 
 **What sounds when**
 
 - A chord lasts until the next name or the end of its clip. Other text is passed over, and the chord goes on. X, a gap and a muted clip are silent.
 - A clip trimmed or split partway through a chord starts with that chord.
-- Two chords at one position both play. An X beside a chord is ignored.
+- Two chords at one position both play, each with its own bass note, and share a box: `D + G`, or `D ×2` for the same one twice. An X beside a chord is ignored.
 - The lane shows a box for each chord, with its name. Set to **Block chords** or **Both**, it shows the notes under the names, if the lane is tall enough. The names aren't in the marker row.
 
 **Operations that differ**
@@ -102,7 +103,7 @@ A **chord track** is a track of chord names. It can go out as markers, as block 
 | **Duplicate, Restore full clip** | Greyed if there's no room. |
 | **Trim** outwards | Stops where it meets the next clip, even off the snap grid. |
 | **Move to another track, Merge tracks** | Only with another chord track, and only if nothing would overlap. Other clips can't go on a chord track either. Dragged over a track that can't take it, a clip stays in its own lane. A merge keeps the target's export choice. |
-| **Move to New Track** | Makes a chord track with the same export choice. |
+| **Move to New Track** | Makes a chord track with the same export choice. While a clip is dragged there, the new track shows below the last one. It goes to the top when you let go, so the lanes don't shift under the pointer. |
 | **Reorder** | Only among the chord tracks. An ordinary track dragged above them lands just below. |
 | **Colour** | Fixed. |
 | **Export channel** | The channel of the block chords, or 1 if none is set. |
@@ -118,7 +119,7 @@ A **chord track** is a track of chord names. It can go out as markers, as block 
 | **Block chords** | A note track. |
 | **Both** | The markers, then a second track named "<name> (notes)". Ranges treat the two as one track. |
 
-- **Names and notes agree.** A range that starts partway through a chord starts with its name. An X is written wherever the notes stop, after a trim, a gap or a muted clip, or when the chords end before the song. A range that leaves the track out is silence. No X is written at the very end of a file, or at the start of one that begins in silence with no chord before it.
+- **Names and notes agree.** A range that starts partway through a chord starts with its name. An X is written wherever the notes stop, after a trim, a gap or a muted clip, or when the chords end before the song. A range that leaves the track out is silence. No X is written at the very end of a file, or at the start of one that begins in silence with no chord before it. Of chords moved before bar 1, only the one still sounding there is written.
 - **Block chords** have every note of the chord once, close together, with the root from F♯2 to F3, and one bass note below, from C1 to B1: the root, or the note after a slash. Two chords at once share any note they have in common. Velocity is 80.
 - **Names that aren't chords** are left out of block chords. After a save or a drag, the status bar says how many. They still go out with the markers.
 - **Symbols** (♯, ♭, △, °, ø) in a name go out as plain letters: `A♭` as `Ab`. The app shows the original.
@@ -386,12 +387,14 @@ Many reasons are in the code, at the top of `placement.py`, `names.py`, `export_
 
 **Chord tracks**
 
-- **Chords are ordinary clips,** so moving, trimming and splitting work as everywhere else. An earlier build patched each edit separately and failed in use. Two rules replaced the patches, each in one place: what sounds when, and does it fit.
+- **Chords are ordinary clips,** so moving, trimming and splitting work as everywhere else. An earlier build patched each edit separately and failed in use. Two rules replaced the patches, each in one place: what sounds when, and does it fit. The other ideas were a lane you can't edit and a one-off "make block chords from this track", which both lose moving and trimming, and a special chord editor, which is much bigger.
 - **Clips can't overlap** (owner, 2026-12-12), because both clips' names and notes would go out on top of each other.
 - **Names go out as markers,** because Cubase makes a marker track of them and ignores text events. Reason ignores both, so it needs block chords.
 - **An X is written where chords stop,** or the last name would seem to go on in the other app while the notes are silent.
 - **The voicing is close,** with ninths, elevenths and thirteenths inside the octave, so that the notes are always the chord's own. Cubase's own notes for such chords often leave one out or play another ([findings](investigation/INTEROP_FINDINGS.md#chord-names-and-chords-tested-by-hand-2026-12-06-to-2026-12-26)).
 - **Symbols go out as plain letters,** because Cubase would very likely garble them.
+- **A dropped file whose chords would overlap** puts them on a new chord track, and its other tracks join theirs as usual. The owner finds this messy, and chose it for now (2026-12-26). Their other idea was to refuse that position for the whole file.
+- **Mirror mode matters most here.** The owner expects chord tracks to be most useful while mirroring (2026-12-27).
 - **Turning a mirrored chord track off lasts,** by the owner's choice (2026-12-28), after trying it with the tag coming back at every save.
 
 **The app itself**

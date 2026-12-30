@@ -1,5 +1,5 @@
 """Files dropped where there are chord tracks: which track the chords join, when they get one of their own,
-and end to end (docs/plans/0.6.0/chord-track.md, "Tracks and workspace")."""
+and end to end (docs/APP.md, "Chord tracks")."""
 from __future__ import annotations
 
 import random

@@ -1,6 +1,6 @@
 """Chord names, and chord tracks: reading the spellings people use, writing a short
 plain name for a stored chord, and what a chord track plays when.
-Design: docs/plans/0.6.0/chord-track.md. Pure logic: no Qt.
+What they do: docs/APP.md, "Chord tracks". Pure logic: no Qt.
 
 ``track_spans`` is the one place that works out what sounds when on a chord
 track. The lane, the names, the block chords and every export use it, so trims,

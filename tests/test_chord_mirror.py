@@ -1,5 +1,5 @@
 """Chord tracks over mirrored saves, in the core and in the window, and a Cubase project's own chord track as
-it arrives (docs/plans/0.6.0/chord-track.md, "Mirror mode")."""
+it arrives (docs/APP.md, "Chord tracks")."""
 from __future__ import annotations
 
 import struct

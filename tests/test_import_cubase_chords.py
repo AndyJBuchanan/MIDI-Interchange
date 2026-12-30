@@ -1,4 +1,4 @@
-"""Cubase's chord track and marker tracks (docs/plans/0.6.0/chord-track.md, part 1): the decode against
+"""Cubase's chord track and marker tracks (docs/APP.md, "Reading projects"): the decode against
 the c34 and c35 projects and Cubase's own names, the import, damaged data, and mirror mode. The c34 and c35
 projects are in 'Tier 4/Cubase 16' (with a space)."""
 import json

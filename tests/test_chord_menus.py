@@ -1,5 +1,5 @@
 """Chord tracks in the window: their order, menu items that say why they can't be used, and the count of names
-that block chords leave out (docs/plans/0.6.0/chord-track.md, part 2)."""
+that block chords leave out (docs/APP.md, "Chord tracks")."""
 from __future__ import annotations
 
 from fractions import Fraction as F
