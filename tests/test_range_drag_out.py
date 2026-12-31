@@ -238,6 +238,26 @@ def test_arrow_stays_in_view_when_the_range_runs_off_screen(win):
     assert tl.drag_rect(r) is None
 
 
+@pytest.mark.parametrize("locked", [False, True])
+@pytest.mark.parametrize("selected", [False, True])
+def test_the_range_name_is_bright_whatever_the_padlock_shows(win, selected, locked):
+    prepare(win)
+    tl, ctl = win.timeline, win.ctl
+    r = add(win, 0, 8, "Verse")
+    ctl.set_range_locked(r.id, locked)
+    ctl.select_range(r.id if selected else None)
+    QApplication.processEvents()
+    image = tl.viewport().grab().toImage()
+    scale = image.devicePixelRatio()
+    # between the padlock and the arrow there is only the name and positions
+    left, right = tl.lock_rect(r).right() + 2, tl.drag_rect(r).left() - 2
+    top, bottom = tl.range_top() + 4, tl.header_h() - 4
+    seen = {image.pixelColor(x, y).name() for x in range(round(left * scale), round(right * scale))
+            for y in range(round(top * scale), round(bottom * scale))}
+    assert theme.TEXT.name() in seen
+    assert not seen & {theme.TEXT_DIM.name(), theme.ACCENT.name()}
+
+
 def test_a_narrow_range_keeps_the_padlock_and_hides_the_arrow(win):
     tl = prepare(win, 20.0)
     r = add(win, 4, 6)                                      # 40 px

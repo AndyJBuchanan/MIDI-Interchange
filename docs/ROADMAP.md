@@ -36,7 +36,6 @@ Updated 2026-12-31.
 
 - **Small fixes noted while testing the chord track** (owner, 2026-12-10 to 2026-12-12): not about chords.
   - **A key to delete a clip:** only the right-click menu does it today. The Delete key deletes the selected range, so the two need to work together.
-  - **Range header text is too dim:** it should be closer in brightness to the drag handle.
   - **Track tooltip shows too much on big Cubase projects:** for example, the names of 100 disabled tracks. Show only what's important; Source Info has the rest.
 
 - **Trim silence with Omnivocal lyrics can lose controllers** (found 2026-12-31, reviewing the empty tracks plan; reproduced): with both on, a range holds only the later part of a held word, which writes no lyric, and another track has only controllers there. Trim takes the unwritten lyric for content and cuts the range to nothing, so the controllers are lost and no file is made. It happens with **rebase & concatenate** and **separate files**, not with **keep positions**. Possible fix: Trim ignores lyrics that won't be written, as the empty track check already does (`content_bounds` in `core/export_smf.py`).
