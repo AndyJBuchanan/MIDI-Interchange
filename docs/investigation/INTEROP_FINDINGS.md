@@ -54,6 +54,21 @@ With several ranges set, one was dragged into Cubase and into Reason. In both, o
 
 A whole track was dragged into Cubase and into Reason and dropped at bar 1. In both, one track arrived, named after it, with its parts at the right bars.
 
+### Ranges and whole exports without their empty tracks (tested by hand, 2026-12-31)
+
+Tracks with nothing to write are left out of the file. The owner ran these from the test checklist, and all arrived as expected. The versions weren't noted.
+
+| What was exported | Into | What arrived |
+|---|---|---|
+| A range with notes on one of two tracks | Cubase and Reason | Only the track with notes |
+| Bars 1 to 4 of `SelfDef000(14)`, from the Reason song and from Reason's own MIDI export of it | Reason | The same five tracks from both |
+| The whole of that MIDI export | Reason | Every track but **Transport**, which has no notes |
+| Bars 1 to 4 of `Ditty-04-Macbook.cpr`, where **Intimate Strings** has only controllers | Cubase | **Intimate Strings**, with its controllers; not **Epic Choir**, which starts later |
+| A bar where a chord track set to **Both** has only X, with a bass part | Cubase | Only the bass |
+| A whole export whose last clip is muted | Cubase | Only the sounding clip, ending where it ends |
+
+**What Reason writes:** its MIDI export puts an instrument name and a MIDI port event at bar 1 of every track, even one with no notes. So neither counts as content here.
+
 ### Lyrics in a MIDI file and Cubase 16 (tested by hand, 2026-12-13 and 2026-12-14)
 
 | What | What Cubase 16 does |

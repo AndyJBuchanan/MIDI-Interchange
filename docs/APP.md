@@ -369,6 +369,10 @@ Many reasons are in the code, at the top of `placement.py`, `names.py`, `export_
 - **Tested by hand, on macOS only:** from Cubase 16, Scaler 3 and Staccato.ai into MIDI Interchange; from MIDI Interchange into Cubase 16, Reason 14, Logic Pro, Scaler 3 and Staccato.ai. Reason and RapidComposer can't drag MIDI out, but both can export (owner, 2026-12-12). Details are in the [findings](investigation/INTEROP_FINDINGS.md).
 - **Where you drop matters** because a dragged clip carries no position: a Cubase part at bar 9 arrives at bar 1. Cubase also drags out one part at a time, so a track is often put together drop by drop.
 - **Names must match, ignoring only case, spacing and a known song title.** Ignoring any ending after " - " was rejected, because "Lead - Verse" would join "Lead - Chorus". The cost is that names Reason has shortened don't match.
+- **Empty tracks are left out** (owner, 2026-12-30 and 2026-12-31), by one rule for every export. Two parts of it aren't obvious:
+  - **Settings exactly at a range's start don't count,** because many files open each track with a program change, and a range from bar 1 would keep them all. Opening settings slightly later do keep the track: one in the orchestral Cubase sample has them half a beat in.
+  - **An instrument name or MIDI port never counts,** because Reason writes both on every track. A device name, channel prefix or copyright text still does; no sample has a track with only those.
+- **Separate files may not line up again with End to End,** which goes by track position, now that each leaves out its own empty tracks. The owner accepted that.
 - **Export channel** exists because clips keep their own channels, and Reason splits a track with several channels into one track for each.
 
 **Reading projects**

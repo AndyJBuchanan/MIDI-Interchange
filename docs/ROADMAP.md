@@ -2,15 +2,12 @@
 
 All outstanding features and fixes, agreed or not, are listed here and only here. Each feature gets its own plan in `docs/plans/` and its own branch when it is picked up. When something is finished, remove it from this list. [APP.md](APP.md) says what the app does now, and the [release history](development/RELEASE_HISTORY.md#old-plans) says where to find old plans.
 
-Updated 2026-12-29.
+Updated 2026-12-31.
 
 ## Agreed, not started
 
-- **Range exports leave out empty tracks** (agreed 2026-12-09; its own branch, agreed 2026-12-12; no version set): a track that a range includes is written today even when it has nothing in that range. Leave it out. The agreed plan is on the abandoned chord branch: `git show 8081677:docs/plans/0.6.0/range-export-empty-tracks.md`. It was built there as `a72160d` and passed the owner's testing, but that code also handles chord tracks, so it can't be taken as it is. One of its decisions has since changed: it left whole exports alone, but a track with only muted clips is now to be left out of those too (see Small behaviour changes below). The check it needs, whether a track has anything of its own in a range, now exists: `has_own_events` in `core/export_smf.py`, built for **Save Track Ranges**.
-
 - **Small behaviour changes** (agreed 2026-12-12, no version set): found while writing [APP.md](APP.md), which describes what the app does now and needs updating with each one.
   - **Markers in muted clips:** hide them from the marker row. Today they show there but don't export.
-  - **Muted clips in a whole export:** ignore them fully. Today they still count towards the file's length, and a track with only muted clips exports as an empty track.
   - **Tempo map of an emptied workspace:** when no clips are left, the next import sets the tempo map, as in a new workspace. Today the old map stays until another is chosen.
   - **Export mode after undoing the only range:** if adding that range switched the mode from Whole workspace to rebase & concatenate, undoing it switches the mode back. Today only the mode shown is wrong: with no ranges, an export is the whole workspace either way.
   - **Tempo map of the first file dropped:** move its tempo and time signature changes to where the file lands. Today they stay counted from bar 1, so a file dropped at bar 5 plays against the wrong tempos. Whether choosing another file's map later should also move it is still only suggested (see More sophisticated tempo mapping, below).
@@ -35,14 +32,16 @@ Updated 2026-12-29.
   - **Restoring a trimmed clip can start it before bar 1:** this happens when the trimmed clip was moved close to bar 1. A whole export then squeezes the early events onto bar 1, some as zero-length notes. To decide: what restoring should do there.
   - **A lyrics or marker track loses its "meta" label:** dragging a clip with notes or controllers across the track, without dropping it there, is enough.
   - **Open… tooltip is out of date:** it mentions only MIDI and DAWproject files, not Cubase or Reason projects.
-  - **File count for separate files is too high:** the export panel and drag tile count every range, even one with no tracks, which writes no file.
   - **A lyric or text event of exactly 128 bytes** stops the saved session reopening. It's too unlikely to matter; if a fix is ever wanted, the easy one is to pad such a text to 129 bytes (owner, 2026-12-14).
 
 - **Small fixes noted while testing the chord track** (owner, 2026-12-10 to 2026-12-12): not about chords.
   - **A key to delete a clip:** only the right-click menu does it today. The Delete key deletes the selected range, so the two need to work together.
   - **Range header text is too dim:** it should be closer in brightness to the drag handle.
   - **Track tooltip shows too much on big Cubase projects:** for example, the names of 100 disabled tracks. Show only what's important; Source Info has the rest.
-  - **Separate files, when only one is written:** the file is named after every range ("Range 1 + Range 2.mid") though it holds only one. Suggested: name it after the range it holds. Today this happens when the other ranges include no tracks; leaving out empty tracks (agreed, above) would make it more common.
+
+- **Trim silence with Omnivocal lyrics can lose controllers** (found 2026-12-31, reviewing the empty tracks plan; reproduced): with both on, a range holds only the later part of a held word, which writes no lyric, and another track has only controllers there. Trim takes the unwritten lyric for content and cuts the range to nothing, so the controllers are lost and no file is made. It happens with **rebase & concatenate** and **separate files**, not with **keep positions**. Possible fix: Trim ignores lyrics that won't be written, as the empty track check already does (`content_bounds` in `core/export_smf.py`).
+
+- **Greyed arrow's reason on a track with only an instrument name or MIDI port** (2026-12-31): it says the clips are "muted or empty", though the clip isn't quite empty. Seen on **Transport** in MIDI files from Reason.
 
 - **Finder's Open With can bring the app forward without opening the file** (owner, 2026-12-26; Mac): seen with a copy run from source open, and MIDI Interchange chosen in Finder's **Open With** (this Mac has two built copies, installed and in `dist`, both 0.5.0).
   - **Likely cause** (from reading the code, not reproduced): the second copy hands its files to the one already running and quits, but macOS gives it the file name a moment after launch. It checks only once (`main.py`), so it can hand over an empty list. No message is shown.
