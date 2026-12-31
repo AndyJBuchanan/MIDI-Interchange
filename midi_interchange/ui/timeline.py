@@ -1206,7 +1206,6 @@ class Timeline(QAbstractScrollArea):
             p.drawRoundedRect(rect, 3, 3)
             label = range_label(r.name, i)
             label += f"   {tm.format_bbt(r.start)} – {tm.format_bbt(r.end)}"
-            p.setPen(theme.TEXT if selected else theme.TEXT_DIM)
             lock = self.lock_rect(r)
             if lock is not None:
                 p.setPen(QPen(theme.ACCENT if r.track_locked else theme.TEXT_DIM, 1.5))
@@ -1224,6 +1223,7 @@ class Timeline(QAbstractScrollArea):
             vis_left = max(rect.left(), 0) + 24
             avail = int((rect.right() - 5 if arrow is None else arrow.left() - 3) - vis_left)
             if avail > 12:
+                p.setPen(theme.TEXT)
                 p.drawText(QPointF(vis_left, self.range_top() + 2 + (RANGE_H - 4 + fs.ascent() - fs.descent()) / 2),
                            fs.elidedText(label, Qt.ElideRight, avail))
             # edge handles
