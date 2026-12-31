@@ -55,9 +55,14 @@ def exported(ws, mode=ExportMode.WHOLE, **kw):
     return [reparse(r.midi) for r in build_exports(ws, ExportOptions(mode=mode, **kw))]
 
 
-def named(mf, name="Chords"):
-    """[(beat, text)] of a track's markers"""
-    trk = next(t for t in mf.tracks if t.name == name)
+def by_label(ws, mode):
+    return {r.label: reparse(r.midi) for r in build_exports(ws, ExportOptions(mode=mode))}
+
+
+def named(mf, name="Chords", left_out=False):
+    """[(beat, text)] of a track's markers. ``left_out``: the file may leave the track out, which says nothing."""
+    trk = next((t for t in mf.tracks if t.name == name), [] if left_out else None)
+    assert trk is not None, f"no track {name!r}"
     out, tick = [], 0
     for m in trk:
         tick += m.time
@@ -66,9 +71,10 @@ def named(mf, name="Chords"):
     return out
 
 
-def blocks(mf, name="Chords (notes)"):
-    """{(start, end): (notes, lowest first)} of a track"""
-    trk = next(t for t in mf.tracks if t.name == name)
+def blocks(mf, name="Chords (notes)", left_out=False):
+    """{(start, end): (notes, lowest first)} of a track. ``left_out`` as for ``named``: silence."""
+    trk = next((t for t in mf.tracks if t.name == name), [] if left_out else None)
+    assert trk is not None, f"no track {name!r}"
     out = {}
     for s, e, _ch, p in notes_of(trk, mf.ticks_per_beat):
         out.setdefault((s, e), []).append(p)
@@ -80,10 +86,11 @@ def length(mf):
 
 
 def assert_agree(mf, name="Chords"):
-    """At every moment the last name written matches the notes sounding."""
-    names = [(t, chord_in(mido.MetaMessage("marker", text=meta_text(n)))) for t, n in named(mf, name)]
+    """At every moment the last name written matches the notes sounding. A track with nothing of its
+    own is left out of a file, which is no names, or silence."""
+    names = [(t, chord_in(mido.MetaMessage("marker", text=meta_text(n)))) for t, n in named(mf, name, left_out=True)]
     names = [(t, c) for t, c in names if c is not None]
-    notes = blocks(mf, f"{name} (notes)")
+    notes = blocks(mf, f"{name} (notes)", left_out=True)
     times = sorted({F(0), *(t for t, _ in names), *(t for span in notes for t in span)})
     for t in times:
         if t >= length(mf):
@@ -428,17 +435,21 @@ def test_names_and_notes_agree(seed):
             trk.chord_export = "both"
             both = exported(ws, mode, trim=trim)
             for mf in both:
-                if any(t.name == "Chords" for t in mf.tracks):
-                    assert_agree(mf)
+                assert_agree(mf)
             if trim:
                 continue                        # names alone keep a range's full length
             trk.chord_export = "markers"
-            alone = exported(ws, mode)
+            alone = by_label(ws, mode)
             trk.chord_export = "blocks"
-            notes = exported(ws, mode)
-            for b, m, n in zip(both, alone, notes, strict=True):
-                if any(t.name == "Chords" for t in b.tracks):
-                    assert named(b) == named(m) and blocks(b) == blocks(n, "Chords")
+            notes = by_label(ws, mode)
+            trk.chord_export = "both"
+            pairs = by_label(ws, mode)
+            assert set(pairs) == set(alone) | set(notes)        # a file is there if either half has something
+            nothing = mido.MidiFile()
+            for label, b in pairs.items():
+                m, n = alone.get(label, nothing), notes.get(label, nothing)
+                assert named(b, left_out=True) == named(m, left_out=True)
+                assert blocks(b, left_out=True) == blocks(n, "Chords", left_out=True)
 
 
 # -- sessions ----------------------------------------------------------------------
@@ -450,6 +461,7 @@ def test_a_version_6_session_opens_and_exports_as_it_did():
     ws.restore(decode(data).workspace)
     assert not any(t.is_chords or t.chord_place is not None for t in ws.tracks)
     assert {t.chord_export for t in ws.tracks} == {"markers"} and {s.song_length for s in ws.sources} == {None}
+    # The two range files were captured again when exports began to leave out empty tracks; nothing else changed.
     before = json.loads((FIXTURES / "session-v6-exports.json").read_text())
     for mode in ExportMode:
         assert [[r.label, to_bytes(r.midi).hex()] for r in build_exports(ws, ExportOptions(mode=mode))] == before[mode.value]

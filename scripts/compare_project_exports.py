@@ -95,7 +95,11 @@ def compare(project_path, midi_path, *, window=None):
             raise ValueError('Comparison window must have 0 <= start < end')
         workspace.ranges = [Range(start, end, 'Reference window')]
         options.mode = ExportMode.REBASE
-    build_exports(workspace, options)[0].midi.save(file=buffer)
+    files = build_exports(workspace, options)
+    if not files:
+        return dict(project=project_path.name, reference=midi_path.name, warnings=source.warnings,
+                    nothing_exported='The app has nothing to export, so there is nothing to compare')
+    files[0].midi.save(file=buffer)
     buffer.seek(0)
     actual = mido.MidiFile(file=buffer)
     reference = mido.MidiFile(midi_path)

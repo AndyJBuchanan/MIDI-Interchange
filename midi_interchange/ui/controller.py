@@ -9,8 +9,9 @@ from ..core import controllers as ctlr
 from ..core.chords import EXPORTS
 from ..core.document import Track, Workspace
 from ..core.events import is_held, split_lyric
-from ..core.export_smf import (ExportMode, ExportOptions, ExportResult, build_exports, clip_window, export_name,
-                               export_tracks, has_own_events, has_project_lyrics)
+from ..core.export_smf import (ExportMode, ExportOptions, ExportResult, PlannedFile, build_exports, clip_window,
+                               export_name, export_tracks, has_own_events, has_project_lyrics, planned_files,
+                               unwritten_lyrics)
 from ..core.import_smf import ImportError_
 from ..interchange.readers import read_payload
 from ..core.mirror import FileState, carry_over, file_state_of
@@ -32,6 +33,11 @@ TRACK_NOT_IN_RANGES = "Nothing to export: this track has nothing in the ranges"
 TRACK_WHOLE = "To save this track's ranges, set Export to one of the Ranges choices"
 TRACK_GONE = "Nothing to export: the track has gone"
 TRACK_NO_BLOCKS = "Nothing to export: this track has no block chords to write"
+# Tracks were chosen, but there is nothing in them to write
+NOTHING_IN_TRACKS = "Nothing to export: the chosen tracks have nothing in them"
+NOTHING_IN_RANGES = "Nothing to export: the chosen tracks have nothing in the ranges"
+NOTHING_IN_RANGE = "Nothing to export: the chosen tracks have nothing in this range"
+NOTHING_IN_TRACK = "Nothing to export: this track has nothing to write"
 
 
 class Controller(QObject):
@@ -849,15 +855,44 @@ class Controller(QObject):
                       range_ids: list[str] | None = None) -> list[ExportResult]:
         return self._build(self.export_options(track_ids, range_ids))
 
+    def planned_files(self, track_ids: list[str] | None = None) -> list[PlannedFile]:
+        """What ``build_exports`` would write, for counts and names."""
+        return planned_files(self.ws, self.export_options(track_ids))
+
+    def nothing_to_export(self) -> str:
+        """Why the current settings give no file, although tracks are chosen."""
+        return NOTHING_IN_TRACKS if self._export_ranges() is None else NOTHING_IN_RANGES
+
+    def _has_own(self, track: Track, start: Fraction = ZERO, end: Fraction | None = None) -> bool:
+        """``has_own_events`` with the current lyrics setting. Quick, and it leaves Trim out: with Trim on, a
+        note of no length can be all there is, and then nothing is written. So every way out also checks for
+        no files after building."""
+        return has_own_events(track, start, end, unwritten=unwritten_lyrics(self.ws, self.omnivocal_lyrics))
+
     def range_export_tracks(self, range_id: str) -> list[Track]:
-        """The tracks one range's own drag-out would contain (none for an empty or unknown range)."""
+        """The tracks chosen in one range, whether or not they have anything there (none for an empty or
+        unknown range)."""
         r = self.ws.range(range_id)
         return [] if r is None else export_tracks(self.ws, None, [r])
 
+    def range_has_export(self, range_id: str) -> bool:
+        """Whether one range's own drag-out has something to write. Quick: its arrow asks on every repaint."""
+        r = self.ws.range(range_id)
+        return r is not None and any(self._has_own(t, r.start, r.end) for t in self.range_export_tracks(range_id))
+
+    def range_tracks_written(self, range_id: str) -> int:
+        """How many tracks the current settings write for one range."""
+        r = self.ws.range(range_id)
+        if r is None or r.is_empty:             # given no range, the exporter would count the workspace
+            return 0
+        mode = ExportMode.REBASE if self.export_mode is ExportMode.WHOLE else self.export_mode
+        opts = ExportOptions(mode=mode, ranges=[r], **self._shared_options())
+        return sum(len(f.track_ids) for f in planned_files(self.ws, opts))
+
     def build_range_export(self, range_id: str) -> tuple[list[ExportResult], str]:
         """One range on its own, always from bar 1 whatever the export mode, and its file name (the
-        range's label, numbered by its place among all ranges). Only for a range that has tracks to
-        export (``range_export_tracks``)."""
+        range's label, numbered by its place among all ranges). Only for a range that has something to
+        export (``range_has_export``)."""
         r = self.ws.range(range_id)
         opts = ExportOptions(mode=ExportMode.REBASE, ranges=[r], **self._shared_options())
         return self._build(opts), range_label(r.name, self.ws.ranges.index(r))
@@ -869,7 +904,7 @@ class Controller(QObject):
         t = self.ws.track(track_id)
         if t is None:
             return TRACK_GONE
-        if has_own_events(t):
+        if self._has_own(t):
             return ""
         return TRACK_NO_BLOCKS if t.is_chords and t.chord_export == "blocks" else TRACK_EMPTY
 
@@ -892,7 +927,7 @@ class Controller(QObject):
             copies.append(c)
         t = self.ws.track(track_id)
         return copies, [c for c in copies if not c.is_empty and c.includes(track_id)
-                        and has_own_events(t, c.start, c.end)]
+                        and self._has_own(t, c.start, c.end)]
 
     def track_ranges_problem(self, track_id: str) -> str:
         """Why the track's ranges can't be exported in the current mode, or "" when they can."""
@@ -910,16 +945,24 @@ class Controller(QObject):
         opts = ExportOptions(mode=self.export_mode, track_ids=[track_id], ranges=used if separate else every,
                              **self._shared_options())
         track = self.ws.track(track_id)
+        files = planned_files(self.ws, opts)
+        written = {rid for f in files for rid in f.range_ids}
+        ranges = export_name([track], [r for r in used if r.id in written])
         # several files: saving adds each range's name to the track's
-        name = track.name if separate and len(used) > 1 else f"{track.name} - {export_name([track], used)}"
-        return self._build(opts), name
+        return self._build(opts), track.name if separate and len(files) > 1 else f"{track.name} - {ranges}"
 
     def export_tracks(self, track_ids: list[str] | None = None) -> list[Track]:
-        """The tracks an export would contain: track toggles for a whole
-        export, range toggles when exporting ranges."""
-        ranges = self.ws.ranges if self.ws.ranges and self.export_mode is not ExportMode.WHOLE else None
-        return export_tracks(self.ws, track_ids, ranges)
+        """The tracks chosen for an export: track toggles for a whole
+        export, range toggles when exporting ranges. Those with nothing
+        to write are among them (``planned_files`` leaves them out)."""
+        return export_tracks(self.ws, track_ids, self._export_ranges())
+
+    def _export_ranges(self) -> list[Range] | None:
+        """The ranges an export is made of, or None for a whole export."""
+        return self.ws.ranges if self.ws.ranges and self.export_mode is not ExportMode.WHOLE else None
 
     def default_export_name(self, track_ids: list[str] | None = None) -> str:
-        ranges = None if self.export_mode is ExportMode.WHOLE or not self.ws.ranges else self.ws.ranges
-        return export_name(self.export_tracks(track_ids), ranges)
+        """Named after what the files hold: the ranges in them, or the one track of a whole export."""
+        files = self.planned_files(track_ids)
+        tracks = [t for t in self.ws.tracks if any(t.id in f.track_ids for f in files)]
+        return export_name(tracks, self._export_ranges(), {rid for f in files for rid in f.range_ids})

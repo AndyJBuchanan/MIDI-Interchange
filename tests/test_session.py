@@ -179,7 +179,8 @@ def test_reserved_source_bytes_and_unknown_size_roundtrip(tmp_path):
 
 
 def test_schema_v1_upgrade_preserves_workspace_and_reference_exports(tmp_path):
-    # Both fixtures were captured with the unchanged codec at b47b167.
+    # Both fixtures were captured with the unchanged codec at b47b167. The range exports were captured again
+    # when exports began to leave out empty tracks, and files with none; nothing else in them changed.
     fixtures = Path(__file__).parent / 'fixtures'
     original = (fixtures / 'session-v1.json').read_bytes()
     legacy = json.loads(original)
@@ -206,7 +207,8 @@ def test_schema_v1_upgrade_preserves_workspace_and_reference_exports(tmp_path):
 
 def test_schema_v3_upgrade_preserves_workspace_and_reference_exports(tmp_path):
     # Captured with the unchanged schema-3 codec at 1b41455: rich SMF workspace
-    # plus a DAWproject import with a looped, aliased and disabled clip.
+    # plus a DAWproject import with a looped, aliased and disabled clip. The range exports were captured
+    # again when exports began to leave out empty tracks; "Range 2" then has the one song title left.
     fixtures = Path(__file__).parent / 'fixtures'
     original = (fixtures / 'session-v3.json').read_bytes()
     expected = json.loads((fixtures / 'session-v3-exports.json').read_text())
