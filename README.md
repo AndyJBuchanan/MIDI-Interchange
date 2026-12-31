@@ -74,7 +74,7 @@ Dragging near either edge of the timeline scrolls it, and it grows as you drag r
 
 **Dropping several files at once** asks how to place them:
 
-- **End to End:** each file starts where the previous one ends, on **one** new track named after the first file's track. Multi-track files line up by track position, and [chord tracks](#chord-tracks) only with each other.
+- **End to End:** each file starts where the previous one ends, on **one** new track named after the first file's track. Multi-track files line up by track position, and [chord tracks](#chord-tracks) only with each other. Separate range files exported from here may not line up this way, because each leaves out the tracks that have nothing in its range. Drop those one at a time onto a matching track instead, which goes by name.
 - **All at Cursor:** each file lands at the cursor, with the usual name matching.
 
 **Round trips** work the way you'd hope. Send tracks to another app, then drop what comes back on one of its tracks: when a multi-track file matches the track you drop it on, its other tracks also join their same-named tracks, and the rest become new tracks.
@@ -147,7 +147,7 @@ The rest of the rules, in one place:
 - **Splitting:** each half must retain at least one snap step (one source tick with snap off or bypassed); a cut at an edge or too close to it does nothing. Already trimmed clips can be split too. Both halves keep their name and can be moved, copied or trimmed independently. Either half can be extended back into the original MIDI; right-click ▸ **Restore Full Clip** restores its full original extent, which may overlap the other half. Notes crossing the split are released and restarted there on export.
 - **Cursors:** ⌥/Alt shows a move arrow (resize at a trimmable edge); ⌥⌘/Alt+Ctrl shows a move arrow with a plus and copies, including at edges.
 - **Butt Against Previous Clip** (right-click) closes the gap before a clip, using its trimmed start.
-- **Muting a clip:** right-click ▸ **Mute Clip**, or press **M** with the pointer over it (again to unmute). A muted clip stays visible, crossed through, and can still be moved, trimmed, split and copied, but isn't exported, whatever the track mute, solo or range settings say.
+- **Muting a clip:** right-click ▸ **Mute Clip**, or press **M** with the pointer over it (again to unmute). A muted clip stays visible, crossed through, and can still be moved, trimmed, split and copied, but isn't exported, whatever the track mute, solo or range settings say, and doesn't make an export any longer.
 
 ![The clip menu and the track menu](docs/images/07-menus.png)
 
@@ -201,9 +201,9 @@ Here Bass is muted (1), Lead and Drums are soloed (2), so only those two play: t
 - Click the **padlock** in the range's header (1) to lock its track selection. Its checkboxes (2) become live: untick one to leave that track out of this range only. The left-out section is hatched (3, 4): the range still takes its time there, but that track is silent.
 - A locked range **ignores later global mute/solo changes**. Unlock it and it immediately follows the global result again.
 - Right-click a range for **Include All Tracks**, **Exclude All Tracks** (both lock the range first) and **Unlock**.
-- Colours inside a range show what it will export, so you can read the result straight off the timeline. The panel's length line says how many tracks it sends ("2 of 4 tracks").
+- Colours inside a range show what it will export, so you can read the result straight off the timeline. The panel's length line says how many tracks it sends ("2 of 4 tracks"), counting only those with something in the range.
 
-A track that no exported range includes is left out of the file altogether.
+A track that no exported range includes is left out of the file altogether. So is a track with nothing of its own in the ranges that include it. Notes, chords, lyrics, markers, controllers and other events there all count, and so does a note or chord held from before. Settings carried in from before the range don't, nor do the same kinds of setting exactly at its start. An instrument name or MIDI port never counts, wherever it is: MIDI files exported from Reason have both on every track. A track that's written for something else still keeps them.
 
 ### Step 5: Hand it on
 
@@ -211,10 +211,12 @@ Pick a mode in the **Export** list at the bottom. With **no ranges defined, the 
 
 ![One workspace, three ways to export it](docs/images/08-export-modes.png)
 
-- **Whole workspace:** the whole timeline, as it sits. The tracks' mutes and solos decide which tracks are included.
+- **Whole workspace:** the whole timeline, as it sits. The tracks' mutes and solos decide which tracks are included. Muted clips are ignored, and a track with nothing else on it is left out, as is one with only an instrument name or MIDI port.
 - **Ranges · keep positions:** one file; the ranges keep their places on the timeline, and any gaps stay empty. Overlapping or touching ranges merge.
 - **Ranges · rebase & concatenate** (the default once you have ranges): one file, with the ranges **joined back to back** from bar 1, in the order they're listed. Verse, then Chorus, with no gap.
-- **Ranges · separate files:** **one file per range**, each starting at bar 1.
+- **Ranges · separate files:** **one file per range**, each starting at bar 1. A range with nothing in it writes no file.
+
+If there's nothing to write at all, no file is made, and the status bar says so.
 
 Each track's **Export MIDI channel** (Step 2) is applied to the output in every mode.
 
@@ -242,9 +244,9 @@ Then either:
 **Just one range.** Each range has an **arrow** at the right-hand end of its header: drag it to hand on that range alone, as one MIDI file, without deleting or changing the others.
 
 - The range starts at bar 1 of the file, whatever the **Export** list says.
-- It sends the tracks that range includes, and the file is named after it (`Chorus.mid`, or `Range 3.mid` for an unnamed third range). The Trim, Simplify and Omnivocal lyrics boxes apply.
+- It sends the tracks that range includes and that have something in it, and the file is named after it (`Chorus.mid`, or `Range 3.mid` for an unnamed third range). The Trim, Simplify and Omnivocal lyrics boxes apply.
 - On a long range that runs off screen, the arrow stays at the right of the part you can see. A range too narrow for both the padlock and the arrow shows only the padlock: zoom in.
-- The arrow is greyed when the range includes no tracks. Clicking it without dragging just selects the range.
+- The arrow is greyed when the range includes no tracks, or when they have nothing in it; its tooltip says which. Clicking it without dragging just selects the range.
 - It is for dragging only: **Save MIDI…** and the **Drag MIDI out** tile work from the Export list as before.
 
 **Just one track.** Each track header has the same **arrow**, beside the controller box (beside the ✕ in short lanes): drag it to hand on that whole track as one MIDI file, named after it (`Bass.mid`).
@@ -252,7 +254,7 @@ Then either:
 - It's always the whole track, whatever the **Export** list says and whether or not you have ranges. The file starts at bar 1, so drop it at bar 1 in the DAW and every part lands at its own bar.
 - A muted track, or one silenced by another track's solo, still goes out. Muted clips don't.
 - The Trim, Simplify and Omnivocal lyrics boxes apply. With Trim on, the file starts at the first note or lyric, so the track's position is lost.
-- The arrow is greyed when every clip on the track is muted or empty. Clicking it without dragging changes nothing.
+- The arrow is greyed when every clip on the track is muted or empty. A clip with only an instrument name or MIDI port counts as empty. Clicking it without dragging changes nothing.
 
 To save a track as a file, open its menu (click its colour box):
 
@@ -260,7 +262,7 @@ To save a track as a file, open its menu (click its colour box):
 - **Save Track Ranges…** writes that track's part of your ranges, and follows the **Export** list: **(concatenated)**, **(positional)** or **(separate files)**. Mute and solo don't matter; a locked range counts only if the track is ticked in it. It's greyed when the list says **Whole workspace**, or when the track has nothing in the ranges.
 - Concatenated, a range where the track has nothing stays as silence, so tracks saved one by one line up when you import them. **Leave Trim off for that:** it cuts each track to its own notes. With separate files, those ranges are left out.
 
-**File names:** a named range uses its name and an unnamed one uses "Range 1", "Range 2"… A one-range export is named after it (`Verse.mid`); a combined export joins the labels (`Verse + Chorus.mid`); and separate files dragged out are named by their range alone (`Verse.mid`; a repeat gets " (2)"). Separate files from **Save MIDI…** suggest `Export.mid`, giving `Export - Verse.mid` and `Export - Chorus.mid`. A track's ranges put the track first (`Bass - Verse + Chorus.mid`) and name only the ranges it has something in. Names that differ only in capitals count as a repeat, and characters a file name can't have, such as `/`, become `_`. Whole exports are named after the track when there is one track, otherwise "MIDI Interchange Export".
+**File names:** a named range uses its name and an unnamed one uses "Range 1", "Range 2"… A one-range export is named after it (`Verse.mid`); a combined export joins the labels (`Verse + Chorus.mid`), leaving out a range that Trim removed; and separate files dragged out are named by their range alone (`Verse.mid`; a repeat gets " (2)"). Separate files from **Save MIDI…** suggest `Export.mid`, giving `Export - Verse.mid` and `Export - Chorus.mid`; if only one range has anything in it, the one file is named after that range. A track's ranges put the track first (`Bass - Verse + Chorus.mid`) and name only the ranges it has something in. Names that differ only in capitals count as a repeat, and characters a file name can't have, such as `/`, become `_`. Whole exports are named after the track when only one is written, otherwise "MIDI Interchange Export".
 
 An export whose clips all come from one song keeps the song's title in its tempo track, so it can be matched again when it comes back.
 

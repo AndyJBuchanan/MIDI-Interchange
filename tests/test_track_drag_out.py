@@ -436,9 +436,11 @@ def test_greyed_and_refused_when_there_is_nothing_in_the_ranges(win, saves, case
 @pytest.mark.parametrize("event", [cc(0, 7, 90), program(3), mido.MetaMessage("marker", text="m"),
                                    mido.MetaMessage("lyrics", text="la")], ids=lambda m: m.type)
 def test_any_event_inside_a_range_counts_but_a_carried_one_does_not(win, event):
-    load_track(win, [(0, event), *note(0, 60, 40 * 480, 480)])
+    load_track(win, [(480, event), *note(0, 60, 40 * 480, 480)])
     r = add(win, 0, 4)
     assert ranges_item(win, "Pad").isEnabled()
+    win.ctl.update_range(r.id, start=F(1))                      # exactly at the start: a setting doesn't count
+    assert ranges_item(win, "Pad").isEnabled() == event.is_meta
     win.ctl.update_range(r.id, start=F(4), end=F(8))
     assert not ranges_item(win, "Pad").isEnabled()
 

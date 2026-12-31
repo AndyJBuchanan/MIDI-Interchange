@@ -14,7 +14,25 @@ Sample files are in `samples/`. Start each section with **File ▸ New**. On Win
 
 ## Being tested now
 
-Nothing at the moment.
+### Exports leave out empty tracks and muted clips (`feature/export-empty-tracks`)
+
+[The plan](../plans/export-empty-tracks.md). The files and counts below were tried without a window; the drags into the DAWs were not tried.
+
+**Two parts.** **File ▸ New**, then drop `assembly/bass_part_A.mid` at bar 1 and `assembly/keys_part.mid` below it at bar 5. You have **Bass** in bars 1 and 2, and **Keys** in bars 5 and 6.
+
+- [x] Make a range from 1.1.000 to 3.1.000 (bars 1 and 2). The panel says "1 of 2 tracks" twice. Drag it by its arrow into **Cubase**, then **Reason**: only Bass arrives.
+- [x] Add a second range from 9.1.000 to 11.1.000 (bars 9 and 10), where there is nothing. Its arrow is greyed, and the tooltip says the tracks have nothing in it.
+- [x] Set **Export** to **Ranges · separate files**. The panel says "1 file(s)". **Save MIDI…** suggests `Range 1.mid`, and saves one file.
+- [x] Delete Range 1 and press **Save MIDI…**. No file dialog opens, and the status bar says "Nothing to export: the chosen tracks have nothing in the ranges". Dragging the **Drag MIDI out** tile says the same.
+- [x] Clear all ranges. Drop `assembly/bass_part_B.mid` at bar 9, then mute that clip and the Keys clip. The panel says "1 of 3 tracks · whole workspace", or "1 of 2" if the clip joined the Bass track. Save it and open it in **Cubase**: only the first Bass clip is there, and it ends at the end of bar 2.
+
+**Real songs.** Each step stands alone: start it with **File ▸ New**. First set **Export** to **Ranges · rebase & concatenate** (Part 1 left it on separate files), with **Trim silence** off.
+
+- [x] **Reason song: tracks that haven't started yet are left out.** Open `reason-check/SelfDef000(14).reason`. Make a range from 1.1.000 to 5.1.000 (bars 1 to 4). The panel says "5 of 11 tracks". Drag the range by its arrow into **Reason**: only **PAD - Moving Rythm**, **Melody**, **Melody double**, **Drum Basic** and **Raw Chords** arrive. The other six have no notes until bar 5 or later.
+- [x] **The same song as a MIDI file from Reason: same result.** Open `reason-check/SelfDef000(14).mid`. Make the same range. The panel says "5 of 12 tracks". Drag it into **Reason**: the same five tracks arrive. Before the fix, all 12 did.
+- [x] **A track with no music in it is left out of a whole export.** Open `reason-check/SelfDef000(14).mid` and make no range. It has a track called **Transport**, which Reason wrote with no notes. The panel says "11 of 12 tracks · whole workspace", and the arrow on **Transport**'s header is greyed. Drag the **Drag MIDI out** tile into **Reason**: every track except **Transport** arrives.
+- [x] **A track with only controllers is kept.** Open `project-sets/Ditty-04-Macbook.cpr`. Make a range from 1.1.000 to 5.1.000 (bars 1 to 4). The panel says "5 of 13 tracks". Drag the range by its arrow into **Cubase**: **Intimate Strings** arrives with controllers and no notes, because its notes start at bar 5. **Epic Choir**, which has nothing until later, doesn't arrive.
+- [x] **A chord track with only X (no chord) in the range is left out.** Open `project-cubase-phases/Tier 4/Cubase 16/c34c.cpr`. Click the colour box of **Chord Track** and choose **Export Chords As** ▸ **Both**. Drop `assembly/bass_part_A.mid` below the last track at bar 7, so that something is left to export. Make a range from 7.1.000 to 8.1.000 (bar 7), where **Chord Track** shows only X. The panel says "1 of 3 tracks". Drag the range by its arrow into **Cubase**: only **Bass** arrives.
 
 ## 1. Dropping files
 

@@ -44,6 +44,13 @@ It joins two roadmap items, planned together at the owner's request (2026-12-30)
 
 **R9. The "isn't a chord" message counts only names on tracks that were written.**
 
+## Agreed during the build (2026-12-31)
+
+**R10. An instrument name or MIDI port doesn't count as content anywhere.** Agreed by the owner, 2026-12-31: "Ignore both everywhere." MIDI files exported from Reason have both at bar 1 on every track, so they kept every track in a range from bar 1. `SelfDef000(14).mid` sent 12 of 12 tracks for bars 1 to 4, and now sends 5.
+  - It covers every range mode and whole exports, with Trim on or off, at any position. The arrows and save items follow it, so a track with only these two can't be saved on its own.
+  - A track written for another reason keeps both in the file, as before.
+  - Only these two kinds. Other names and markings still count.
+
 ## Decided earlier by the owner
 
 The old plan is `git show 8081677:docs/plans/0.6.0/range-export-empty-tracks.md`, "Decided by the owner (2026-12-09)". Its build, `a72160d`, passed the owner's testing (roadmap).

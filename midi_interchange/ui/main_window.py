@@ -24,7 +24,7 @@ from ..interchange.payload import Payload
 from ..interchange.readers import FILE_FILTER, payload_from_path
 from . import theme
 from .about_dialog import AboutDialog
-from .controller import SNAP_CHOICES, Controller
+from .controller import NOTHING_IN_TRACK, SNAP_CHOICES, TRACK_NOT_IN_RANGES, Controller
 from .export_panel import ExportPanel, start_file_drag
 from .mirror import MirrorWatcher, _wall, read_snapshot
 from .timeline import Timeline
@@ -964,29 +964,35 @@ class MainWindow(QMainWindow):
         def build():
             results = self.ctl.build_exports()
             return results, "Export" if len(results) > 1 else self.ctl.default_export_name()
-        self._save_files(build)
+        self._save_files(build, self.ctl.nothing_to_export())
 
     def save_track(self, track_id: str) -> None:
         """Save the whole track, whatever the Export setting: the file its drag handle gives."""
-        self._save_track_files(track_id, self.ctl.track_export_problem, self.ctl.build_track_export)
+        self._save_track_files(track_id, self.ctl.track_export_problem, self.ctl.build_track_export,
+                               NOTHING_IN_TRACK)
 
     def save_track_ranges(self, track_id: str) -> None:
         """Save the track's parts of the ranges, as the Export setting says."""
-        self._save_track_files(track_id, self.ctl.track_ranges_problem, self.ctl.build_track_ranges_export)
+        self._save_track_files(track_id, self.ctl.track_ranges_problem, self.ctl.build_track_ranges_export,
+                               TRACK_NOT_IN_RANGES)
 
-    def _save_track_files(self, track_id: str, problem_of, build) -> None:
+    def _save_track_files(self, track_id: str, problem_of, build, nothing: str) -> None:
         # Checked again here: a mirrored save can land while the track's menu is open.
         if problem := problem_of(track_id):
             self.statusBar().showMessage(problem, 6000)
             return
-        self._save_files(lambda: build(track_id))
+        self._save_files(lambda: build(track_id), nothing)
 
-    def _save_files(self, build) -> None:
-        """Build the files (``build`` gives them and the suggested name), ask where, and write them."""
+    def _save_files(self, build, nothing: str) -> None:
+        """Build the files (``build`` gives them and the suggested name), ask where, and write them.
+        ``nothing``: what to say when there are none."""
         try:
             results, name = build()
         except Exception as exc:  # noqa: BLE001
             QMessageBox.critical(self, "Export failed", str(exc))
+            return
+        if not results:
+            self.statusBar().showMessage(nothing, 6000)
             return
         start_dir = self.settings.value("last_save_dir", os.path.expanduser("~"))
         default = os.path.join(start_dir, saveable_filename(name) + ".mid")

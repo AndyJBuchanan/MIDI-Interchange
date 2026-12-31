@@ -1218,7 +1218,7 @@ class Timeline(QAbstractScrollArea):
                 p.drawArc(shackle, 0, 180 * 16)
             arrow = self.drag_rect(r)
             if arrow is not None:
-                col = (theme.DISABLED if not self.ctl.range_export_tracks(r.id)
+                col = (theme.DISABLED if not self.ctl.range_has_export(r.id)
                        else theme.TEXT if selected else theme.TEXT_DIM)
                 self._paint_drag_arrow(p, arrow, col)
             vis_left = max(rect.left(), 0) + 24
@@ -1669,8 +1669,10 @@ class Timeline(QAbstractScrollArea):
             tip = "Unlock: follow global mute/solo" if r.track_locked else "Lock: edit range tracks independently"
         elif hit[0] == "dragout":
             vp.setCursor(Qt.OpenHandCursor)
-            tip = ("Drag this range out as MIDI" if self.ctl.range_export_tracks(hit[1])
-                   else "Nothing to drag out: this range includes no tracks")
+            tip = ("Drag this range out as MIDI" if self.ctl.range_has_export(hit[1])
+                   else "Nothing to drag out: this range includes no tracks"
+                   if not self.ctl.range_export_tracks(hit[1])
+                   else "Nothing to drag out: the tracks in this range have nothing in it")
         elif hit[0] == "toggle":
             r, t = self.ctl.ws.range(hit[1]), self.ctl.ws.track(hit[2])
             vp.setCursor(Qt.PointingHandCursor if r and r.track_locked else Qt.ArrowCursor)

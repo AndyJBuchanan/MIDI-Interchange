@@ -164,14 +164,20 @@ CASES = [
 ]
 
 
-def check_all_cases(win, tmp_path, monkeypatch, name, placed, track_ids=None, only=True):
+def check_all_cases(win, tmp_path, monkeypatch, name, placed, track_ids=None, only=True, others=()):
+    """``others``: what is placed on the other tracks exported with it. A file where nothing sounds isn't
+    written, and one where only the others do leaves the track out."""
     for case_id, mode, spans, segs_per_file in CASES:
         set_ranges(win, mode, spans)
+        segs_per_file = [segs for segs in segs_per_file if expected([*placed, *others], segs)]
         for how in ("save", "drag"):
             files = (export_save(win, tmp_path / f"{case_id}-{how}", track_ids) if how == "save"
                      else export_drag(win, monkeypatch, track_ids))
             assert len(files) == len(segs_per_file), (case_id, how, len(files))
             for mf, segs in zip(files, segs_per_file):
+                if not expected(placed, segs):
+                    assert name not in [t.name for t in mf.tracks], (case_id, how)
+                    continue
                 try:
                     assert_single_track(mf, name, expected(placed, segs), only)
                 except AssertionError as exc:
@@ -269,8 +275,8 @@ def test_staccato_song_assemble_two_same_named_tracks(win, tmpdirs, monkeypatch)
     bass = track_named(win, "Bass")
     check_all_cases(win, tmpdirs, monkeypatch, "Bass", placed, track_ids=[bass.id])
     # every enabled track (the drag tile's default): Bass still one track, Lead separate
-    check_all_cases(win, tmpdirs, monkeypatch, "Bass", placed, only=False)
-    check_all_cases(win, tmpdirs, monkeypatch, "Lead", [(lead, 0)], only=False)
+    check_all_cases(win, tmpdirs, monkeypatch, "Bass", placed, only=False, others=[(lead, 0)])
+    check_all_cases(win, tmpdirs, monkeypatch, "Lead", [(lead, 0)], only=False, others=placed)
 
 
 def test_same_pitch_overlap_keeps_every_note_and_no_stuck_notes(win, tmpdirs, monkeypatch):

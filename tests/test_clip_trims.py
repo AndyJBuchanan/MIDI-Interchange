@@ -205,7 +205,7 @@ def test_range_wholly_outside_the_trims_is_silent(ws):
     from midi_interchange.core.ranges import Range
     ws.trim_clip(clip_of(ws).id, "start", F(6))
     ws.ranges = [Range(id="r", start=F(0), end=F(4))]
-    assert played(ws, mode=ExportMode.PRESERVE) == []
+    assert build_exports(ws, ExportOptions(mode=ExportMode.PRESERVE)) == []      # nothing to write, so no file
 
 
 def test_trim_silence_measures_inside_the_trims(ws):

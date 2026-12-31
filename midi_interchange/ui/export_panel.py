@@ -13,7 +13,7 @@ from ..core.export_smf import ExportMode, ExportResult
 from ..core.names import range_label
 from ..interchange.drag_export import write_temp
 from . import theme
-from .controller import Controller
+from .controller import NOTHING_IN_RANGE, NOTHING_IN_TRACK, Controller
 
 NOTHING_TO_EXPORT = "Nothing to export (check the track and range toggles)"
 
@@ -108,13 +108,16 @@ class DragTile(QFrame):
 
 def start_file_drag(widget: QWidget, ctl: Controller, track_ids: list[str] | None,
                     on_error, on_done) -> None:
+    if not ctl.export_tracks(track_ids):
+        on_error(NOTHING_TO_EXPORT)
+        return
     try:
         results = ctl.build_exports(track_ids=track_ids)
     except Exception as exc:  # noqa: BLE001 - surface to the user, never crash the drag
         on_error(f"Export failed: {exc}")
         return
-    if not results or not ctl.export_tracks(track_ids):
-        on_error(NOTHING_TO_EXPORT)
+    if not results:
+        on_error(ctl.nothing_to_export())
         return
     pm = QPixmap(widget.size())
     pm.fill(Qt.transparent)
@@ -133,6 +136,9 @@ def start_range_drag(widget: QWidget, ctl: Controller, range_id: str, on_error, 
     except Exception as exc:  # noqa: BLE001 - surface to the user, never crash the drag
         on_error(f"Export failed: {exc}")
         return
+    if not results:
+        on_error(NOTHING_IN_RANGE)
+        return
     _exec_file_drag(widget, ctl, results, name, _label_pixmap(widget, name), on_error, on_done)
 
 
@@ -145,6 +151,9 @@ def start_track_drag(widget: QWidget, ctl: Controller, track_id: str, on_error, 
         results, name = ctl.build_track_export(track_id)
     except Exception as exc:  # noqa: BLE001 - surface to the user, never crash the drag
         on_error(f"Export failed: {exc}")
+        return
+    if not results:
+        on_error(NOTHING_IN_TRACK)
         return
     _exec_file_drag(widget, ctl, results, name, _label_pixmap(widget, name), on_error, on_done)
 
@@ -323,7 +332,7 @@ class ExportPanel(QFrame):
             if not self.end_edit.hasFocus():
                 self.end_edit.setText(tm.format_bbt(sel.end))
             bars = sel.length / tm.timesig_at(sel.start).bar_length
-            n_in = sum(1 for t in ws.tracks if sel.includes(t.id))
+            n_in = self.ctl.range_tracks_written(sel.id)
             self.length_label.setText(f"{float(sel.length):g} beats ({float(bars):.4g} bars) · "
                                       f"{n_in} of {len(ws.tracks)} tracks")
         else:
@@ -348,18 +357,21 @@ class ExportPanel(QFrame):
         self.omnivocal_cb.setEnabled(useful)                # greyed, it keeps its tick
         self.omnivocal_cb.setToolTip(OMNIVOCAL_TIP if useful else NO_OMNIVOCAL_TIP)
 
-        n_en, n = len(self.ctl.export_tracks()), len(ws.tracks)
+        files = self.ctl.planned_files()
+        n_en, n = len({tid for f in files for tid in f.track_ids}), len(ws.tracks)
         mode = self.ctl.export_mode if ws.ranges else ExportMode.WHOLE
+        # Joined without Trim, a range with nothing in it is still in the file, as silence.
+        n_ranges = len({rid for f in files for rid in f.range_ids}) if files or self.ctl.trim else len(ws.ranges)
         if mode is ExportMode.WHOLE:
             what = "whole workspace"
         elif mode is ExportMode.SEPARATE:
-            what = f"{len(ws.ranges)} file(s), one per range"
+            what = f"{len(files)} file(s), one per range"
         else:
-            what = f"{len(ws.ranges)} range(s), {'kept in place' if mode is ExportMode.PRESERVE else 'concatenated'}"
+            what = f"{n_ranges} range(s), {'kept in place' if mode is ExportMode.PRESERVE else 'concatenated'}"
         self.summary.setText(f"{n_en} of {n} tracks · {what}" if n else "No tracks")
         self.drag_tile.subtitle = f"{n_en} track{'s' if n_en != 1 else ''} · {what}"
         self.drag_tile.update()
-        self.save_btn.setEnabled(n_en > 0)
+        self.save_btn.setEnabled(bool(self.ctl.export_tracks()))    # with nothing in them, it says so
 
     def _range_chosen(self, i: int) -> None:
         rid = self.range_combo.itemData(i)

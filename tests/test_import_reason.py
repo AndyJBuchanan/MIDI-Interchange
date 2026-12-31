@@ -15,8 +15,8 @@ import mido
 import pytest
 
 from midi_interchange.core import reason_format as rf
-from midi_interchange.core.document import Workspace
-from midi_interchange.core.events import pair_notes
+from midi_interchange.core.document import Clip, Track, Workspace
+from midi_interchange.core.events import Event, pair_notes
 from midi_interchange.core.export_smf import ExportMode, ExportOptions, build_exports
 from midi_interchange.core.import_reason import import_reason
 from midi_interchange.core.import_smf import ImportError_
@@ -256,8 +256,15 @@ def app_export(reason_path):
     result = read_payload(payload_from_path(reason_path))
     ws = Workspace()
     ws.add_import(result.source, result.tracks, preserve_track_state=result.preserve_track_state)
+    files = build_exports(ws, ExportOptions())
+    if not files:                       # every track is muted or empty: write a marker, for the song's timing
+        ws.tracks.append(Track(id='timing', name='timing', clips=[Clip(id='timing', length=F(1), events=[
+            Event(F(0), mido.MetaMessage('marker', text='timing'), 0)], source_id=result.source.id)],
+            source_id=result.source.id))
+        files = build_exports(ws, ExportOptions())
+        assert [t.name for t in files[0].midi.tracks[1:]] == ['timing']
     buf = io.BytesIO()
-    build_exports(ws, ExportOptions())[0].midi.save(file=buf)
+    files[0].midi.save(file=buf)
     buf.seek(0)
     return mido.MidiFile(file=buf)
 

@@ -264,7 +264,7 @@ def test_trim_removes_a_range_with_nothing_of_its_own():
     joined, = export(ws, ExportMode.REBASE, RANGES, trim=True)
     placed, = export(ws, ExportMode.PRESERVE, RANGES, trim=True)
     assert end_of(joined) == 1 and end_of(placed) == 2
-    assert [end_of(m) for m in export(ws, ExportMode.SEPARATE, RANGES, trim=True)] == [1, 0]
+    assert [end_of(m) for m in export(ws, ExportMode.SEPARATE, RANGES, trim=True)] == [1]       # no file for "Other"
 
 
 @pytest.mark.parametrize("words", [[(2, "one")], [(2, "one"), (3, "two")]], ids=["one", "two"])
@@ -308,6 +308,14 @@ def trimmed_clip(trim, *, extra=()):
     return ws
 
 
+def add_marker(ws, beat):
+    """A second clip on the first track, holding one marker, so that the track is written there."""
+    extra = load(smf([track([(0, mido.MetaMessage("marker", text="here"))], "x")]))
+    clip = extra.tracks[0].clips[0]
+    clip.offset, clip.source_id = F(beat), ws.sources[0].id
+    ws.tracks[0].clips.append(clip)
+
+
 @pytest.mark.parametrize("trim", [False, True])
 @pytest.mark.parametrize("mode", [ExportMode.REBASE, ExportMode.PRESERVE, ExportMode.SEPARATE])
 @pytest.mark.parametrize("shown, span", [((0, 2), (4, 6)), ((0, 4), (4, 6)), ((6, 8), (2, 4)), ((4, 8), (2, 4))],
@@ -315,6 +323,9 @@ def trimmed_clip(trim, *, extra=()):
 def test_a_note_hidden_by_a_clips_trim_is_not_in_a_range_beyond_it(mode, trim, shown, span):
     """It used to leave a note-on with no note-off after it, which hangs in a DAW."""
     ws = trimmed_clip(shown)
+    mf, = export(ws, mode, [Range(*map(F, span))], trim=trim)
+    assert [t.name for t in mf.tracks[1:]] == ["Other"]             # nothing there, so the track is left out
+    add_marker(ws, span[0] + 1)
     mf, = export(ws, mode, [Range(*map(F, span))], trim=trim)
     assert not [m for m in track_by_name(mf, "Cut") if m.type in ("note_on", "note_off")]
     at = span[0] if mode is ExportMode.PRESERVE else 0
@@ -339,6 +350,9 @@ def test_trim_does_not_count_a_note_hidden_by_a_clips_trim(shown, span):
 def test_settings_from_a_shortened_clip_still_reach_a_later_range(mode):
     ws = trimmed_clip((0, 2), extra=[(0, mido.Message("program_change", channel=0, program=5)), (Q, cc(0, 7, 90)),
                                      (3 * Q, cc(0, 7, 10))])         # the last is past the trim: hidden
+    mf, = export(ws, mode, [Range(F(4), F(6))])
+    assert [t.name for t in mf.tracks[1:]] == ["Other"]             # settings from before don't keep a track
+    add_marker(ws, 5)
     mf, = export(ws, mode, [Range(F(4), F(6))])
     got = [(t, m.type, getattr(m, "program", None) or getattr(m, "value", None))
            for t, m in abs_events(track_by_name(mf, "Cut"), mf.ticks_per_beat) if not m.is_meta]
@@ -366,8 +380,11 @@ def test_has_own_events_agrees_with_what_an_export_holds():
         clip.offset = F(rnd.randint(-2, 3))
         s = F(rnd.randint(0, 8))
         e = s + rnd.randint(1, 5)
-        want = any(i.key[1] != 0 for i in _extract(tr, _Segment(s, e, F(0)), 0, True))
-        assert has_own_events(tr, s, e) is want
+        # not the settings from before, nor one exactly at the range's start
+        for partial in (False, True):
+            want = any(i.key[1] != 0 and not (i.time == 0 and i.msg.type == "control_change")
+                       for i in _extract(tr, _Segment(s, e, F(0)), 0, partial))
+            assert has_own_events(tr, s, e, partial_notes=partial) is want
         seen.add(want)
         clip.muted = True
         assert not has_own_events(tr, s, e) and not has_own_events(tr)
