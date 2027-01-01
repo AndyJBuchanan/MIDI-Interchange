@@ -60,12 +60,15 @@ write are then left out, as above.
 
 Trim: content is defined as notes and lyrics. "Trim" removes leading and
 trailing time without content from the assembled output as a whole: all tracks
-shift by the same amount, so relative alignment is never changed. Two details:
+shift by the same amount, so relative alignment is never changed. Three details:
 
 * A lyric exactly at the end that Trim chose is content, so it is kept, though
   ends are otherwise exclusive. One at the range's own end stays out.
 * A range without notes or lyrics that holds anything else (controllers,
   markers, ...) is kept at its full length; one with nothing of its own goes.
+* The same when the part Trim chose would write nothing: all it holds is a
+  note of no length, or a held note's lyric with no note there. A whole export
+  is then kept at its full length too. So Trim never loses a range or a file.
 
 Preserve mode keeps its positions, so there Trim only moves the end of the
 file: events outside the notes and lyrics are still written.
@@ -213,14 +216,14 @@ def planned_files(ws: Workspace, opts: ExportOptions | None = None) -> list[Plan
 
     def add_joined(label: str, parts: list[Range], members: list[Track]) -> None:
         """One file of ``parts``, end to end."""
-        segs, end, own = _concat_segments(parts, members, opts.trim)
+        segs, end, own = _concat_segments(parts, members, opts.trim, opts.partial_notes)
         filled = {id(t): [seg.range_id for seg in own[t.id] if writes(t, seg)] for t in members}
         used = [seg.range_id for seg in segs                   # one Trim cut to nothing isn't in the file
                 if seg.end > seg.start or any(seg.range_id in ids for ids in filled.values())]
         add(label, [t for t in members if filled[id(t)]], used, parts, segs, end=end, own=own)
 
     if mode is ExportMode.WHOLE:
-        bounds = content_bounds(tracks, ZERO, None) if opts.trim else None
+        bounds = _trim_bounds(tracks, ZERO, None, False, opts.partial_notes) if opts.trim else None
         seg = _Segment(ZERO, None, ZERO) if bounds is None else _Segment(*bounds, ZERO, trimmed=True)
         add("", [t for t in tracks if writes(t, seg)], [], None, [seg],
             end=None if bounds is None else bounds[1] - bounds[0])
@@ -231,7 +234,7 @@ def planned_files(ws: Workspace, opts: ExportOptions | None = None) -> list[Plan
         own = {t.id: [_Segment(s, e, s) for s, e in merge_ranges([r for r in ranges if r.includes(t.id)])]
                for t in tracks}
         if opts.trim:
-            kept = [k for r in ranges if (k := _trimmed_span(tracks, r)) is not None]
+            kept = [k for r in ranges if (k := _trimmed_span(tracks, r, opts.partial_notes)) is not None]
             if kept:
                 end = max(k[1] for k in kept)
         # Judged range by range, not by the union: it is each range's own start that settings don't count at.
@@ -678,18 +681,29 @@ def choose_ppq(source_ppqs: Iterable[int], times: Iterable[Fraction]) -> int:
 # ---------------------------------------------------------------------------
 # internals
 
-def _trimmed_span(members: list[Track], r: Range) -> tuple[Fraction, Fraction] | None:
+def _trim_bounds(tracks: list[Track], s: Fraction, e: Fraction | None, in_range: bool,
+                 partial_notes: bool) -> tuple[Fraction, Fraction] | None:
+    """The part of [s, e) Trim keeps for its notes and lyrics, or None when there
+    are none, or when that part would write nothing (module docstring)."""
+    bounds = content_bounds(tracks, s, e)
+    if bounds is None:
+        return None
+    seg = _Segment(*bounds, ZERO, trimmed=True, full_end=e)
+    return bounds if any(_writes(t, seg, in_range, partial_notes) for t in tracks) else None
+
+
+def _trimmed_span(members: list[Track], r: Range, partial_notes: bool) -> tuple[Fraction, Fraction] | None:
     """What Trim leaves of a range: the notes and lyrics of the tracks it
-    includes, all of it when they hold only other events, None when nothing."""
+    includes, all of it when only other events would be written, None when nothing."""
     members = [t for t in members if r.includes(t.id)]
-    bounds = content_bounds(members, r.start, r.end)
-    if bounds is None and any(has_own_events(t, r.start, r.end) for t in members):
+    bounds = _trim_bounds(members, r.start, r.end, True, partial_notes)
+    if bounds is None and any(has_own_events(t, r.start, r.end, partial_notes=partial_notes) for t in members):
         return r.start, r.end
     return bounds
 
 
 def _concat_segments(ranges: list[Range], tracks: list[Track],
-                     trim: bool) -> tuple[list[_Segment], Fraction, dict[str, list[_Segment]]]:
+                     trim: bool, partial_notes: bool) -> tuple[list[_Segment], Fraction, dict[str, list[_Segment]]]:
     """Ranges end to end. Returns the segments, the output end, and per track
     the segments of the ranges that include it."""
     segs: list[_Segment] = []
@@ -699,7 +713,7 @@ def _concat_segments(ranges: list[Range], tracks: list[Track],
         members = [t for t in tracks if r.includes(t.id)]
         s, e = r.start, r.end
         if trim:
-            span = _trimmed_span(members, r)
+            span = _trimmed_span(members, r, partial_notes)
             if span is None:
                 continue
             s, e = span
