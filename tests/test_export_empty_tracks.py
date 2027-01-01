@@ -234,6 +234,92 @@ def test_a_lyric_exactly_where_trim_ends_keeps_its_track():
         assert names(mf) == ["A", "Words"] and [m.text for m in track_by_name(mf, "Words") if m.type == "lyrics"] == ["end"]
 
 
+# -- Trim never cuts to nothing ------------------------------------------------------------------------
+def only_unwritten(kind):
+    """Alone has one thing, on beat 2, that an export cut to just that instant wouldn't write; Mod has controllers
+    around it."""
+    what = note(0, 60, 2 * Q, 0) if kind == "note" else [(2 * Q, mido.MetaMessage("lyrics", text=held_lyric(True, True)))]
+    ws = load(smf([conductor(Q), track(what, "Alone"), track([(3 * Q // 2, cc(0, 1, 10)), (3 * Q, cc(0, 1, 90))], "Mod")]))
+    ws.sources[0] = replace(ws.sources[0], input_format="cubase")
+    return ws
+
+
+def controllers(mf):
+    return [(t, m.value) for t, m in abs_events(track_by_name(mf, "Mod"), mf.ticks_per_beat) if m.type == "control_change"]
+
+
+@pytest.mark.parametrize("omnivocal", [False, True])
+@pytest.mark.parametrize("mode", list(ExportMode))
+def test_trim_keeps_a_range_whose_only_note_has_no_length(mode, omnivocal):
+    ws = only_unwritten("note")
+    mf, = export(ws, mode, (1, 4), trim=True, omnivocal_lyrics=omnivocal)
+    start = 1 if mode in (ExportMode.REBASE, ExportMode.SEPARATE) else 0
+    assert names(mf) == ["Alone", "Mod"]
+    assert controllers(mf) == [(F(3, 2) - start, 10), (3 - start, 90)]
+    assert [t for t, m in abs_events(track_by_name(mf, "Alone"), mf.ticks_per_beat) if is_note_on(m)] == [2 - start]
+    assert end_of(mf) == end_of(export(ws, mode, (1, 4), omnivocal_lyrics=omnivocal)[0])
+
+
+@pytest.mark.parametrize("mode", list(ExportMode))
+def test_trim_keeps_a_range_whose_only_lyric_isnt_written(mode):
+    ws = only_unwritten("hyphen")
+    mf, = export(ws, mode, (1, 4), trim=True, omnivocal_lyrics=True)
+    start = 1 if mode in (ExportMode.REBASE, ExportMode.SEPARATE) else 0
+    assert names(mf) == ["Mod"] and controllers(mf) == [(F(3, 2) - start, 10), (3 - start, 90)]
+    assert end_of(mf) == end_of(export(ws, mode, (1, 4), omnivocal_lyrics=True)[0])
+
+
+@pytest.mark.parametrize("kind", ["note", "hyphen"])
+def test_trim_still_cuts_the_other_joined_ranges(kind):
+    """A range kept whole keeps its own length only; a range with real notes is cut to them."""
+    ws = only_unwritten(kind)
+    add_clip(ws, "Mod", note(0, 62, Q, Q), 8, 4)
+    mf, = export(ws, ExportMode.REBASE, (8, 12), (1, 4), trim=True, omnivocal_lyrics=True)
+    assert end_of(mf) == 1 + 3 and controllers(mf)[-1] == (1 + 2, 90)
+    # alone with an unwritten lyric, a range has nothing of its own, and Trim still removes it
+    ws.tracks[1].clips.pop(0)
+    got = export(ws, ExportMode.SEPARATE, (8, 12), (1, 4), trim=True, omnivocal_lyrics=True)
+    assert len(got) == (2 if kind == "note" else 1)
+
+
+def test_where_trim_cuts_is_unchanged_when_the_part_it_keeps_has_something():
+    """The unwritten lyric still counts towards the cut, as it does with Omnivocal lyrics off (docs/APP.md)."""
+    ws = only_unwritten("hyphen")
+    add_clip(ws, "Mod", note(0, 62, 0, Q // 2), 3, 1)
+    for omnivocal in (False, True):
+        assert end_of(export(ws, ExportMode.REBASE, (1, 4), trim=True, omnivocal_lyrics=omnivocal)[0]) == F(3, 2)
+
+
+@pytest.mark.parametrize("partial", [True, False])
+def test_trim_with_only_a_note_held_from_before(partial):
+    """Left out by ``partial_notes``, the note leaves only the controllers, and the range is kept whole."""
+    ws = load(smf([track(note(0, 60, 0, 2 * Q), "Alone"), track([(3 * Q, cc(0, 1, 90))], "Mod")]))
+    mf, = export(ws, ExportMode.REBASE, (1, 4), trim=True, partial_notes=partial)
+    assert (names(mf), end_of(mf)) == ((["Alone"], 1) if partial else (["Mod"], 3))
+
+
+@pytest.mark.parametrize("block", range(4))
+def test_trim_never_loses_a_file_or_a_range(block):
+    """Whatever has something without Trim still has it with Trim, in random workspaces with Cubase lyrics."""
+    checked = 0
+    for seed in range(block * 50, block * 50 + 50):
+        rng = random.Random(seed)
+        ws = random_ws(rng)
+        ws.sources[0] = replace(ws.sources[0], input_format="cubase")
+        clip = next(c for t in ws.tracks if not t.is_chords for c in t.clips)
+        for _ in range(rng.randrange(1, 4)):
+            text = rng.choice([held_lyric(True, True), "sun[s ah n] "])
+            clip.events.append(Event(F(rng.randrange(0, 20), 2), mido.MetaMessage("lyrics", text=text), len(clip.events)))
+        clip.events.sort(key=lambda e: e.time)
+        for omnivocal in (False, True):
+            alone = [{"mode": ExportMode.REBASE, "ranges": [r]} for r in ws.ranges]
+            for kw in [*({"mode": m} for m in ExportMode), *alone]:
+                full, cut = (build_exports(ws, ExportOptions(trim=t, omnivocal_lyrics=omnivocal, **kw)) for t in (False, True))
+                assert [r.label for r in full] == [r.label for r in cut], (seed, omnivocal, kw)
+                checked += len(full)
+    assert checked > 50
+
+
 # -- whole exports and muted clips -------------------------------------------------------------------
 def test_a_muted_last_clip_does_not_lengthen_a_whole_export_and_a_muted_track_is_left_out():
     ws = ws_of(Gone=note(0, 60, 20 * Q, Q))
@@ -627,13 +713,14 @@ def test_the_panel_counts_five_tracks_in_a_midi_file_from_reason(win):
     assert len(greyed) == 7
 
 
-def test_every_way_out_copes_when_only_the_build_finds_nothing(win, saves, drags):
-    """A lone note of no length, with Trim on: the quick test says yes, and the file would be empty."""
+def test_every_way_out_copes_when_only_the_build_finds_nothing(win, saves, drags, monkeypatch):
+    """No workspace is known to do this, so the build is stubbed: the quick test says yes, and no file comes."""
+    from midi_interchange.ui import controller
     from midi_interchange.ui.export_panel import start_file_drag
-    t = load_track(win, note(0, 60, 2 * Q, 0))
+    t = load_track(win, note(0, 60, 2 * Q, Q))
     tl, ctl = prepare(win), win.ctl
     r = add(win, 0, 4)
-    ctl.set_trim(True)
+    monkeypatch.setattr(controller, "build_exports", lambda *a: [])
     assert ctl.range_has_export(r.id) and not ctl.track_export_problem(t.id) and ctl.build_exports() == []
     drag_arrow(win, r)
     assert status(win) == "Nothing to export: the chosen tracks have nothing in this range"
@@ -648,9 +735,22 @@ def test_every_way_out_copes_when_only_the_build_finds_nothing(win, saves, drags
         save()
         assert status(win) == why
     assert saves.suggested == [] and drags.files == []
-    ctl.set_trim(False)
+
+
+def test_with_trim_a_lone_note_of_no_length_goes_out_every_way(win, saves, drags):
+    """The arrow and the handle are lit for it, so each must give a file."""
+    t = load_track(win, note(0, 60, 2 * Q, 0))
+    prepare(win)
+    r = add(win, 0, 4)
+    win.ctl.set_trim(True)
+    assert win.ctl.range_has_export(r.id) and not win.ctl.track_export_problem(t.id)
+    drag_arrow(win, r)
+    drag(win, "Pad")
+    assert len(drags.files) == 2
+    win.save_midi()
+    win.save_track(t.id)
     win.save_track_ranges(t.id)
-    assert saves.files == ["Pad - Range 1.mid"]
+    assert len(saves.suggested) == 3 and "Pad - Range 1.mid" in saves.suggested
 
 
 def test_an_unwritten_held_mark_greys_the_arrow_and_the_tracks_save_items(win):
@@ -679,8 +779,8 @@ def test_saving_a_tracks_ranges_names_only_what_is_written(win, saves, trim):
     win.save_track_ranges(t.id)
     win.ctl.set_export_mode(ExportMode.REBASE)
     win.save_track_ranges(t.id)
-    # with Trim, the lone note of no length in the second range isn't written
-    assert saves.suggested == (["Pad - Range 1.mid"] * 2 if trim else ["Pad.mid", "Pad - Range 1 + Range 2.mid"])
+    # the lone note of no length in the second range is written with Trim too; the third range has nothing
+    assert saves.suggested == ["Pad.mid", "Pad - Range 1 + Range 2.mid"]
 
 
 def test_the_same_while_mirroring(mirrored, saves):

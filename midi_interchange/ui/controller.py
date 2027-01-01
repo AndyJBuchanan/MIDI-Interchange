@@ -864,9 +864,8 @@ class Controller(QObject):
         return NOTHING_IN_TRACKS if self._export_ranges() is None else NOTHING_IN_RANGES
 
     def _has_own(self, track: Track, start: Fraction = ZERO, end: Fraction | None = None) -> bool:
-        """``has_own_events`` with the current lyrics setting. Quick, and it leaves Trim out: with Trim on, a
-        note of no length can be all there is, and then nothing is written. So every way out also checks for
-        no files after building."""
+        """``has_own_events`` with the current lyrics setting. Quick. It can leave Trim out, as Trim never cuts
+        a range or a whole export to nothing. Every way out still checks for no files after building."""
         return has_own_events(track, start, end, unwritten=unwritten_lyrics(self.ws, self.omnivocal_lyrics))
 
     def range_export_tracks(self, range_id: str) -> list[Track]:
