@@ -485,6 +485,9 @@ class MainWindow(QMainWindow):
             label = f"{s.name}  —  {t.bpm:.4g} BPM, {ts.numerator}/{ts.denominator}"
             if extra > 0:
                 label += f" (+{extra} changes)"
+            bar = ws.tempo_map.to_bbt(s.landed_at)[0]       # the same file can be here twice
+            if bar > 1:
+                label += f", at bar {bar}"
             a = m.addAction(label)
             a.setCheckable(True)
             a.setChecked(s.id == ws.tempo_source_id)

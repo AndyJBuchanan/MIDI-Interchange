@@ -41,6 +41,12 @@ Rules (agreed 2026-11-09, modelled on Cubase/Reason):
   tracks. Names are ignored and nothing is
   matched to existing tracks (re-dropping an end-to-end run isn't supported).
 
+* Each file remembers where it landed, and the start of that bar, as its tempo
+  map is tied to them (``TempoMap.landed``). In an empty workspace (no clips
+  and no ranges) a drop keeps its bar and beat number, which the new map can
+  put at another time; anywhere else it keeps its time. ``_land`` decides,
+  once for all the files.
+
 All of this is decided in one place, plan_drop(): the drop preview, the
 several-files dialog and the drop itself all use it, so what the cursor
 says is what happens. Name rules live in names.py.
@@ -53,7 +59,7 @@ from fractions import Fraction
 from . import chords
 from .document import Clip, Source, Track, Workspace
 from .names import norm_name, quoted, without_song
-from .timing import ZERO
+from .timing import TempoMap, ZERO
 
 
 @dataclass
@@ -309,6 +315,19 @@ def source_length(tracks: list[Track]) -> Fraction:
     return max((c.end for t in tracks for c in t.clips), default=ZERO)
 
 
+def _land(ws: Workspace, parsed: list[tuple[Source, list[Track]]], time: Fraction) -> tuple[Fraction, TempoMap]:
+    """Where a drop at ``time`` lands, and the ruler whose bars it lands in until one of its files
+    sets the tempo map. In an empty workspace the bar and beat are read from the ruler showing now,
+    and counted again in the time signature the first file with a map starts in (none: 4/4).
+    A tempo map that stays (``keeps_tempo_map``) has the same bars before and after."""
+    time = max(time, ZERO)
+    if ws.keeps_tempo_map or ws.ranges:
+        return time, ws.tempo_map
+    first = next((source.tempo_map for source, _ in parsed if not source.tempo_map.is_empty), TempoMap())
+    ruler = TempoMap([], [first.timesig_at(ZERO)])
+    return ruler.from_bbt(*ws.tempo_map.to_bbt(time)), ruler
+
+
 def place_imports(ws: Workspace, parsed: list[tuple[Source, list[Track]]],
                   placement: Placement) -> tuple[list[str], dict]:
     """Add parsed imports to the workspace: carry out plan_drop().
@@ -318,15 +337,19 @@ def place_imports(ws: Workspace, parsed: list[tuple[Source, list[Track]]],
     "replaced": n clips replaced by an exact (same start and end) overlap,
     "by_song": n of the onto_existing matched only with song titles removed,
     "songs_ignored": [those song titles], "no_match": plan.no_match,
-    "overlap": plan.overlap}.
+    "overlap": plan.overlap, "time": where the first file starts}.
     """
+    time, ruler = _land(ws, parsed, placement.time)
+    placement = replace(placement, time=time)
+    ws.drop_unused_tempo_map()
     plan = plan_drop(ws, parsed, placement)
     notes: list[str] = []
     stats = {"new_tracks": 0, "onto_existing": 0, "onto_names": [t.name for t in plan.onto()],
              "replaced": 0, "by_song": sum(map(sum, plan.by_song)),
-             "songs_ignored": list(plan.songs_ignored), "no_match": plan.no_match, "overlap": plan.overlap}
+             "songs_ignored": list(plan.songs_ignored), "no_match": plan.no_match, "overlap": plan.overlap,
+             "time": time}
     old_clips = {c.id for t in ws.tracks for c in t.clips}   # only these can be replaced
-    cursor = max(placement.time, ZERO)
+    cursor = time
     run: list[Track] = []               # the new tracks, in order: end to end, later files join them
 
     for result, dests in zip(parsed, plan.dests):
@@ -365,7 +388,10 @@ def place_imports(ws: Workspace, parsed: list[tuple[Source, list[Track]]],
             dest.clips.extend(t.clips)
             dest.refresh_channels()
             dest.sort_clips()
-        notes += ws.add_import(source, fresh, preserve_track_state=getattr(result, 'preserve_track_state', False))
+        bars = ws.tempo_map if ws.tempo_source_id is not None else ruler
+        notes += ws.add_import(source, fresh, preserve_track_state=getattr(result, 'preserve_track_state', False),
+                               landed_at=cursor, landed_bar=bars.bar_containing(cursor)[1],
+                               tempo_only=not any(t.clips for t in tracks))
         stats["new_tracks"] += len(fresh)
         if placement.end_to_end:
             cursor += length

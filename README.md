@@ -83,7 +83,7 @@ Dragging near either edge of the timeline scrolls it, and it grows as you drag r
 - A dropped clip with exactly the same start and end as one already on the track **replaces** it (a trimmed clip counts by its visible edges). Partial overlaps are kept and tinted.
 - **Song titles:** Staccato.ai names tracks "part - song" and changes the song between generations. If no name matches exactly, names are compared again without a known song title, so "Drums - Staccato Generation" joins "Drums - Industrial EBM Anthem"; the status bar says when it did. A song title is known only from the file itself (its tempo track's name, or an ending all its tracks share), so DAW clips such as "Lead - Verse" and "Lead - Chorus" never match.
 
-The first file with a tempo map sets the workspace tempo. To adopt another file's map, right-click the ruler, the tempo row or the marker row and choose Tempo Map (also in Timing ▸ Tempo Map; the current file is ticked), or click the colour box of one of that file's tracks (or right-click its header) and choose Use This Track's Tempo Map (shown only for a track whose file has a tempo map). Undo reverses it.
+The first file with a tempo map sets the workspace tempo. Its map starts at the bar where you dropped the file, so its tempo changes stay with its notes; earlier bars have the tempo and time signature the file starts with. Once every clip has gone, the next file you drop sets the tempo again, unless the current tempo came from a file with nothing else in it. To adopt another file's map, right-click the ruler, the tempo row or the marker row and choose Tempo Map (also in Timing ▸ Tempo Map; the current file is ticked, and the bar a file was dropped at is shown if it isn't bar 1), or click the colour box of one of that file's tracks (or right-click its header) and choose Use This Track's Tempo Map (shown only for a track whose file has a tempo map). Undo reverses it.
 
 #### Open DAW projects directly
 
@@ -352,7 +352,7 @@ You can still make, move, rename, lock and delete ranges, choose which tracks a 
 | Start again | File ▸ New (⌘N, also on the toolbar). Export settings are kept; Undo brings your work back until you quit |
 | Return to your work | Just reopen the app: the workspace is restored. Opening files while it runs adds them to the open window. See [Returning to your workspace](#returning-to-your-workspace) |
 | Undo / redo | ⌘Z / ⇧⌘Z cover everything |
-| Tempo | The first file with a tempo map sets it. Right-click the ruler, tempo row or marker row ▸ Tempo Map (or Timing ▸ Tempo Map) adopts another file's; so does a track's colour box ▸ Use This Track's Tempo Map |
+| Tempo | The first file with a tempo map sets it, from the bar where it was dropped. Right-click the ruler, tempo row or marker row ▸ Tempo Map (or Timing ▸ Tempo Map) adopts another file's; so does a track's colour box ▸ Use This Track's Tempo Map |
 | Show / hide the marker row | **Markers** on the toolbar, or Timing ▸ Show Markers. Remembered between runs; markers still export |
 | About | The About button at the right end of the toolbar shows the version and the project link |
 

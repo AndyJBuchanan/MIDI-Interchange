@@ -195,6 +195,7 @@ def test_schema_2_upgrades_defaults_and_preserves_exports():
                 del obj['data']['format_version']
                 del obj['data']['display_bar_offset']   # schema 4
                 assert obj['data'].pop('song_length')   # schema 8
+                del obj['data']['landed_at'], obj['data']['landed_bar'], obj['data']['tempo_only']     # schema 9
             if obj.get('kind') == 'Clip':
                 del obj['data']['muted']
             if obj.get('kind') == 'Track':

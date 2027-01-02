@@ -2,7 +2,7 @@
 
 What the app does now, not what is planned. Use it when planning: go down the operations and ask what each one does to the new thing.
 
-Checked on 2026-12-12 by reading the code and running parts of it headless, not by hand or in a DAW. The rows on exporting one track and on **Trim silence** were added on 2026-12-13, and those on chord tracks on 2026-12-29, in the same way. Drag results with other apps come from the owner's tests.
+Checked on 2026-12-12 by reading the code and running parts of it headless, not by hand or in a DAW. The rows on exporting one track and on **Trim silence** were added on 2026-12-13, those on chord tracks on 2026-12-29, and the tempo map's place on 2027-01-01, in the same way. Drag results with other apps come from the owner's tests.
 
 If this file and the code disagree, the code shows what happens and the owner decides what should. Report the difference.
 
@@ -44,10 +44,20 @@ A **chord track** follows these tables except where [Chord tracks](#chord-tracks
 | **Reorder** (only by dragging ⋮⋮) | No change | Changes export order, and which of several same-named tracks a drop joins. The view scrolls to show the track that moved. | No change |
 | **Rename, colour, export channel** | Clip labels keep the old name | The name exports. An export channel puts all the track's channels on one, in exports only. | No change |
 | **Drop or import** | Each track from a MIDI file holds one clip; project files can give several. On a matching track, a clip with exactly the same visible start and end is replaced, and its mute is lost. | Dropped on a track: joins tracks with matching names, which keep their settings. Otherwise, and with **Open**, new tracks. Several files can be laid end to end, which ignores names. New tracks are unmuted and join any solo, but project files bring their own mute and solo, so an imported solo silences the rest. | New tracks join every range; unlocked ones then follow mute and solo |
-| **Choose a tempo map** (Timing menu, a right-click on the ruler, the tempo row or the marker row, or **Use This Track's Tempo Map** on a track's menu) | Keep their beat positions, so their time in seconds changes | No change | Keep their beat positions |
+| **Choose a tempo map** (Timing menu, a right-click on the ruler, the tempo row or the marker row, or **Use This Track's Tempo Map** on a track's menu) | Keep their beat positions, so their time in seconds, and their bar numbers, can change | No change | Keep their beat positions |
 | **New** | Cleared | Cleared | Cleared. Export settings stay. |
 
-There is one tempo map. The first file that has one sets it; later files' maps are kept but not used until chosen. It stays after that file's clips are deleted.
+There is one tempo map. The first file that has one sets it; later files' maps are kept but not used until chosen.
+
+**The map is tied to the bar where its file was dropped**, whether it was the first file or is chosen later:
+
+- Earlier bars have the tempo and time signature from the start of that file. After its last change, the map keeps those from the end.
+- Later changes stay with the file's notes. A bar starts at the bar the file was dropped in, with a short bar before it if need be. A file dropped partway through a bar keeps its place in the bar, so a later time signature change can leave a short bar before it.
+- Files laid end to end are each tied to where they land themselves. Moving a clip later doesn't move the map.
+- **In an empty workspace** (no clips and no ranges), a drop keeps its bar and beat numbers, read from the ruler showing at the time. Several files dropped together are placed by the first one with a map. Anywhere else, a drop keeps its beat position, so its bar number can change when its map is used.
+- The **Tempo Map** menu gives the bar a file was dropped at, as the ruler shows it now, when it isn't bar 1.
+
+**When no clips are left,** the map stays on the ruler until the next import. That import sets the map, as in a new workspace, and one with no map brings back 120 BPM and 4/4. A map from a file with no clips, only tempos or time signatures, stays until you choose another or use **New**.
 
 ### Ranges
 
@@ -64,7 +74,7 @@ There is one tempo map. The first file that has one sets it; later files' maps a
 | Operation | What it does |
 |---|---|
 | **Export whole** | The audible tracks, in order. Untrimmed clips' events are written unchanged, except lyrics from a Cubase project (see **Omnivocal lyrics**). A track's clips become one MIDI track, so clip names and edges, colours and ranges are lost. A track that would have nothing of its own in the file is left out: one with only muted clips, say, or trimmed until only settings from before the trim are left, or one with only an instrument name or MIDI port. Those two never count, in any export, but a track written for something else keeps them. The file ends at the last unmuted clip of the tracks written, or at a later tempo change. With no ranges, every export is whole. |
-| **Export ranges** | Each range uses its own tracks. Notes are cut at its edges, and values set earlier on the track, even in an earlier clip, are repeated at its start. **Keep positions** merges overlapping ranges; **rebase** joins ranges in the order they were made; **separate** writes a file each. A track with nothing of its own in the range is left out. Settings carried in from before don't count, nor do the same kinds (program, controllers, pitch bend, channel pressure, key signature) exactly at the range's start, nor an instrument name or MIDI port anywhere; any other event does. Joined, a track is written if any of its ranges has something, and a range with nothing keeps its length as silence, unless **Trim silence** is on; as separate files, it writes no file. |
+| **Export ranges** | Each range uses its own tracks. Notes are cut at its edges, and values set earlier on the track, even in an earlier clip, are repeated at its start. A time signature is repeated where the tempo map restarts a bar. **Keep positions** merges overlapping ranges; **rebase** joins ranges in the order they were made; **separate** writes a file each. A track with nothing of its own in the range is left out. Settings carried in from before don't count, nor do the same kinds (program, controllers, pitch bend, channel pressure, key signature) exactly at the range's start, nor an instrument name or MIDI port anywhere; any other event does. Joined, a track is written if any of its ranges has something, and a range with nothing keeps its length as silence, unless **Trim silence** is on; as separate files, it writes no file. |
 | **Save This Track** | Always the whole track from bar 1, whatever the export mode and ranges. Mute and solo don't matter; muted clips are left out. Greyed when every clip is muted or empty, or has only an instrument name or MIDI port. |
 | **Save Track Ranges** | That track's part of the ranges, in the current mode, which is in its wording. Every unlocked range counts, whatever is muted or soloed; a locked one counts if the track is ticked in it. Greyed for **Whole workspace**, and when the track has nothing of its own in a range that counts: settings carried in from before, or exactly at its start, don't count, nor does an instrument name or MIDI port. Joined, a range it has nothing in keeps its length as silence, so tracks saved one by one line up, unless **Trim silence** is on; as separate files, it's left out. |
 | **Save separate files** | Asks once before replacing files that exist, and lists them. Names that differ only in capitals get a number. |
@@ -161,7 +171,9 @@ Functions are in `core/` unless marked. "Part" means the test covers only what i
 | Exporting changes nothing | `export_smf.build_exports` | Part, whole export's events: `test_export_does_not_mutate_workspace` |
 | The drop preview and the drop use one plan | `placement.plan_drop` and docstring | `test_multi_track_drop_on_matching_track_matches_every_track_by_name`, `test_exact_overlap_replaces_existing_clip` |
 | Tempo maps are never merged | `Workspace.add_import` | `test_tempo_conflict_reported_not_merged` |
-| The tempo map outlives its file's clips | `Workspace.prune_sources` | No test |
+| The tempo map outlives its file's clips, until the next import into a workspace with none. One from a file with no clips stays. | `Workspace.prune_sources`, `keeps_tempo_map`, `drop_unused_tempo_map` | `test_the_next_import_sets_the_map_once_the_clips_have_gone`, `test_a_file_with_only_a_tempo_map_keeps_it_for_the_next_file` |
+| A file's map is tied to where it landed, and its own map never changes | `TempoMap.landed`, `Source.landed_tempo_map` | `test_choosing_a_map_ties_it_to_its_files_bar_and_back` |
+| Where a drop lands is worked out once, before any file is added | `placement._land` | `test_end_to_end_counts_bars_in_the_new_map_when_the_first_file_has_none` |
 | Undo swaps in new track, clip and range objects, so hold ids | `Workspace.restore` | No test |
 | A new model field needs a session version decision | `session.RECORDS`, `SCHEMA_VERSION` | `test_explicit_schema_covers_all_persisted_model_fields` |
 | A new workspace field must also be handled by New and mirror mode | `Workspace.clear`, `mirror.carry_over` | No test |
@@ -182,7 +194,7 @@ Each absence was checked in the code on 2026-12-12. Planned items are in [ROADMA
 - Make or keep an empty track, or group tracks. Folders in a project are flattened.
 - Scroll the track list while a track is dragged by ⋮⋮ to reorder it.
 - Drag one clip out, several chosen tracks at once, or one track's ranges. **Save Track Ranges** writes files.
-- Edit tempo, time signatures, markers or lyrics. You can only choose which file's tempo map to use, and it isn't shifted to where that file was placed.
+- Edit tempo, time signatures, markers or lyrics. You can only choose which file's tempo map to use. To move it, undo or delete the clip, then drop the file again.
 - Reorder or colour ranges. Their order is the order they were made, even when that isn't time order.
 - Save or open a workspace file. There is no recent files list and no settings page.
 - Read folders inside a dropped folder.
@@ -237,6 +249,7 @@ Code is in `midi_interchange/`, tests in `tests/`. These are the main files, not
 | Preview a drop; scroll at the edges | `ui/main_window.py`, `ui/timeline.py` | `test_ui.py`, `test_drag_autoscroll.py` |
 | Show clips, notes and text; zoom; snap | `ui/timeline.py` | `test_ui.py`, `test_ui_assembly.py` |
 | Choose a tempo map; show the marker row | `ui/main_window.py`, `ui/timeline.py` | `test_timeline_management.py` |
+| Tie a tempo map to where its file was dropped | `core/timing.py`, `core/placement.py`, `core/document.py` | `test_tempo_map_placement.py` |
 | Show a controller's curve (display only) | `core/controllers.py`, `ui/timeline.py` | `test_controller_display.py` |
 | Move, copy, butt, delete and merge | `core/document.py`, `ui/controller.py` | `test_assembly.py`, `test_ui_assembly.py` |
 | Trim and restore clips | `core/document.py` | `test_clip_trims.py` |
@@ -284,7 +297,7 @@ Code is in `midi_interchange/`, tests in `tests/`. These are the main files, not
 
 | Type | What it is |
 |---|---|
-| `Source` | Where an import came from: name, path, format, resolution, length, warnings and its own tempo map. Never changes. |
+| `Source` | Where an import came from: name, path, format, resolution, length, warnings, its own tempo map, whether that's all it held, and where it was dropped. Never changes. |
 | `Track` | A name, clips, colour, mute, solo, export channel and shown controller. For a chord track, also the tag, the export choice and its old place |
 | `Clip` | A list of events and a length, with a position (`offset`), two trims, a mute and its source |
 | `Event` | An exact time, the original MIDI message, and its order among events at the same time |

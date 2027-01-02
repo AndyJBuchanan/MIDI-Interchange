@@ -55,6 +55,17 @@ class Source:
     # Where the file ends, in its own time. The clips can move away from it, and a chord track's last
     # chord lasts this long. None for a source from a session saved before this was kept.
     song_length: Fraction | None = None
+    # Where the file was dropped, and the start of that bar: what its tempo map is tied to when it is
+    # the workspace's (landed_tempo_map). ``tempo_map`` is always the file's own.
+    landed_at: Fraction = ZERO
+    landed_bar: Fraction = ZERO
+    # The file held no clips, only its tempo map, so the map doesn't go when the workspace has none.
+    tempo_only: bool = False
+
+    @property
+    def landed_tempo_map(self) -> TempoMap:
+        """The file's tempo map as the timeline shows it when it is the workspace's."""
+        return self.tempo_map.landed(self.landed_at, self.landed_bar)
 
     @property
     def file_summary(self) -> str:
@@ -235,6 +246,10 @@ class Workspace:
     def track(self, track_id: str) -> Track | None:
         return next((t for t in self.tracks if t.id == track_id), None)
 
+    @property
+    def has_clips(self) -> bool:
+        return any(t.clips for t in self.tracks)
+
     def range(self, range_id: str) -> Range | None:
         return next((r for r in self.ranges if r.id == range_id), None)
 
@@ -404,15 +419,21 @@ class Workspace:
         self.sync_ranges()
 
     def add_import(self, source: Source, tracks: list[Track], *,
-                   preserve_track_state: bool = False) -> list[str]:
+                   preserve_track_state: bool = False,
+                   landed_at: Fraction = ZERO, landed_bar: Fraction = ZERO,
+                   tempo_only: bool = False) -> list[str]:
         """Add an imported source and its tracks. Returns informational notes.
+        ``landed_at`` and ``landed_bar``: where its file starts, and the start of that bar.
+        ``tempo_only``: the file held no clips.
 
         Tempo policy: the first source carrying a tempo map becomes the
-        authoritative workspace map. Later sources keep their map on the
-        Source record; conflicts are reported, never silently merged.
+        authoritative workspace map, tied to where its file landed. Later
+        sources keep their map on the Source record; conflicts are reported,
+        never silently merged.
         """
         notes: list[str] = []
-        self.sources.append(source)
+        self.sources.append(replace(source, landed_at=landed_at, landed_bar=landed_bar,
+                                    tempo_only=tempo_only))
         for t in tracks:
             muted, soloed = t.muted, t.soloed
             self._add_track(t)
@@ -423,7 +444,7 @@ class Workspace:
         if not source.tempo_map.is_empty:
             if self.tempo_source_id is None:
                 self.adopt_tempo_map(source.id)
-            elif not source.tempo_map.equivalent(self.tempo_map):
+            elif not source.tempo_map.equivalent(self.source(self.tempo_source_id).tempo_map):
                 notes.append(f"{source.name}: tempo map differs from the workspace map "
                              f"(kept with source; use Timing ▸ Tempo Map to adopt it)")
         return notes
@@ -432,8 +453,22 @@ class Workspace:
         src = self.source(source_id)
         if src is None:
             raise KeyError(source_id)
-        self.tempo_map = src.tempo_map
+        self.tempo_map = src.landed_tempo_map
         self.tempo_source_id = source_id
+
+    @property
+    def keeps_tempo_map(self) -> bool:
+        """Whether the next import leaves the tempo map as it is: there are clips, or the map
+        came from a file that held nothing else."""
+        src = self.source(self.tempo_source_id or "")
+        return self.has_clips or (src is not None and src.tempo_only)
+
+    def drop_unused_tempo_map(self) -> None:
+        """Before an import: with no clips left, the tempo map and its source go, so that the
+        import sets the map, as in a new workspace. A file with only a tempo map keeps it."""
+        if not self.keeps_tempo_map:
+            self.tempo_map, self.tempo_source_id = TempoMap(), None
+            self.prune_sources()
 
     def remove_track(self, track_id: str) -> None:
         self.tracks = [t for t in self.tracks if t.id != track_id]

@@ -29,14 +29,14 @@ from .timing import TempoChange, TempoMap, TimeSigChange
 
 # BUMP for incompatible model/field-meaning/invariant changes, not every release.
 # Update the explicit records, validators and round-trip tests together. See
-# docs/APP.md, "The saved session". Versions 1-6 have explicit upgrades below;
+# docs/APP.md, "The saved session". Versions 1-6 and 8 have explicit upgrades below;
 # all other unsupported versions are preserved and skipped. Version 7 was only
 # ever an abandoned build's, with different fields, so it is one of those.
-SCHEMA_VERSION = 8
+SCHEMA_VERSION = 9
 
 # Explicit persisted fields: adding a model field requires a compatibility review.
 RECORDS = {
-    Source: 'id name ppq smf_format imported_at raw tempo_map path app track_names warnings song byte_size input_format format_version display_bar_offset song_length',
+    Source: 'id name ppq smf_format imported_at raw tempo_map path app track_names warnings song byte_size input_format format_version display_bar_offset song_length landed_at landed_bar tempo_only',
     Track: 'id name source_id clips original_name muted soloed color auxiliary channels auto_trim export_channel source_transpose controller is_chords chord_export chord_place',
     Clip: 'id events length offset source_track_index name source_id trim_start trim_end muted',
     Range: 'start end name id excluded track_locked',
@@ -136,7 +136,7 @@ def encode(session: Session) -> dict:
 def decode(data: dict) -> Session:
     require(type(data) is dict, 'Invalid session document')
     version = data.get('schema_version')
-    require(type(version) is int and version in (1, 2, 3, 4, 5, 6, SCHEMA_VERSION),
+    require(type(version) is int and version in (1, 2, 3, 4, 5, 6, 8, SCHEMA_VERSION),
             'This session uses an unsupported schema version')
     string(data['app_version'], True)  # provenance only; schema decides compatibility
     classes = {cls.__name__: cls for cls in RECORDS}
@@ -178,8 +178,10 @@ def decode(data: dict) -> Session:
         require(kind in classes, 'Unknown session record')
         cls = classes[kind]
         fields = set(RECORDS[cls].split())
-        if cls is Source and version < 8:
-            fields.remove('song_length')
+        if cls is Source and version < 9:
+            fields -= {'landed_at', 'landed_bar', 'tempo_only'}
+            if version < 8:
+                fields.remove('song_length')
             if version < 4:
                 fields.remove('display_bar_offset')
             if version < 3:
@@ -208,6 +210,8 @@ def decode(data: dict) -> Session:
             args['excluded'] = set(sequence(args['excluded']))
             require(fraction(args['end']) >= fraction(args['start']), 'Reversed range')
         if cls is Source:
+            if version < 9:                     # the map counted from bar 1, wherever the file was dropped
+                args.update(landed_at=Fraction(0), landed_bar=Fraction(0), tempo_only=False)
             if version < 8:
                 args['song_length'] = None
             if version < 4:
@@ -309,6 +313,8 @@ def validate_workspace(ws):
             integer(src.byte_size)
         if src.song_length is not None:
             fraction(src.song_length)
+        require(fraction(src.landed_bar) <= fraction(src.landed_at), 'Invalid landing place')
+        boolean(src.tempo_only)
         require(type(src.raw) is bytes and type(src.imported_at) is datetime)
         tempo(src.tempo_map)
     tempo(ws['tempo_map'])
