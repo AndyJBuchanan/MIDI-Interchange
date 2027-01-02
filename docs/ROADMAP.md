@@ -2,15 +2,13 @@
 
 All outstanding features and fixes, agreed or not, are listed here and only here. Each feature gets its own plan in `docs/plans/` and its own branch when it is picked up. When something is finished, remove it from this list. [APP.md](APP.md) says what the app does now, and the [release history](development/RELEASE_HISTORY.md#old-plans) says where to find old plans.
 
-Updated 2026-12-31.
+Updated 2027-01-01.
 
 ## Agreed, not started
 
 - **Small behaviour changes** (agreed 2026-12-12, no version set): found while writing [APP.md](APP.md), which describes what the app does now and needs updating with each one.
   - **Markers in muted clips:** hide them from the marker row. Today they show there but don't export.
-  - **Tempo map of an emptied workspace:** when no clips are left, the next import sets the tempo map, as in a new workspace. Today the old map stays until another is chosen.
   - **Export mode after undoing the only range:** if adding that range switched the mode from Whole workspace to rebase & concatenate, undoing it switches the mode back. Today only the mode shown is wrong: with no ranges, an export is the whole workspace either way.
-  - **Tempo map of the first file dropped:** move its tempo and time signature changes to where the file lands. Today they stay counted from bar 1, so a file dropped at bar 5 plays against the wrong tempos. Whether choosing another file's map later should also move it is still only suggested (see More sophisticated tempo mapping, below).
   - **Colour while mirroring** (agreed 2026-12-27): let a mirrored track's colour be changed from its menu, as its mute and solo can be. Today the menu leaves the colours out. A mirrored save already keeps a track's colour (`mirror.carry_over`). The README says the edits that are switched off would be overwritten at the next save: that isn't so for colour, and it changes with this.
 
 - **Zoom keys** (owner, 2026-12-28, no version set): **G** zooms the timeline out and **H** zooms it in, and **Shift+G** and **Shift+H** make the lanes shorter and taller, "to match Cubase (& Reason!)". Today zooming has ⌘= and ⌘-, with **Z** or ⌘0 to fit, and lane height has ⌘⇧= and ⌘⇧-.
@@ -74,7 +72,11 @@ Updated 2026-12-31.
 
 - **More sophisticated tempo mapping** (2026-11-14):
   - Today the workspace uses one whole file's tempo map. Possible: take different files' maps for different sections, for example when files are laid End to End or verse and chorus come from different apps.
-  - Related gaps in the current switch: adopting a file's map doesn't shift it to where the file was placed, and a file's map is lost when its last clip is removed, unless it's the current tempo source.
+  - Related gap in the current switch: a file's map is lost when its last clip is removed, unless it's the current tempo source.
+  - Other ways to fill the bars around a file's map, considered on 2027-01-01 while planning where a dropped file's map starts. The owner chose one active map, with the file's own first tempo and time signature before it. Not chosen:
+    - 120 BPM and 4/4 before the file. A one-tempo clip dropped later than bar 1 would gain a tempo change.
+    - The file's first tempo, but the time signature already on the ruler, or always 4/4.
+    - Another file's map where one covers those bars. That uses several maps at once, so it belongs with maps for different sections, above.
 - **Several controllers shown at once** (2026-11-19, possible enhancement to the controller display): today the picker shows one controller at a time, with an optional per-track override. Showing several would need a design for how lines are told apart.
 - **Scroll bar zoom:** drag the ends of the horizontal scroll bar to zoom, as other apps do (studio, 2026-11-10).
 

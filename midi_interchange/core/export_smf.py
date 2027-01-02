@@ -14,7 +14,8 @@ Range boundary policy (half-open ranges [s, e)):
   The latest key signature is carried too. Polyphonic aftertouch and SysEx
   are not carried (their state is note- or device-specific).
 * Tempo and time signature in effect at s are written at the segment start;
-  changes inside the range follow at their relative positions.
+  changes inside the range follow at their relative positions. A repeat of the
+  time signature in effect is written only where it restarts a bar.
 * Lyrics, text, markers and other meta/SysEx events are exported when their
   time is in [s, e).
 * Preserve mode keeps absolute positions (overlapping/adjacent ranges are
@@ -880,7 +881,7 @@ def _tempo_items(tmap: TempoMap, segs: list[_Segment], preserve: bool,
                 last_tempo = c.us_per_beat
         for i, c in enumerate(sigs):
             sig = (c.numerator, c.denominator)
-            if sig != last_ts or (i == 0 and si > 0):
+            if sig != last_ts or (i == 0 and si > 0) or (i > 0 and tmap.restarts_bar(c)):
                 t = seg.dst + max(c.time - seg.start, ZERO)
                 items.append(_Item(t, (si, 0, i), _ts_msg(c)))
                 last_ts = sig

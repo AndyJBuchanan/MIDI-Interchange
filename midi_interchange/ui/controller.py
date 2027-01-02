@@ -239,7 +239,7 @@ class Controller(QObject):
             if stats["replaced"]:
                 parts.append(f"replacing {stats['replaced']} identical clip(s)")
             if placement and placement.time:
-                parts.append(f"at {self.ws.tempo_map.format_bbt(placement.time)}")
+                parts.append(f"at {self.ws.tempo_map.format_bbt(stats['time'])}")
             if parts:
                 summary += ": " + ", ".join(parts)
             self.message.emit("  ·  ".join([summary, *notes]))

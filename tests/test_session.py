@@ -20,6 +20,7 @@ from midi_interchange.core.document import Workspace
 from midi_interchange.core.export_smf import ExportMode, ExportOptions, build_exports
 from midi_interchange.core.ranges import Range
 from midi_interchange.core.import_smf import import_smf_bytes
+from midi_interchange.core.placement import Placement, place_imports
 from midi_interchange.core.session import RECORDS, SCHEMA_VERSION, Session, SessionStore, decode, encode
 from midi_interchange.interchange.payload import Payload
 from midi_interchange.single_instance import SingleInstance
@@ -101,6 +102,7 @@ def test_schema_v4_upgrade_defaults_source_transpose_and_rejects_bad_values():
             del rec['data']['source_transpose']
             del rec['data']['controller']
     _without_v8(legacy)
+    _without_v9(legacy)
     assert all(t.source_transpose == 0 for t in decode(legacy).workspace['tracks'])
     bad = json.loads(json.dumps(current))
     next(r for r in _records(bad) if r.get('kind') == 'Track')['data']['source_transpose'] = 200
@@ -124,6 +126,7 @@ def test_schema_v5_loads_with_controller_defaults_and_v6_roundtrips_controller()
         if rec.get('kind') == 'Track':
             del rec['data']['controller']
     _without_v8(legacy)
+    _without_v9(legacy)
     assert [t.controller for t in decode(legacy).workspace['tracks']] == [None, None]
     stray = json.loads(json.dumps(current))
     stray['schema_version'] = 5      # a schema-5 track must not carry the new field
@@ -139,6 +142,42 @@ def _without_v8(data):
                 del rec['data'][key]
         elif rec['kind'] == 'Source':
             del rec['data']['song_length']
+
+
+def _without_v9(data):
+    """Take out what schema 9 added."""
+    for rec in _records(data):
+        if rec['kind'] == 'Source':
+            del rec['data']['landed_at'], rec['data']['landed_bar'], rec['data']['tempo_only']
+
+
+def test_schema_v8_loads_with_files_at_bar_1_and_v9_roundtrips_where_they_landed():
+    """Schema 9 adds Source.landed_at and landed_bar. Before it, a map counted from bar 1."""
+    ws = Workspace()
+    data = smf([conductor(480, sigs=((0, 3, 4),)), track(note(0, 60, 0, 480), 'A')])
+    place_imports(ws, [import_smf_bytes(data, 'a.mid')], Placement())
+    place_imports(ws, [import_smf_bytes(data, 'b.mid')], Placement(F(17)))
+    current = encode(Session(ws.snapshot(), {}))
+    restored = Workspace()
+    restored.restore(decode(json.loads(json.dumps(current))).workspace)
+    assert [(s.landed_at, s.landed_bar) for s in restored.sources] == [(0, 0), (17, 15)]
+    assert restored.tempo_map == ws.tempo_map
+    legacy = json.loads(json.dumps(current))
+    legacy['schema_version'] = 8
+    with pytest.raises(ValueError):
+        decode(legacy)                  # a schema-8 source must not carry the new fields
+    _without_v9(legacy)
+    assert [(s.landed_at, s.landed_bar) for s in decode(legacy).workspace['sources']] == [(0, 0), (0, 0)]
+
+
+@pytest.mark.parametrize('field,value', [
+    ('landed_at', {'kind': 'fraction', 'data': [-1, 1]}), ('landed_at', 16), ('landed_at', None),
+    ('landed_bar', {'kind': 'fraction', 'data': [1, 1]}), ('landed_bar', '0'), ('tempo_only', 1)])
+def test_a_bad_landing_place_is_rejected(field, value):
+    data = encode(Session(load(smf([track(note(0, 60, 0, 480), 'A')])).snapshot(), {}))
+    next(r for r in _records(data) if r['kind'] == 'Source')['data'][field] = value
+    with pytest.raises(ValueError):
+        decode(json.loads(json.dumps(data)))
 
 
 def _records(obj):
@@ -200,7 +239,7 @@ def test_schema_v1_upgrade_preserves_workspace_and_reference_exports(tmp_path):
         assert [[label, data.hex()] for label, data in export_bytes(restored, mode)] == expected[mode.value]
     store.save(session)
     saved = json.loads(store.path.read_text())
-    assert saved['schema_version'] == SCHEMA_VERSION == 8
+    assert saved['schema_version'] == SCHEMA_VERSION == 9
     assert all(s['data']['raw']['data'] == '' for s in saved['workspace']['sources'])
     assert encode(store.load()) == encode(session)
 

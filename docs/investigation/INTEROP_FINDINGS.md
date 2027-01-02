@@ -27,6 +27,10 @@ Not every combination of tracks, clips or selections has been tried.
 
 No app needed macOS file promises or any other native adapter: everything that worked did so with plain file URLs.
 
+### Tempo in a clip dragged out of Cubase 16 (2027-01-01)
+
+A clip dragged out holds one tempo and one time signature: those in force where it sat in the song. Checked by reading four clips the owner dragged out, `A.mid` to `D.mid` in `samples/project-cubase-phases/Tier 6/Cubase 16/`. None of them spans a tempo or time signature change, so what a clip that does would hold isn't known.
+
 ### Reason: unexpected automation lane after channel override (2026-11-13)
 
 Studio test: a range containing clips on several original MIDI channels was exported with a track override to channel 9. Reason imported the notes on the intended channel, but also displayed an unwanted **Controller #254** automation lane.

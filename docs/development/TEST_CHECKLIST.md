@@ -14,7 +14,14 @@ Sample files are in `samples/`. Start each section with **File ▸ New**. On Win
 
 ## Being tested now
 
-Nothing at the moment.
+### `feature/tempo-map-placement`
+
+Passed by the owner on 2027-01-02.
+
+- [x] **File ▸ New**, then drop `project-cubase-phases/Tier 6/Cubase 16/D.mid` at bar 5. The clip starts at 5.1.000, and the ruler is 3/4 and 135 BPM from bar 1. **Timing ▸ Tempo Map** lists it "at bar 5".
+- [x] Delete that clip, then drop `D.mid` again at bar 9. It starts at 9.1.000, and **Timing ▸ Tempo Map** lists it once, "at bar 9". Undo twice: the clip is back at bar 5.
+- [x] **File ▸ New**, then drop `project-cubase-phases/Tier 2/Cubase16/c13.midi` at bar 1. It holds only a tempo and a time signature, so no track appears. Then drop the same `D.mid` at bar 1. The toolbar still says 120 BPM and 4/4, not 135 and 3/4.
+- [x] **File ▸ New**, then drop `reason-probe/r17.mid` at bar 5. The tempo is 120 from bar 1, 90 from bar 7 and 120 from bar 23, and the first note, on **Lead**, is at bar 9, beat 2. Press **Save MIDI…**, save it, and open that file in **Cubase** or **Reason**: the tempos and the first note are at the same places.
 
 ## 1. Dropping files
 

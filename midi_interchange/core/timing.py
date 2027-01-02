@@ -10,7 +10,7 @@ from __future__ import annotations
 
 import bisect
 import math
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from fractions import Fraction
 from typing import Iterator
 
@@ -95,11 +95,28 @@ class TempoMap:
         return (self.effective_tempos() == other.effective_tempos()
                 and self.effective_timesigs() == other.effective_timesigs())
 
-    def shifted(self, delta: Fraction) -> TempoMap:
-        return TempoMap(
-            [TempoChange(c.time + delta, c.us_per_beat) for c in self.tempos],
-            [TimeSigChange(c.time + delta, c.numerator, c.denominator,
-                           c.clocks_per_click, c.notated_32nd) for c in self.timesigs])
+    def landed(self, at: Fraction, bar: Fraction) -> TempoMap:
+        """A file's map for a timeline where the file starts at ``at``, in the bar that starts at ``bar``.
+
+        Its first tempo and time signature reach back to bar 1, and its later
+        changes move by ``at``, so they stay with its notes. A bar starts at
+        ``bar``: the time signature is repeated there, unless counting from
+        bar 1 already gives a bar line.
+        """
+        if at == ZERO:
+            return self
+        tempos = self.effective_tempos()
+        first, *later = self.effective_timesigs()
+        sigs = [first, *(replace(c, time=c.time + at) for c in later)]
+        if bar % first.bar_length:
+            sigs.append(replace(first, time=bar))
+        return TempoMap([tempos[0], *(replace(c, time=c.time + at) for c in tempos[1:])], sigs)
+
+    def restarts_bar(self, change: TimeSigChange) -> bool:
+        """Whether one of ``timesigs`` starts a bar where the bars before it wouldn't."""
+        i = self.timesigs.index(change)
+        before = self.timesigs[i - 1] if i else TimeSigChange(ZERO)
+        return (change.time - before.time) % before.bar_length != 0
 
     # -- bar / beat structure ---------------------------------------------
     def _segments(self) -> list[tuple[TimeSigChange, Fraction | None, int]]:

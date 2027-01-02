@@ -23,7 +23,7 @@ from midi_interchange.core.events import display_text, meta_text
 from midi_interchange.core.export_smf import ExportMode, ExportOptions, build_exports, has_own_events
 from midi_interchange.core.placement import Placement, place_imports
 from midi_interchange.core.ranges import Range
-from midi_interchange.core.session import decode, encode, Session
+from midi_interchange.core.session import SCHEMA_VERSION, decode, encode, Session
 
 FIXTURES = Path(__file__).parent / "fixtures"
 PPQ = 480
@@ -467,12 +467,12 @@ def test_a_version_6_session_opens_and_exports_as_it_did():
         assert [[r.label, to_bytes(r.midi).hex()] for r in build_exports(ws, ExportOptions(mode=mode))] == before[mode.value]
 
 
-def test_version_8_keeps_the_chord_fields_and_7_is_refused():
+def test_a_session_keeps_the_chord_fields_and_version_7_is_refused():
     ws = chord_ws({0: "C", 4: "F"}, end=4)
     trk = ws.tracks[0]
     ws.tracks.reverse()                                 # as if saved partway through a drag
     data = json.loads(json.dumps(encode(Session(ws.snapshot(), {}))))
-    assert data["schema_version"] == 8
+    assert data["schema_version"] == SCHEMA_VERSION
     back = decode(data).workspace
     assert back["tracks"][0].name == "Chords"
     assert (back["tracks"][0].is_chords, back["tracks"][0].chord_export, back["tracks"][0].chord_place) == (True, "both", 0)
