@@ -14,14 +14,7 @@ Sample files are in `samples/`. Start each section with **File ▸ New**. On Win
 
 ## Being tested now
 
-### `feature/tempo-map-placement`
-
-Passed by the owner on 2027-01-02.
-
-- [x] **File ▸ New**, then drop `project-cubase-phases/Tier 6/Cubase 16/D.mid` at bar 5. The clip starts at 5.1.000, and the ruler is 3/4 and 135 BPM from bar 1. **Timing ▸ Tempo Map** lists it "at bar 5".
-- [x] Delete that clip, then drop `D.mid` again at bar 9. It starts at 9.1.000, and **Timing ▸ Tempo Map** lists it once, "at bar 9". Undo twice: the clip is back at bar 5.
-- [x] **File ▸ New**, then drop `project-cubase-phases/Tier 2/Cubase16/c13.midi` at bar 1. It holds only a tempo and a time signature, so no track appears. Then drop the same `D.mid` at bar 1. The toolbar still says 120 BPM and 4/4, not 135 and 3/4.
-- [x] **File ▸ New**, then drop `reason-probe/r17.mid` at bar 5. The tempo is 120 from bar 1, 90 from bar 7 and 120 from bar 23, and the first note, on **Lead**, is at bar 9, beat 2. Press **Save MIDI…**, save it, and open that file in **Cubase** or **Reason**: the tempos and the first note are at the same places.
+Nothing at the moment.
 
 ## 1. Dropping files
 
@@ -68,6 +61,7 @@ Use a project of your own. Listen to each result as well as looking at it.
 - [ ] Do the last three steps with **Reason**.
 - [ ] Open `reason-check/SelfDef000(14).mid`, with **Export** on **Ranges · rebase & concatenate** and **Trim silence** off. Make a range from 1.1.000 to 5.1.000 (bars 1 to 4). The panel says "5 of 12 tracks". Drag the range by its arrow into **Reason**: only **PAD - Moving Rythm**, **Melody**, **Melody double**, **Drum Basic** and **Raw Chords** arrive. The rest have no notes there.
 - [ ] Open `project-sets/Ditty-04-Macbook.cpr` with the same settings and make the same range. The panel says "5 of 13 tracks". Drag it into **Cubase**: **Intimate Strings** arrives with controllers and no notes, and **Epic Choir** doesn't arrive.
+- [ ] **File ▸ New**, then drop `reason-probe/r17.mid` at bar 5. The tempo is 120 from bar 1, 90 from bar 7 and 120 from bar 23, and the first note, on **Lead**, is at bar 9, beat 2. Press **Save MIDI…**, save it, and open that file in **Cubase** or **Reason**: the tempos and the first note are at the same places.
 - [ ] Open `reason-check/2_assembled_two_channels.mid` and drag it into Reason: the track arrives as two tracks, one for each channel. Here, click the track's colour box ▸ **Export MIDI channel** ▸ **1** and drag it again: one track. Reason may add a **Controller #254** lane, which is a known fault.
 - [ ] Open `reason-check/curves for simplify.reason`. Save it as MIDI twice, without and with **Simplify CC data**, and import both into Reason. The curves match, and the second has far fewer points.
 - [ ] Open `project-cubase-phases/Verify/vocalfun001(16).cpr`, tick **Omnivocal lyrics** and drag the **Omnivocal Reeve** track to an Omnivocal track in **Cubase**. "Living", "edge", "down" and "far" are held, and "on" starts on its own note.
